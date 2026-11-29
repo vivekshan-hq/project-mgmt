@@ -19,9 +19,9 @@ body{padding-top:36px;box-sizing:border-box;}
 <!-- Target utilisation gate — reads the switch set in rm-settings.html -->
 <script>
 (function(){
-  var DEF = { enabled:false,
-              edges:[40,70,90,110],
-              colours:['#FFEDD5','#FEF3C7',null,null,'#FEE2E2'] };
+  var DEF = { enabled:false, max:100,
+              edges:[40,70,90],
+              colours:['#FEE2E2','#FFEDD5',null,'#DCFCE7'] };
   function read(){
     try{
       var raw = localStorage.getItem('rl.targetUtilisation');
@@ -46,12 +46,17 @@ body{padding-top:36px;box-sizing:border-box;}
     });
     return (0.2126*p[0] + 0.7152*p[1] + 0.0722*p[2]) > 0.45 ? '#111827' : '#FFFFFF';
   }
-  /* Always measured against the person's own target — there is nothing else
-     these bands could mean, so no unit to carry. */
+  /* Always measured against the person's own target, and clamped at 100:
+     reaching target is the ceiling, so beating it still reads as achieved
+     rather than becoming a separate, louder thing. */
+  window.TU.attainment = function(actual, target){
+    if(!target) return null;
+    return Math.min(100, Math.round(actual / target * 100));
+  };
   window.TU.bandFor = function(planned, target){
     var c = window.TU;
     if(!c.enabled || target == null) return null;
-    var v = Math.round(planned / target * 100);
+    var v = window.TU.attainment(planned, target);
     // An edge is its band's last value, so the next band starts one above it.
     var i = c.edges.length;
     for(var k = 0; k < c.edges.length; k++){ if(v <= c.edges[k]){ i = k; break; } }
@@ -251,8 +256,8 @@ td.has-val{background:var(--cell-fill);}
 
       <div class="tb-text">
         <span class="k">Time range:</span>
-        <span class="v">Last month</span>
-        <span class="sub">(01 Oct 26 &ndash; 31 Oct 26)</span>
+        <span class="v">Year to date</span>
+        <span class="sub">(01 Jan 26 &ndash; 29 Nov 26)</span>
       </div>
       <div class="tb-text">
         <span class="k">Group by:</span>
@@ -264,7 +269,7 @@ td.has-val{background:var(--cell-fill);}
         <button class="tb-sel">Utilisation
           <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
         </button>
-        <button class="tb-sel">Monthly
+        <button class="tb-sel">Quarterly
           <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
         </button>
         <button class="tb-ic" title="Export"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></button>
@@ -273,14 +278,7 @@ td.has-val{background:var(--cell-fill);}
 
     <div class="table-area">
       <table>
-        <thead>
-          <tr>
-            <th class="th-name col-name">Team member</th>
-            <th class="col-target tu-col">Target utilisation</th>
-            <th class="col-period">Oct '26</th>
-            <th></th>
-          </tr>
-        </thead>
+        <thead id="thead"></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -293,29 +291,78 @@ td.has-val{background:var(--cell-fill);}
    person has no record for the period at all. */
 const AVATAR = '#EF8A8A';
 
-/* target: the resolved weekly target, or null where none is set at either
-   level. pct/mins: null means no record for the period, which renders as a
-   dash on an untinted cell rather than a zero. */
+/* Quarterly, matching the product screen. For each person, capacity in hours
+   and one entry per period.
+
+   `target` is the weighted average of that person's historized target across
+   the period — a value that changed mid-quarter lands between its two
+   segments, which is why some read as 83 rather than 80 or 90.
+   `pct` null means no record for the period at all, which stays an em dash
+   rather than becoming a zero. */
+const PERIODS = ["Q1 '26", "Q2 '26", "Q3 '26", "Q4 '26"];
+
 const ROWS = [
-  { name:'aathi',               initials:'A',  target:75,   pct:0,    mins:0   },
-  { name:'aathi shankar',       initials:'AS', target:75,   pct:0,    mins:0   },
-  { name:'ab',                  initials:'A',  target:80,   pct:0.91, mins:120 },
-  { name:'ab',                  initials:'A',  target:null, pct:null, mins:null},
-  { name:'ab',                  initials:'A',  target:80,   pct:0,    mins:0   },
-  { name:'abbhinav',            initials:'A',  target:85,   pct:0,    mins:0   },
-  { name:'abhishek reddy L',    initials:'AR', target:85,   pct:0,    mins:0   },
-  { name:'abishna',             initials:'A',  target:75,   pct:0,    mins:0   },
-  { name:'acapener',            initials:'A',  target:null, pct:0,    mins:0   },
-  { name:'adhithyan manoharan', initials:'AM', target:80,   pct:0,    mins:0   },
-  { name:'adhithyan1',          initials:'A',  target:80,   pct:0,    mins:0   },
-  { name:'Adithya Gopi',        initials:'AG', target:85,   pct:0,    mins:0   },
-  { name:'Aditya Khandelwal',   initials:'AK', target:85,   pct:0,    mins:0   },
-  { name:'aditya Nagarajan',    initials:'AN', target:75,   pct:0,    mins:0   },
-  { name:'aditya1',             initials:'A',  target:75,   pct:0,    mins:0   },
-  { name:'aditya3 N',           initials:'AN', target:70,   pct:0,    mins:0   },
-  { name:'Advaith R',           initials:'AR', target:70,   pct:0,    mins:0   },
-  { name:'Akhil Nair',          initials:'AN', target:60,   pct:0,    mins:0   },
-  { name:'Akilesh M',           initials:'AM', target:80,   pct:0,    mins:0   },
+  { name:'Rachel', initials:'R', capHrs:520, cells:[
+      {target:70, pct:0,     mins:0},
+      {target:70, pct:0,     mins:0},
+      {target:70, pct:0,     mins:0},
+      {target:70, pct:0,     mins:0} ] },
+
+  // Target moved 80 -> 90 part-way through Q3, so that quarter blends.
+  { name:'Vivek Shanmugasundaram', initials:'VS', capHrs:520, cells:[
+      {target:80, pct:0,     mins:0},
+      {target:80, pct:2.31,  mins:540},
+      {target:83, pct:4.04,  mins:960, blend:'80% to 31 Aug, 90% from 1 Sep'},
+      {target:90, pct:0,     mins:0} ] },
+
+  { name:'vivek1', initials:'V', capHrs:520, cells:[
+      null,
+      {target:75, pct:0,     mins:0},
+      {target:75, pct:0,     mins:0},
+      {target:75, pct:0,     mins:0} ] },
+
+  { name:'vivek1 S', initials:'VS', capHrs:520, cells:[
+      null,
+      {target:75, pct:0,     mins:0},
+      {target:75, pct:0,     mins:0},
+      {target:75, pct:0,     mins:0} ] },
+
+  { name:'vivek2', initials:'V', capHrs:520, cells:[
+      null,
+      {target:75, pct:0,     mins:0},
+      {target:75, pct:0,     mins:0},
+      {target:75, pct:0,     mins:0} ] },
+
+  // No target set at either level — no attainment, so no colour.
+  { name:'vivekshan', initials:'V', capHrs:260, cells:[
+      null, null,
+      {target:null, pct:0,   mins:0},
+      {target:null, pct:0,   mins:0} ] },
+
+  { name:'viveksundaram S', initials:'VS', capHrs:320, cells:[
+      null, null,
+      {target:80, pct:5.00,  mins:960},
+      {target:80, pct:0,     mins:0} ] },
+
+  { name:'vivekshan1 S', initials:'VS', capHrs:320, cells:[
+      null, null,
+      {target:80, pct:0,     mins:0},
+      {target:80, pct:0,     mins:0} ] },
+
+  { name:'vivek3', initials:'V', capHrs:260, cells:[
+      null, null,
+      {target:60, pct:0,     mins:0},
+      {target:60, pct:0,     mins:0} ] },
+
+  { name:'vivekshan2', initials:'V', capHrs:80, cells:[
+      null, null,
+      {target:80, pct:50.00, mins:240},
+      {target:80, pct:0,     mins:0} ] },
+
+  { name:'viveksundarams1', initials:'V', capHrs:80, cells:[
+      null, null,
+      {target:80, pct:62.50, mins:300},
+      {target:80, pct:0,     mins:0} ] },
 ];
 
 function fmtMins(m){
@@ -325,28 +372,77 @@ function fmtMins(m){
   return h ? `${h}h ${String(mm).padStart(2,'0')}m` : `${mm}m`;
 }
 
-function render(){
-  const total = ROWS.reduce((s,r)=> s + (r.pct || 0), 0) / ROWS.length;
+/* Weighted so one part-timer cannot swing a column: both the team's target
+   and its actual are shares of the capacity actually in play that period. */
+function totalsFor(i){
+  let capWithTarget = 0, targetWeighted = 0, cap = 0, actualWeighted = 0, any = false;
+  ROWS.forEach(r => {
+    const c = r.cells[i];
+    if(!c) return;
+    any = true;
+    cap += r.capHrs;
+    actualWeighted += r.capHrs * c.pct;
+    if(c.target != null){ capWithTarget += r.capHrs; targetWeighted += r.capHrs * c.target; }
+  });
+  return {
+    any,
+    target: capWithTarget ? Math.round(targetWeighted / capWithTarget) : null,
+    pct: cap ? actualWeighted / cap : 0,
+  };
+}
 
+function actualCell(c, isTotal){
+  if(!c || c.pct === null) return '<td class="num"><span class="dash">&mdash;</span></td>';
+
+  // Target carries no colour — it is the value that was set, not a result.
+  // The colour lives on the actual, which is the thing being judged.
+  const band = window.TU.bandFor(c.pct, c.target);
+  const tint = band ? ` style="background:${band.colour};color:${band.fg}"` : '';
+  const att  = window.TU.attainment(c.pct, c.target);
+  const tip  = att === null
+    ? 'No target set, so no attainment'
+    : `${c.pct.toFixed(2)}% of ${c.target}% target = ${att}% attained`;
+  return `<td class="num${band ? '' : ' has-val'}"${tint} title="${tip}">
+            <div class="num">${c.pct.toFixed(2)}%</div>
+            ${isTotal ? '' : `<div class="hrs">(${fmtMins(c.mins)})</div>`}
+          </td>`;
+}
+
+function targetCell(c){
+  if(!c) return '<td class="num tu-col"><span class="dash">&mdash;</span></td>';
+  if(c.target === null) return '<td class="num tu-col"><span class="target-none">&mdash;</span></td>';
+  const tip = c.blend ? `Weighted across the period — ${c.blend}` : '';
+  return `<td class="num tu-col"${tip ? ` title="${tip}"` : ''}>
+            <span class="target">${c.target}%</span>${c.blend ? '<span class="blend">~</span>' : ''}
+          </td>`;
+}
+
+function renderHead(){
+  const spans = PERIODS.map(p =>
+    `<th class="col-period" colspan="2">${p}</th>`).join('');
+  const subs = PERIODS.map(() =>
+    `<th class="sub num tu-col">Target</th><th class="sub num">Actual</th>`).join('');
+  document.getElementById('thead').innerHTML = `
+    <tr>
+      <th class="th-name col-name" rowspan="2">Team member</th>
+      ${spans}
+      <th rowspan="2"></th>
+    </tr>
+    <tr class="subhead">${subs}</tr>`;
+}
+
+function render(){
+  renderHead();
+
+  const totals = PERIODS.map((_, i) => totalsFor(i));
   let html = `
     <tr class="row-total">
       <td>Total</td>
-      <td class="tu-col"></td>
-      <td><div class="num">${total.toFixed(2)}%</div></td>
+      ${totals.map(t => targetCell(t.any ? t : null) + actualCell(t.any ? t : null, true)).join('')}
       <td></td>
     </tr>`;
 
   ROWS.forEach(r => {
-    const hasVal = r.pct !== null;
-    const cell = hasVal
-      ? `<div class="num">${r.pct.toFixed(2)}%</div><div class="hrs">(${fmtMins(r.mins)})</div>`
-      : `<div class="num dash">&mdash;</div>`;
-
-    // With target utilisation on, the configured rules decide the tint; with
-    // it off the report keeps its own fixed one.
-    const band = hasVal ? window.TU.bandFor(r.pct, r.target) : null;
-    const tint = band ? ` style="background:${band.colour};color:${band.fg}"` : '';
-
     html += `
       <tr>
         <td>
@@ -355,10 +451,7 @@ function render(){
             <span class="member-name">${r.name}</span>
           </div>
         </td>
-        <td class="tu-col">${r.target === null
-              ? '<span class="target target-none">&mdash;</span>'
-              : `<span class="target">${r.target}%</span>`}</td>
-        <td class="${hasVal && !band ? 'has-val' : ''}"${tint}>${cell}</td>
+        ${r.cells.map(c => targetCell(c) + actualCell(c, false)).join('')}
         <td></td>
       </tr>`;
   });

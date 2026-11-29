@@ -295,7 +295,7 @@ body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);bac
           </label>
 
           <div id="tu-body" class="hidden" style="margin-top:22px">
-            <div class="sdesc">Set the target utilization ranges and colours used for legends in Utilisation reports.</div>
+            <div class="sdesc">Set the target utilization ranges and colours used for legends in Utilisation reports. Reaching target counts as 100%, so the bands run to there.</div>
 
             <div class="bands" id="tu-bands"></div>
             <div class="band-foot">
@@ -324,20 +324,23 @@ body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);bac
 const TU_KEY  = 'rl.targetUtilisation';
 const CAP_KEY = 'rl.utilisationColours';
 
-const SCALE_MAX = 150;
 const MIN_GAP   = 5;
 const MIN_BANDS = 2;
 const MAX_BANDS = 8;
 
 /* Edges are each band's last value: "up to 30", then "from 31". */
+/* Attainment is clamped at 100% — hitting target is the ceiling — so the
+   bands stop there and none can be set that could never fire. */
 const TU_DEFAULTS = {
   enabled: false,
-  edges: [40, 70, 90, 110],
-  colours: ['#FFEDD5', '#FEF3C7', null, null, '#FEE2E2'],
+  max: 100,
+  edges: [40, 70, 90],
+  colours: ['#FEE2E2', '#FFEDD5', null, '#DCFCE7'],
 };
 
 /* The product's current utilisation bands. */
 const CAP_DEFAULTS = {
+  max: 150,
   edges: [30, 50, 80, 90],
   colours: ['#DCFCE7', '#DBEAFE', '#4B7BE5', '#1E3A8A', '#FEE2E2'],
 };
@@ -365,6 +368,7 @@ function load(key, defaults){
       return d;
     }
     const out = {
+      max: defaults.max,
       edges: s.edges.slice().sort(function(a,b){ return a-b; }),
       colours: (s.colours && s.colours.length === s.edges.length + 1)
         ? s.colours.slice() : JSON.parse(JSON.stringify(defaults.colours)),
@@ -382,25 +386,17 @@ let capSaved = JSON.stringify(cap);
 /* ── Band maths, on whichever set is passed in ── */
 function bandFrom(c, i){ return i === 0 ? 0 : c.edges[i-1] + 1; }
 function bandBounds(c, i){
-  return { lo: bandFrom(c, i), hi: i === c.edges.length ? SCALE_MAX : c.edges[i] };
+  return { lo: bandFrom(c, i), hi: i === c.edges.length ? c.max : c.edges[i] };
 }
 function canSplit(c, i){
   const b = bandBounds(c, i);
   return c.colours.length < MAX_BANDS && (b.hi - b.lo) >= MIN_GAP * 2;
 }
-function indexFor(c, v){
-  for(let i = 0; i < c.edges.length; i++) if(v <= c.edges[i]) return i;
-  return c.edges.length;
-}
-
 /* Anchored on whichever band holds 100%, so it survives any band count. */
+/* Clamped, so the top band is simply the one that reached target. */
 function bandNote(c, i){
-  const n = c.edges.length, at = indexFor(c, 100);
-  if(i === n && i === at) return 'At target and above';
-  if(i === n)  return 'Over target';
-  if(i === at) return 'At target';
-  if(i > at)   return 'Over target';
-  if(i === 0)  return 'Well under';
+  if(i === c.edges.length) return 'Target achieved';
+  if(i === 0) return 'Well under';
   return 'Under target';
 }
 
@@ -416,7 +412,7 @@ function renderBands(host, c, onChange, showNote){
     const rangeCell = (i === last)
       ? '<span class="band-from">Above ' + c.edges[i-1] + '%</span>'
       : '<span class="band-from">From ' + bandFrom(c,i) + '% up to</span>' +
-        '<input class="sc-input band-edge" type="number" data-edge="' + i + '" min="0" max="' + SCALE_MAX + '" step="1" value="' + c.edges[i] + '">';
+        '<input class="sc-input band-edge" type="number" data-edge="' + i + '" min="0" max="' + c.max + '" step="1" value="' + c.edges[i] + '">';
     const splitOk = canSplit(c,i), removeOk = c.colours.length > MIN_BANDS;
     return '<div class="band">' +
       '<span class="band-n">Band ' + (i+1) + '</span>' +
@@ -475,7 +471,7 @@ function renderBands(host, c, onChange, showNote){
     function bounds(i){
       return {
         lo: i === 0 ? 0 : c.edges[i-1] + MIN_GAP,
-        hi: i === c.edges.length - 1 ? SCALE_MAX - MIN_GAP : c.edges[i+1] - MIN_GAP,
+        hi: i === c.edges.length - 1 ? c.max - MIN_GAP : c.edges[i+1] - MIN_GAP,
       };
     }
     /* Clamping on every keystroke makes some values unreachable — taking 110

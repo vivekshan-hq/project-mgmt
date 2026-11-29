@@ -19,9 +19,9 @@ body{padding-top:36px;box-sizing:border-box;}
 <!-- Target utilisation gate — reads the switch set in rm-settings.html -->
 <script>
 (function(){
-  var DEF = { enabled:false,
-              edges:[40,70,90,110],
-              colours:['#FFEDD5','#FEF3C7',null,null,'#FEE2E2'] };
+  var DEF = { enabled:false, max:100,
+              edges:[40,70,90],
+              colours:['#FEE2E2','#FFEDD5',null,'#DCFCE7'] };
   function read(){
     try{
       var raw = localStorage.getItem('rl.targetUtilisation');
@@ -46,12 +46,17 @@ body{padding-top:36px;box-sizing:border-box;}
     });
     return (0.2126*p[0] + 0.7152*p[1] + 0.0722*p[2]) > 0.45 ? '#111827' : '#FFFFFF';
   }
-  /* Always measured against the person's own target — there is nothing else
-     these bands could mean, so no unit to carry. */
+  /* Always measured against the person's own target, and clamped at 100:
+     reaching target is the ceiling, so beating it still reads as achieved
+     rather than becoming a separate, louder thing. */
+  window.TU.attainment = function(actual, target){
+    if(!target) return null;
+    return Math.min(100, Math.round(actual / target * 100));
+  };
   window.TU.bandFor = function(planned, target){
     var c = window.TU;
     if(!c.enabled || target == null) return null;
-    var v = Math.round(planned / target * 100);
+    var v = window.TU.attainment(planned, target);
     // An edge is its band's last value, so the next band starts one above it.
     var i = c.edges.length;
     for(var k = 0; k < c.edges.length; k++){ if(v <= c.edges[k]){ i = k; break; } }
