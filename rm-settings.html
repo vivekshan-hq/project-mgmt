@@ -124,6 +124,11 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);backg
 .band-edge{width:64px;text-align:right;font-variant-numeric:tabular-nums;}
 .band-label{font-size:12.5px;color:var(--text-secondary);min-width:104px;}
 .band-sw{display:inline-flex;gap:5px;margin-left:auto;flex-shrink:0;}
+.band-act{display:inline-flex;gap:2px;flex-shrink:0;margin-left:4px;}
+.act{width:26px;height:26px;display:grid;place-items:center;border:none;background:none;border-radius:6px;color:var(--text-muted);cursor:pointer;padding:0;}
+.act:hover:not(:disabled){background:var(--bg-hover);color:var(--text-primary);}
+.act:disabled{opacity:.3;cursor:default;}
+.act svg{width:14px;height:14px;}
 
 /* Colour choice. "No highlight" is a first-class option: with contiguous
    bands every week would otherwise carry colour, and a report where
@@ -221,7 +226,8 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);backg
             <div class="rules-intro">
               Bands are measured against each person's <strong>own target</strong>, so one set covers
               a 60% target and a 90% target alike. Set where each band starts below; the one
-              beneath it ends there, so they always meet and never overlap.
+              beneath it ends there, so they always meet and never overlap. Split or remove
+              bands to get the number you want.
             </div>
 
             <div class="band-unit">
@@ -274,6 +280,8 @@ const STORE_KEY = 'rl.targetUtilisation';
    every value, a report would otherwise be coloured end to end. */
 const SCALE_MAX = 150;      // the strip runs 0 → 150; the top band is open-ended
 const MIN_GAP   = 5;
+const MIN_BANDS = 2;        // one edge is the least that still divides anything
+const MAX_BANDS = 8;        // beyond this the strip stops being readable
 
 const DEFAULTS = {
   enabled: false,
@@ -321,14 +329,54 @@ function bandLabel(i){
   return `${lo} – ${hi}%`;
 }
 
-/* A plain-words read on each band, so the numbers are not the only cue. */
+/* Which band a value lands in. */
+function indexFor(v){
+  for(let i = cfg.edges.length - 1; i >= 0; i--) if(v >= cfg.edges[i]) return i + 1;
+  return 0;
+}
+
+/* A plain-words read on each band. Anchored on whichever band actually holds
+   100%, so it stays right however many bands the admin ends up with. */
 function bandNote(i){
   const n = cfg.edges.length;
   if(cfg.unit === 'capacity') return i === n ? 'Over capacity' : '';
-  if(i === n)   return 'Over target';
-  if(i === n-1) return 'At target';
-  if(i === 0)   return 'Well under';
+  const at = indexFor(100);
+  if(i === n && i === at) return 'At target and above';
+  if(i === n)  return 'Over target';
+  if(i === at) return 'At target';
+  if(i > at)   return 'Over target';
+  if(i === 0)  return 'Well under';
   return 'Under target';
+}
+
+/* ── Adding and removing bands ──
+   Bands are the gaps between edges, so the operations are on edges: splitting
+   a band inserts one at its midpoint, removing a band drops the edge beneath
+   it and lets the band below take over that range. Neither can leave a gap. */
+function bandBounds(i){
+  return { lo: i === 0 ? 0 : cfg.edges[i-1],
+           hi: i === cfg.edges.length ? SCALE_MAX : cfg.edges[i] };
+}
+
+function canSplit(i){
+  const { lo, hi } = bandBounds(i);
+  return cfg.colours.length < MAX_BANDS && (hi - lo) >= MIN_GAP * 2;
+}
+
+function splitBand(i){
+  if(!canSplit(i)) return;
+  const { lo, hi } = bandBounds(i);
+  cfg.edges.splice(i, 0, Math.round((lo + hi) / 2));
+  // The two halves keep the colour they had; recolouring is a separate choice.
+  cfg.colours.splice(i, 0, cfg.colours[i]);
+  render();
+}
+
+function removeBand(i){
+  if(cfg.colours.length <= MIN_BANDS) return;
+  cfg.edges.splice(i === 0 ? 0 : i - 1, 1);
+  cfg.colours.splice(i, 1);
+  render();
 }
 
 /* ── Strip ── */
@@ -377,9 +425,26 @@ function renderBands(){
         </span>
         <span class="band-label">${bandNote(i)}</span>
         <span class="band-sw" data-band="${i}"></span>
+        <span class="band-act">
+          <button class="act" data-split="${i}" ${canSplit(i) ? '' : 'disabled'}
+                  title="${canSplit(i) ? 'Split this band in two' : 'Too narrow to split'}">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3v10M3 8h10" stroke-linecap="round"/></svg>
+          </button>
+          <button class="act" data-remove="${i}" ${cfg.colours.length > MIN_BANDS ? '' : 'disabled'}
+                  title="${cfg.colours.length > MIN_BANDS ? 'Remove this band — the one below takes its range' : 'At least two bands are needed'}">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10" stroke-linecap="round"/></svg>
+          </button>
+        </span>
       </div>`);
   }
   document.getElementById('bands').innerHTML = rows.join('');
+
+  document.getElementById('bands').onclick = e => {
+    const btn = e.target.closest('.act');
+    if(!btn || btn.disabled) return;
+    if(btn.dataset.split !== undefined)  splitBand(+btn.dataset.split);
+    if(btn.dataset.remove !== undefined) removeBand(+btn.dataset.remove);
+  };
 
   document.querySelectorAll('.band-sw').forEach(el => {
     const bi = +el.dataset.band;
