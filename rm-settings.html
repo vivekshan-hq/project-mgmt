@@ -126,9 +126,6 @@ body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);bac
 .link-btn:hover{text-decoration:underline;}
 .foot-note{font-size:12px;color:var(--text-muted);}
 
-.unit-row{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
-.unit-row .sc-input{width:auto;cursor:pointer;}
-
 .hidden{display:none !important;}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(10px);background:#101828;color:#fff;font-size:13px;padding:10px 16px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:500;}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
@@ -301,14 +298,6 @@ body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);bac
           <div id="tu-body" class="hidden" style="margin-top:22px">
             <div class="sdesc">Set the ranges and colours used to highlight utilisation against each person's target. One set covers a 60% target and a 90% target alike.</div>
 
-            <div class="unit-row">
-              <label class="sc-label" for="tu-unit">Measure against</label>
-              <select class="sc-input" id="tu-unit">
-                <option value="target">Each person's target</option>
-                <option value="capacity">Total capacity</option>
-              </select>
-            </div>
-
             <div class="bands" id="tu-bands"></div>
             <div class="band-foot">
               <button class="link-btn" onclick="resetTU()">Reset to defaults</button>
@@ -344,14 +333,12 @@ const MAX_BANDS = 8;
 /* Edges are each band's last value: "up to 30", then "from 31". */
 const TU_DEFAULTS = {
   enabled: false,
-  unit: 'target',
   edges: [40, 70, 90, 110],
   colours: ['#FFEDD5', '#FEF3C7', null, null, '#FEE2E2'],
 };
 
 /* The product's current utilisation bands. */
 const CAP_DEFAULTS = {
-  unit: 'capacity',
   edges: [30, 50, 80, 90],
   colours: ['#DCFCE7', '#DBEAFE', '#4B7BE5', '#1E3A8A', '#FEE2E2'],
 };
@@ -379,7 +366,6 @@ function load(key, defaults){
       return d;
     }
     const out = {
-      unit: s.unit === 'capacity' ? 'capacity' : 'target',
       edges: s.edges.slice().sort(function(a,b){ return a-b; }),
       colours: (s.colours && s.colours.length === s.edges.length + 1)
         ? s.colours.slice() : JSON.parse(JSON.stringify(defaults.colours)),
@@ -524,14 +510,12 @@ function notes(){
 function renderTU(){
   document.getElementById('tu-enable').checked = tu.enabled;
   document.getElementById('tu-body').classList.toggle('hidden', !tu.enabled);
-  document.getElementById('tu-unit').value = tu.unit;
-  if(tu.enabled) renderBands('tu-bands', tu, renderTU, tu.unit === 'target');
+  if(tu.enabled) renderBands('tu-bands', tu, renderTU, true);
   notes();
 }
 function renderCap(){ renderBands('cap-bands', cap, renderCap, false); notes(); }
 
 document.getElementById('tu-enable').onchange = function(e){ tu.enabled = e.target.checked; renderTU(); };
-document.getElementById('tu-unit').onchange   = function(e){ tu.unit = e.target.value; renderTU(); };
 
 function saveTU(){
   localStorage.setItem(TU_KEY, JSON.stringify(tu));

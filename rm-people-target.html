@@ -6,7 +6,7 @@
 <!-- Target utilisation gate — reads the switch set in rm-settings.html -->
 <script>
 (function(){
-  var DEF = { enabled:false, unit:'target',
+  var DEF = { enabled:false,
               edges:[40,70,90,110],
               colours:['#FFEDD5','#FEF3C7',null,null,'#FEE2E2'] };
   function read(){
@@ -14,10 +14,9 @@
       var raw = localStorage.getItem('rl.targetUtilisation');
       if(!raw) return DEF;
       var s = JSON.parse(raw);
-      if(!Array.isArray(s.edges)) return { enabled: !!s.enabled, unit:DEF.unit,
+      if(!Array.isArray(s.edges)) return { enabled: !!s.enabled,
                                            edges:DEF.edges.slice(), colours:DEF.colours.slice() };
       return { enabled: !!s.enabled,
-               unit: s.unit === 'capacity' ? 'capacity' : 'target',
                edges: s.edges.slice().sort(function(a,b){return a-b;}),
                colours: (s.colours && s.colours.length === s.edges.length + 1)
                         ? s.colours.slice() : DEF.colours.slice() };
@@ -34,11 +33,12 @@
     });
     return (0.2126*p[0] + 0.7152*p[1] + 0.0722*p[2]) > 0.45 ? '#111827' : '#FFFFFF';
   }
+  /* Always measured against the person's own target — there is nothing else
+     these bands could mean, so no unit to carry. */
   window.TU.bandFor = function(planned, target){
     var c = window.TU;
-    if(!c.enabled) return null;
-    if(c.unit === 'target' && (target == null)) return null;
-    var v = c.unit === 'capacity' ? planned : Math.round(planned / target * 100);
+    if(!c.enabled || target == null) return null;
+    var v = Math.round(planned / target * 100);
     // An edge is its band's last value, so the next band starts one above it.
     var i = c.edges.length;
     for(var k = 0; k < c.edges.length; k++){ if(v <= c.edges[k]){ i = k; break; } }
