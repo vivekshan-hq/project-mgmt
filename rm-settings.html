@@ -22,251 +22,303 @@ body{padding-top:36px;box-sizing:border-box;}
 
 <style>
 /* ──────────────────────────────────────────────────────────────
-   Resource management settings — Target utilisation
+   Settings → Resource management
 
-   One master switch gates the whole feature: with it off nothing about
-   targets appears anywhere, so an org that does not work this way never
-   sees a field it has no answer for. With it on, the same page defines
-   what counts as worth highlighting, and every report reads those rules
-   rather than carrying its own hardcoded bands.
+   Rebuilt against the real screen so the new setting is seen in the
+   company it keeps. Target utilisation is one more row in the same
+   label-left / control-right rhythm as the rest, sitting next to
+   Utilization colours because they answer neighbouring questions: one
+   colours utilisation against capacity, the other against each person's
+   target.
    ────────────────────────────────────────────────────────────── */
 :root{
   --bg:#FFFFFF;
-  --bg-sidebar:#F7F8FA;
+  --bg-shell:#F4F5F7;
   --bg-hover:#F1F3F7;
-  --bg-subtle:#FAFBFC;
-  --text-primary:#0D1117;
+  --text-primary:#101828;
   --text-secondary:#5C6474;
-  --text-muted:#9CA3AF;
+  --text-muted:#98A2B3;
   --p-accent:#3B6FE0;
-  --accent-light:#EEF3FF;
   --p-border:#E4E7EC;
-  --p-border-input:#D1D5DB;
-  --rail-bg:#111827;
-  --rail-icon:#9CA3AF;
+  --p-border-input:#D0D5DD;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);background:var(--bg);height:100vh;overflow:hidden;}
+body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);background:var(--bg-shell);height:100vh;overflow:hidden;}
 .shell{display:flex;height:100vh;overflow:hidden;}
 
-/* ── Rail ── */
-.rail{width:48px;background:var(--rail-bg);display:flex;flex-direction:column;align-items:center;padding:10px 0 14px;flex-shrink:0;gap:3px;}
-.rail-logo{width:30px;height:30px;border-radius:7px;background:#2F6FEB;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;margin-bottom:6px;}
-.rail-i{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;color:var(--rail-icon);cursor:pointer;border:none;background:none;}
-.rail-i:hover{background:#262830;color:#D5D8DD;}
-.rail-i.on{background:#2A2D36;color:#fff;}
-.rail-i svg{width:16px;height:16px;}
+/* ── Icon rail ── */
+.rail{width:46px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;padding:10px 0 12px;gap:4px;}
+.rail-logo{width:26px;height:26px;border-radius:7px;background:#101828;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;margin-bottom:10px;}
+.rail-i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#667085;cursor:pointer;border:none;background:none;}
+.rail-i:hover{background:#E7E9EE;color:var(--text-primary);}
+.rail-i.on{background:#DCE6FB;color:var(--p-accent);}
+.rail-i svg{width:17px;height:17px;}
 .rail-sp{flex:1;}
-.rail-av{width:28px;height:28px;border-radius:50%;background:#3B6FE0;color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center;}
+.rail-av{width:26px;height:26px;border-radius:50%;background:#3B6FE0;color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center;margin-top:6px;}
 
-/* ── Sidebar ── */
-.sidebar{width:232px;flex-shrink:0;background:var(--bg-sidebar);border-right:1px solid var(--p-border);display:flex;flex-direction:column;overflow-y:auto;}
-.sidebar-title{padding:16px 14px 12px;font-size:16px;font-weight:600;border-bottom:1px solid var(--p-border);}
-.sidebar-search{margin:10px;padding:5px 10px;border:1px solid var(--p-border);border-radius:6px;background:var(--bg);color:var(--text-primary);font-size:13px;font-family:inherit;outline:none;width:calc(100% - 20px);}
-.nav-item{display:flex;align-items:center;gap:8px;padding:5px 10px;margin:1px 6px;border-radius:6px;font-size:13px;color:var(--text-secondary);cursor:pointer;user-select:none;text-decoration:none;}
-.nav-item:hover{background:var(--bg-hover);color:var(--text-primary);}
-.nav-item.active{background:var(--accent-light);color:var(--p-accent);font-weight:500;}
-.nav-icon{width:24px;height:24px;border-radius:5px;display:grid;place-items:center;font-size:12px;flex-shrink:0;}
-.nav-arrow{margin-left:auto;color:var(--text-muted);font-size:11px;}
-.sidebar-section{padding:10px 14px 4px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted);}
+/* ── Settings nav ── */
+.sidebar{width:392px;flex-shrink:0;background:var(--bg);border-right:1px solid var(--p-border);display:flex;flex-direction:column;overflow:hidden;}
+.sb-title{padding:14px 22px 10px;font-size:17px;font-weight:600;}
+.sb-search{margin:0 22px 10px;height:34px;width:calc(100% - 44px);}
+.sb-scroll{flex:1;overflow-y:auto;padding:0 14px 20px;}
+.sb-group{padding:16px 10px 6px;font-size:12px;font-weight:600;color:var(--text-secondary);}
+.sb-rule{height:1px;background:var(--p-border);margin:8px 10px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:7px;font-size:13.5px;color:var(--text-primary);cursor:pointer;text-decoration:none;}
+.nav-item:hover{background:var(--bg-hover);}
+.nav-item.active{background:#DCE6FB;font-weight:500;}
+.nav-ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:11px;flex-shrink:0;}
+.nav-arrow{margin-left:auto;color:var(--text-secondary);font-size:12px;}
 
 /* ── Main ── */
-.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
-.page-header{padding:18px 28px 14px;border-bottom:1px solid var(--p-border);flex-shrink:0;}
-.page-title{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:600;}
-.page-title svg{width:17px;height:17px;color:var(--text-secondary);}
-.page-sub{font-size:12.5px;color:var(--text-secondary);margin-top:4px;padding-left:26px;}
-.content{flex:1;overflow-y:auto;padding:20px 28px 28px;}
-.inner{max-width:760px;}
+.main{flex:1;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+.banner{background:#FEF9E7;border-bottom:1px solid #F5E6B8;padding:9px 20px;font-size:12.5px;color:#5C4813;display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.banner a{color:#1849A9;}
+.banner .right{margin-left:auto;display:inline-flex;align-items:center;gap:6px;color:#1849A9;}
+.page-head{display:flex;align-items:center;gap:9px;padding:16px 26px 14px;flex-shrink:0;}
+.page-head svg{width:18px;height:18px;color:var(--text-secondary);}
+.page-head h1{font-size:17px;font-weight:600;}
+.content{flex:1;overflow-y:auto;padding:0 26px 60px;}
 
-/* ── Section card ── */
-.card{border:1px solid var(--p-border);border-radius:10px;margin-bottom:18px;overflow:hidden;}
-.card-head{display:flex;align-items:flex-start;gap:14px;padding:16px 18px;}
-.card-head.bordered{border-bottom:1px solid var(--p-border);}
-.card-head-text{flex:1;min-width:0;}
-.card-title{font-size:14px;font-weight:600;}
-.card-desc{font-size:12.5px;color:var(--text-secondary);line-height:1.55;margin-top:3px;}
-.card-body{padding:16px 18px;}
-.card-note{padding:11px 18px;background:var(--bg-subtle);border-top:1px solid var(--p-border);font-size:12px;color:var(--text-secondary);line-height:1.55;}
+/* The screen's rhythm: a bold label on the left, controls on the right. */
+.srow{display:flex;gap:28px;padding:22px 0;border-top:1px solid var(--p-border);}
+.srow:first-child{border-top:none;padding-top:4px;}
+.srow.plain{display:block;}
+.slabel{width:216px;flex-shrink:0;}
+.slabel-t{font-size:13.5px;font-weight:600;}
+.slabel-d{font-size:12.5px;color:var(--text-secondary);line-height:1.5;margin-top:6px;}
+.sbody{flex:1;min-width:0;}
+.sdesc{font-size:13px;color:var(--text-primary);line-height:1.6;margin-bottom:14px;}
+.sdesc.muted{color:var(--text-secondary);}
 
-/* The switch, inputs, buttons and table are design system components; only
-   the bits the system has no opinion about are styled here. */
-.sc-switch{flex-shrink:0;}
-.sidebar-search{margin:10px;width:calc(100% - 20px);height:30px;}
+.opt{display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:13.5px;cursor:pointer;}
+.opt input{width:15px;height:15px;margin-top:2px;accent-color:var(--p-accent);flex-shrink:0;cursor:pointer;}
+.opt b{font-weight:600;}
+.opt .sub{color:var(--text-secondary);}
+.opt.nested{margin-left:26px;}
 
-/* ── Bands ── */
-.rules-intro{font-size:12.5px;color:var(--text-secondary);line-height:1.6;margin-bottom:16px;}
-.band-unit{display:flex;align-items:center;gap:10px;margin-bottom:20px;}
-.band-unit .sc-input{width:auto;cursor:pointer;}
+.token-box{border:1px solid var(--p-border);border-radius:9px;min-height:104px;padding:13px;}
+.token{display:inline-flex;align-items:center;height:26px;padding:0 9px;border-radius:6px;font-size:12.5px;}
+.token.a{background:#E8EEFC;color:#1849A9;}
+.token.b{background:#E6F4EA;color:#17663A;}
+.token.c{background:#EFF1F4;color:var(--text-primary);}
+.token-sep{color:var(--text-muted);margin:0 7px;}
 
-/* A picture of the bands, not a control. Editing happens in the rows below,
-   where a threshold can be typed exactly — dragging a continuous track for a
-   round number like 90 fights the user, and two controls for one value left
-   it unclear which was authoritative. Because the segments are computed from
-   the edges they still cannot leave a gap or overlap. */
-.strip-wrap{position:relative;margin:0 8px 30px;}
-.strip{display:flex;height:34px;border-radius:7px;overflow:hidden;border:1px solid var(--p-border);}
-.strip-seg{display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--text-secondary);min-width:0;overflow:hidden;white-space:nowrap;}
-.strip-seg.none{background-image:repeating-linear-gradient(45deg,#fff,#fff 5px,#F3F4F6 5px,#F3F4F6 10px);}
-/* The top band has no upper bound, so the strip fades out rather than
-   stopping dead at an arbitrary 150%. */
-.strip-seg:last-child{position:relative;}
-.strip-seg:last-child::after{content:'';position:absolute;top:0;right:0;bottom:0;width:38px;background:linear-gradient(to right,transparent,#fff);}
-.axis{position:absolute;left:0;right:0;top:40px;height:14px;}
-.axis span{position:absolute;transform:translateX(-50%);font-size:10.5px;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
-
-.bands{display:flex;flex-direction:column;}
-.band{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--p-border);}
-.band:first-child{border-top:none;}
-.band-n{font-size:13.5px;font-weight:600;min-width:56px;flex-shrink:0;}
-.band-range{display:flex;align-items:center;gap:8px;font-size:13.5px;min-width:206px;}
-.band-from{color:var(--text-secondary);}
-.band-above{color:var(--text-secondary);}
-.band-edge{width:74px;text-align:right;font-variant-numeric:tabular-nums;}
-
-/* Colour is picked by name — the swatch confirms it rather than being the
-   only cue, which also keeps it legible for anyone who reads colour poorly. */
+/* ── Band editor, shared by both colour settings ── */
+.bands{display:flex;flex-direction:column;gap:2px;}
+.band{display:flex;align-items:center;gap:14px;padding:5px 0;}
+.band-n{font-size:13.5px;min-width:58px;flex-shrink:0;}
+.band-range{display:flex;align-items:center;gap:10px;min-width:272px;}
+.band-from{font-size:13px;color:var(--text-secondary);white-space:nowrap;}
+.band-edge{width:168px;font-variant-numeric:tabular-nums;}
 .band-pick{position:relative;display:inline-flex;align-items:center;flex-shrink:0;}
-.pick-chip{position:absolute;left:10px;width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.12);pointer-events:none;}
+.pick-chip{position:absolute;left:11px;width:15px;height:15px;border-radius:4px;border:1px solid rgba(0,0,0,.12);pointer-events:none;}
 .pick-chip.none{background-image:repeating-linear-gradient(45deg,#fff,#fff 4px,#E5E7EB 4px,#E5E7EB 8px);}
-.pick-sel{width:176px;padding-left:34px;cursor:pointer;}
-
-.band-label{font-size:12.5px;color:var(--text-secondary);min-width:118px;}
-.band-sw{display:inline-flex;gap:5px;margin-left:auto;flex-shrink:0;}
-.band-act{display:inline-flex;gap:2px;flex-shrink:0;margin-left:4px;}
+.pick-sel{width:196px;padding-left:36px;cursor:pointer;}
+.band-label{font-size:12.5px;color:var(--text-secondary);min-width:116px;}
+.band-act{display:inline-flex;gap:2px;flex-shrink:0;}
 .act{width:26px;height:26px;display:grid;place-items:center;border:none;background:none;border-radius:6px;color:var(--text-muted);cursor:pointer;padding:0;}
 .act:hover:not(:disabled){background:var(--bg-hover);color:var(--text-primary);}
 .act:disabled{opacity:.3;cursor:default;}
 .act svg{width:14px;height:14px;}
 
-/* Colour choice. "No highlight" is a first-class option: with contiguous
-   bands every week would otherwise carry colour, and a report where
-   everything is coloured says nothing. */
-.swatch{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.12);cursor:pointer;padding:0;position:relative;}
-.swatch.none{background-image:repeating-linear-gradient(45deg,#fff,#fff 4px,#E5E7EB 4px,#E5E7EB 8px);}
-.swatch.sel::after{content:'';position:absolute;inset:-3px;border:2px solid var(--p-accent);border-radius:7px;}
+.band-foot{display:flex;align-items:center;gap:14px;margin-top:18px;}
+.link-btn{border:none;background:none;font-family:inherit;font-size:13.5px;color:var(--text-primary);cursor:pointer;padding:0;}
+.link-btn:hover{text-decoration:underline;}
+.foot-note{font-size:12px;color:var(--text-muted);}
 
-/* ── Footer ── */
-.footer{display:flex;align-items:center;gap:10px;padding:14px 28px;border-top:1px solid var(--p-border);flex-shrink:0;background:var(--bg);}
-.footer-note{font-size:12px;color:var(--text-muted);margin-right:auto;margin-left:14px;}
-
-/* Toast */
-.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(10px);background:#18181B;color:#fff;font-size:13px;padding:10px 16px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:500;}
-.toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+.unit-row{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.unit-row .sc-input{width:auto;cursor:pointer;}
 
 .hidden{display:none !important;}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(10px);background:#101828;color:#fff;font-size:13px;padding:10px 16px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:500;}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
 </style>
 
 <body>
 <div class="shell">
 
   <aside class="rail">
-    <div class="rail-logo">A</div>
+    <div class="rail-logo">R</div>
     <button class="rail-i"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
-    <button class="rail-i"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg></button>
+    <button class="rail-i"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9z"/></svg></button>
+    <button class="rail-i on"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg></button>
+    <button class="rail-i"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></button>
+    <button class="rail-i"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>
+    <button class="rail-i"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 3h6v4H9z"/></svg></button>
+    <button class="rail-i"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
     <button class="rail-i"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></button>
-    <button class="rail-i on"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6V4.5a2 2 0 114 0v.09A1.65 1.65 0 0015 4.6a1.65 1.65 0 001.82.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9V9a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></button>
+    <button class="rail-i"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
     <div class="rail-sp"></div>
+    <button class="rail-i"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></button>
     <div class="rail-av">VS</div>
   </aside>
 
   <nav class="sidebar">
-    <div class="sidebar-title">Settings</div>
-    <input class="sc-input sidebar-search" type="text" placeholder="Search" />
-    <div class="nav-item"><span class="nav-icon" style="background:#F0F4FF">🏢</span>Out of office</div>
-    <div class="nav-item"><span class="nav-icon" style="background:#F5F0FF">💳</span>Plans &amp; Billing</div>
-    <a class="nav-item" href="team-members-util.html"><span class="nav-icon" style="background:#ECF0FF">👥</span>Team members</a>
-    <div class="nav-item"><span class="nav-icon" style="background:#FFF0F5">📊</span>Skills matrix</div>
-    <div class="nav-item"><span class="nav-icon" style="background:#ECF0FF">👥</span>Groups</div>
-    <a class="nav-item" href="roles-placeholders.html"><span class="nav-icon" style="background:#ECF0FF">📋</span>Roles &amp; Placeholders</a>
-    <div class="nav-item"><span class="nav-icon" style="background:#F0FFF4">🛡️</span>Permissions</div>
-    <div class="nav-item"><span class="nav-icon" style="background:#ECF0FF">⚙️</span>Customer portal configuration</div>
-    <div class="nav-item"><span class="nav-icon" style="background:#F5F0FF">🤝</span>Partners</div>
-    <div class="nav-item"><span class="nav-icon" style="background:#F0FFF4">🔗</span>Integrations</div>
-    <div class="sidebar-section">Operations and financials</div>
-    <div class="nav-item"><span class="nav-icon" style="background:#FFF7ED">⏱️</span>Time tracking</div>
-    <div class="nav-item active"><span class="nav-icon" style="background:#F0FFF4">📅</span>Resource management<span class="nav-arrow">›</span></div>
-    <div class="nav-item"><span class="nav-icon" style="background:#F0FFF4">💰</span>Financial management</div>
-    <div class="nav-item"><span class="nav-icon" style="background:#ECF0FF">💱</span>Currencies</div>
-    <div class="nav-item"><span class="nav-icon" style="background:#FFF0F5">📈</span>Revenue recognition ledger</div>
-    <div class="nav-item"><span class="nav-icon" style="background:#FFF7ED">🪪</span>Rate cards</div>
-    <div class="nav-item"><span class="nav-icon" style="background:#F0FFF4">🧾</span>Invoicing</div>
+    <div class="sb-title">Settings</div>
+    <input class="sc-input sb-search" type="text" placeholder="Search">
+    <div class="sb-scroll">
+      <div class="nav-item"><span class="nav-ic" style="background:#E8EEFC">👥</span>Groups</div>
+      <a class="nav-item" href="roles-placeholders.html"><span class="nav-ic" style="background:#FEE4E2">📋</span>Roles &amp; Placeholders</a>
+      <div class="nav-item"><span class="nav-ic" style="background:#FEE4E2">🛡️</span>Permissions</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#E8EEFC">⚙️</span>Customer portal configuration</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#FCE7F6">🤝</span>Partners</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#E6F4EA">🔗</span>Integrations</div>
+      <div class="sb-rule"></div>
+      <div class="sb-group">Operations and financials</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#E8EEFC">⏱️</span>Time tracking</div>
+      <div class="nav-item active"><span class="nav-ic" style="background:#D1FADF">🧩</span>Resource management<span class="nav-arrow">→</span></div>
+      <div class="nav-item"><span class="nav-ic" style="background:#E8EEFC">💰</span>Financial management</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#FEF0C7">💱</span>Currencies</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#FEF0C7">📒</span>Revenue recognition ledger<span class="nav-arrow">⌄</span></div>
+      <div class="nav-item"><span class="nav-ic" style="background:#D1FADF">🪪</span>Rate cards</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#E8EEFC">🧾</span>Invoicing<span class="nav-arrow">⌄</span></div>
+      <div class="nav-item"><span class="nav-ic" style="background:#E8EEFC">📄</span>Credit notes</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#FEF0C7">％</span>Taxes<span class="nav-arrow">⌄</span></div>
+      <div class="nav-item"><span class="nav-ic" style="background:#D1FADF">🧮</span>Expenses<span class="nav-arrow">⌄</span></div>
+      <div class="sb-rule"></div>
+      <div class="sb-group">Sprints</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#E8EEFC">🏃</span>Sprint settings</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#D1FADF">🏷️</span>Sprint fields</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#FCE7F6">🏔️</span>Epic fields</div>
+      <div class="sb-rule"></div>
+      <div class="sb-group">Fields</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#FEE4E2">📁</span>Project fields</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#FEF0C7">✅</span>Task fields</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#E8EEFC">👤</span>Team member fields</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#FCE7F6">⏲️</span>Time entry fields</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#E8EEFC">📊</span>Allocation fields</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#D1FADF">🧾</span>Expense fields</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#FEE4E2">🧷</span>Invoice custom fields</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#E8EEFC">🏦</span>Account fields</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#E8EEFC">🧑</span>Customer team member fields</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#FCE7F6">🎯</span>Skills</div>
+      <div class="sb-rule"></div>
+      <div class="sb-group">Advanced</div>
+      <div class="nav-item"><span class="nav-ic" style="background:#EFF1F4">🗄️</span>Archived projects</div>
+    </div>
   </nav>
 
   <main class="main">
-    <div class="page-header">
-      <div class="page-title">
-        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-        Resource management
-      </div>
-      <div class="page-sub">How capacity, allocation and utilisation behave across resource management and its reports.</div>
+    <div class="banner">
+      You're on the Enterprise plan. Your trial ends in 2 days. <a href="#" onclick="return false">I'm ready to buy</a>
+      <span class="right">🗓 Book a demo with us</span>
+    </div>
+
+    <div class="page-head">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+      <h1>Resource management</h1>
     </div>
 
     <div class="content">
-      <div class="inner">
 
-        <!-- Master switch -->
-        <div class="card">
-          <div class="card-head" id="master-head">
-            <div class="card-head-text">
-              <div class="card-title">Target utilisation</div>
-              <div class="card-desc">
-                Set a weekly target utilisation for each role and team member.
-              </div>
-            </div>
-            <button class="sc-switch" id="sw-enabled" role="switch" aria-checked="false" aria-label="Enable target utilisation"><span class="sc-switch-thumb"></span></button>
-          </div>
-          <div class="card-note" id="master-note"></div>
+      <div class="srow plain">
+        <label class="opt"><input type="checkbox" checked>
+          <span><b>Enable soft allocations:</b> <span class="sub">Soft allocations help you to tentatively allocate time for your team members or placeholders on a project.</span></span>
+        </label>
+        <label class="opt nested"><input type="checkbox">
+          <span class="sub">Create new projects from templates with soft allocations</span>
+        </label>
+        <label class="opt"><input type="checkbox">
+          <span><b>Enable for collaborators:</b> <span class="sub">Allow collaborators to view and manage their allocations</span></span>
+        </label>
+      </div>
+
+      <div class="srow">
+        <div class="slabel"><div class="slabel-t">Allocate time for your team members in</div></div>
+        <div class="sbody">
+          <label class="opt"><input type="radio" name="grain" checked><span>Hours/Day</span></label>
+          <label class="opt"><input type="radio" name="grain"><span>Hours/Week</span></label>
         </div>
+      </div>
 
-        <!-- Highlighting rules -->
-        <div class="card hidden" id="card-rules">
-          <div class="card-head bordered">
-            <div class="card-head-text">
-              <div class="card-title">Highlighting</div>
-              <div class="card-desc">
-                Decide which weeks are worth drawing attention to. Reports use these rules
-                instead of fixed utilisation bands.
-              </div>
-            </div>
+      <div class="srow">
+        <div class="slabel"><div class="slabel-t">Set effort planning level</div></div>
+        <div class="sbody">
+          <div class="sdesc">The auto-allocate algorithm uses efforts planned for task or phases to automatically create allocations for team members. It also keeps these allocations in sync with tasks or phases when timelines change.</div>
+          <label class="opt"><input type="radio" name="effort" checked><span>At task level</span></label>
+          <label class="opt"><input type="radio" name="effort"><span>At phase level</span></label>
+        </div>
+      </div>
+
+      <div class="srow">
+        <div class="slabel">
+          <div class="slabel-t">Track allocations against</div>
+          <div class="slabel-d">Your team can associate allocations with any of these objects</div>
+        </div>
+        <div class="sbody">
+          <label class="opt"><input type="checkbox" checked disabled><span class="sub">Projects</span></label>
+          <label class="opt"><input type="checkbox"><span>Phases</span></label>
+          <label class="opt"><input type="checkbox"><span>Milestones</span></label>
+          <label class="opt"><input type="checkbox"><span>Tasks</span></label>
+        </div>
+      </div>
+
+      <div class="srow">
+        <div class="slabel"><div class="slabel-t">Allocation preview text</div></div>
+        <div class="sbody">
+          <div class="sdesc">Customize information that is shown on an allocation in the timeline view</div>
+          <div class="token-box">
+            <span class="token a">Hours</span><span class="token-sep">|</span><span class="token b">Work</span><span class="token c">Add fallback</span>
           </div>
+        </div>
+      </div>
 
-          <div class="card-body">
-            <div class="rules-intro">
-              Bands are measured against each person's <strong>own target</strong>, so one set covers
-              a 60% target and a 90% target alike. Set where each band starts below; the one
-              beneath it ends there, so they always meet and never overlap. Split or remove
-              bands to get the number you want.
-            </div>
+      <div class="srow">
+        <div class="slabel"><div class="slabel-t">Assign approved resources to tasks</div></div>
+        <div class="sbody">
+          <label class="opt"><input type="checkbox"><span>Add the approved user or placeholder to the task in the resource request. Applies to new team member and additional hours request.</span></label>
+        </div>
+      </div>
 
-            <div class="band-unit">
-              <label class="sc-label" for="unit">Measure against</label>
-              <select class="sc-input" id="unit">
+      <!-- Existing feature, rendered for context: these bands colour
+           utilisation against capacity. -->
+      <div class="srow">
+        <div class="slabel"><div class="slabel-t">Utilization colours</div></div>
+        <div class="sbody">
+          <div class="sdesc">Set the utilization ranges and colours used for allocation bars and legends in Resource Management</div>
+          <div class="bands" id="cap-bands"></div>
+          <div class="band-foot">
+            <button class="link-btn" onclick="resetCap()">Reset to defaults</button>
+            <button class="sc-btn sc-btn--default sc-btn--size-default" id="cap-save" onclick="saveCap()">Save</button>
+            <span class="foot-note" id="cap-note"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- The new setting. Same shape as its neighbour, because it answers
+           the neighbouring question: colour against target, not capacity. -->
+      <div class="srow">
+        <div class="slabel">
+          <div class="slabel-t">Target utilisation</div>
+          <div class="slabel-d">A weekly target each person is expected to hit, set per role or per team member.</div>
+        </div>
+        <div class="sbody">
+          <label class="opt"><input type="checkbox" id="tu-enable">
+            <span><b>Enable target utilisation:</b> <span class="sub">Set a weekly target utilisation for each role and team member.</span></span>
+          </label>
+          <div class="sdesc muted" id="tu-note" style="margin:10px 0 0 26px"></div>
+
+          <div id="tu-body" class="hidden" style="margin-top:22px">
+            <div class="sdesc">Set the ranges and colours used to highlight utilisation against each person's target. One set covers a 60% target and a 90% target alike.</div>
+
+            <div class="unit-row">
+              <label class="sc-label" for="tu-unit">Measure against</label>
+              <select class="sc-input" id="tu-unit">
                 <option value="target">Each person's target</option>
                 <option value="capacity">Total capacity</option>
               </select>
             </div>
 
-            <div class="strip-wrap">
-              <div class="strip" id="strip"></div>
-              <div class="axis" id="axis"></div>
+            <div class="bands" id="tu-bands"></div>
+            <div class="band-foot">
+              <button class="link-btn" onclick="resetTU()">Reset to defaults</button>
+              <button class="sc-btn sc-btn--default sc-btn--size-default" id="tu-save" onclick="saveTU()">Save</button>
+              <span class="foot-note" id="tu-note2"></span>
             </div>
-
-            <div class="bands" id="bands"></div>
-          </div>
-
-        </div>
           </div>
         </div>
-
       </div>
-    </div>
 
-    <div class="footer">
-      <button class="sc-btn sc-btn--link sc-btn--size-default" id="btn-reset" onclick="resetDefaults()">Reset to defaults</button>
-      <span class="footer-note" id="footer-note"></span>
-      <button class="sc-btn sc-btn--outline sc-btn--size-default" id="btn-cancel" onclick="revert()">Cancel</button>
-      <button class="sc-btn sc-btn--default sc-btn--size-default" id="btn-save" onclick="save()">Save</button>
     </div>
   </main>
 </div>
@@ -275,35 +327,35 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);backg
 
 <script>
 /* ══════════════════════════════════════════════════════════
-   Settings are shared with the other prototypes through
-   localStorage, so flipping the switch here really does hide the
-   target fields on Roles, Team members and the reports.
+   Two band sets share one editor. Utilization colours is the existing
+   feature and measures against capacity; target utilisation is the new
+   one and measures against each person's target. Only the latter is read
+   by the other prototypes — the former is here so the new setting can be
+   judged beside the thing it resembles.
    ══════════════════════════════════════════════════════════ */
-const STORE_KEY = 'rl.targetUtilisation';
+const TU_KEY  = 'rl.targetUtilisation';
+const CAP_KEY = 'rl.utilisationColours';
 
-/* ══ Bands ══
-   Stored as ascending edges plus one colour per band. N edges make N+1
-   bands, so they are contiguous and exhaustive by construction — there is no
-   remainder band to mislabel and nothing to validate for gaps or overlaps.
-
-   `null` as a colour means no highlight, which matters: with bands covering
-   every value, a report would otherwise be coloured end to end. */
-const SCALE_MAX = 150;      // the strip runs 0 → 150; the top band is open-ended
+const SCALE_MAX = 150;
 const MIN_GAP   = 5;
-const MIN_BANDS = 2;        // one edge is the least that still divides anything
-const MAX_BANDS = 8;        // beyond this the strip stops being readable
+const MIN_BANDS = 2;
+const MAX_BANDS = 8;
 
-const DEFAULTS = {
+/* Edges are each band's last value: "up to 30", then "from 31". */
+const TU_DEFAULTS = {
   enabled: false,
   unit: 'target',
   edges: [40, 70, 90, 110],
-  // index 0 is the lowest band
   colours: ['#FFEDD5', '#FEF3C7', null, null, '#FEE2E2'],
 };
 
-/* Named rather than bare swatches: an admin picking a band colour is
-   choosing from the product's utilisation palette, and the name is what they
-   will say to each other about it. Values match the grid's existing legend. */
+/* The product's current utilisation bands. */
+const CAP_DEFAULTS = {
+  unit: 'capacity',
+  edges: [30, 50, 80, 90],
+  colours: ['#DCFCE7', '#DBEAFE', '#4B7BE5', '#1E3A8A', '#FEE2E2'],
+};
+
 const PALETTE = [
   { name:'No highlight', value:null      },
   { name:'Light green',  value:'#DCFCE7' },
@@ -315,67 +367,50 @@ const PALETTE = [
   { name:'Light red',    value:'#FEE2E2' },
   { name:'Grey',         value:'#F3F4F6' },
 ];
-const colourName = v => (PALETTE.find(c => c.value === v) || PALETTE[0]).name;
 
-/* Dark fills like Dark blue need light text; derive it rather than hand-pair
-   every colour, so a value typed in later still reads. */
-function readableOn(hex){
-  if(!hex) return null;
-  const n = parseInt(hex.slice(1), 16);
-  const [r,g,b] = [(n>>16)&255, (n>>8)&255, n&255].map(c => {
-    c /= 255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4);
-  });
-  return (0.2126*r + 0.7152*g + 0.0722*b) > 0.45 ? '#111827' : '#FFFFFF';
-}
-
-function load(){
+function load(key, defaults){
   try{
-    const raw = localStorage.getItem(STORE_KEY);
-    if(!raw) return JSON.parse(JSON.stringify(DEFAULTS));
+    const raw = localStorage.getItem(key);
+    if(!raw) return JSON.parse(JSON.stringify(defaults));
     const s = JSON.parse(raw);
-    // Anything saved under the old three-rule shape has no edges; start fresh
-    // rather than guess an equivalent.
-    if(!Array.isArray(s.edges)) {
-      const d = JSON.parse(JSON.stringify(DEFAULTS));
-      d.enabled = !!s.enabled;
+    if(!Array.isArray(s.edges)){
+      const d = JSON.parse(JSON.stringify(defaults));
+      if('enabled' in d) d.enabled = !!s.enabled;
       return d;
     }
-    return {
-      enabled: !!s.enabled,
+    const out = {
       unit: s.unit === 'capacity' ? 'capacity' : 'target',
-      edges: s.edges.slice().sort((a,b)=>a-b),
+      edges: s.edges.slice().sort(function(a,b){ return a-b; }),
       colours: (s.colours && s.colours.length === s.edges.length + 1)
-        ? s.colours.slice() : JSON.parse(JSON.stringify(DEFAULTS.colours)),
+        ? s.colours.slice() : JSON.parse(JSON.stringify(defaults.colours)),
     };
-  }catch(e){ return JSON.parse(JSON.stringify(DEFAULTS)); }
+    if('enabled' in defaults) out.enabled = !!s.enabled;
+    return out;
+  }catch(e){ return JSON.parse(JSON.stringify(defaults)); }
 }
 
-let cfg = load();
-let saved = JSON.stringify(cfg);
+let tu  = load(TU_KEY,  TU_DEFAULTS);
+let cap = load(CAP_KEY, CAP_DEFAULTS);
+let tuSaved  = JSON.stringify(tu);
+let capSaved = JSON.stringify(cap);
 
-
-
-
-function bandFrom(i){ return i === 0 ? 0 : cfg.edges[i-1] + 1; }
-
-function bandLabel(i){
-  if(i === cfg.edges.length) return `Above ${cfg.edges[i-1]}%`;
-  return `${bandFrom(i)} – ${cfg.edges[i]}%`;
+/* ── Band maths, on whichever set is passed in ── */
+function bandFrom(c, i){ return i === 0 ? 0 : c.edges[i-1] + 1; }
+function bandBounds(c, i){
+  return { lo: bandFrom(c, i), hi: i === c.edges.length ? SCALE_MAX : c.edges[i] };
+}
+function canSplit(c, i){
+  const b = bandBounds(c, i);
+  return c.colours.length < MAX_BANDS && (b.hi - b.lo) >= MIN_GAP * 2;
+}
+function indexFor(c, v){
+  for(let i = 0; i < c.edges.length; i++) if(v <= c.edges[i]) return i;
+  return c.edges.length;
 }
 
-/* Which band a value lands in. An edge is that band's last value, so the
-   next band starts one above it — "up to 30", then "from 31". */
-function indexFor(v){
-  for(let i = 0; i < cfg.edges.length; i++) if(v <= cfg.edges[i]) return i;
-  return cfg.edges.length;
-}
-
-/* A plain-words read on each band. Anchored on whichever band actually holds
-   100%, so it stays right however many bands the admin ends up with. */
-function bandNote(i){
-  const n = cfg.edges.length;
-  if(cfg.unit === 'capacity') return i === n ? 'Over capacity' : '';
-  const at = indexFor(100);
+/* Anchored on whichever band holds 100%, so it survives any band count. */
+function bandNote(c, i){
+  const n = c.edges.length, at = indexFor(c, 100);
   if(i === n && i === at) return 'At target and above';
   if(i === n)  return 'Over target';
   if(i === at) return 'At target';
@@ -384,198 +419,148 @@ function bandNote(i){
   return 'Under target';
 }
 
-/* ── Adding and removing bands ──
-   Bands are the gaps between edges, so the operations are on edges: splitting
-   a band inserts one at its midpoint, removing a band drops the edge beneath
-   it and lets the band below take over that range. Neither can leave a gap. */
-function bandBounds(i){
-  return { lo: bandFrom(i),
-           hi: i === cfg.edges.length ? SCALE_MAX : cfg.edges[i] };
-}
+/* ── One editor, rendered into whichever host it is given ── */
+function renderBands(host, c, onChange, showNote){
+  const el = document.getElementById(host);
+  const act = document.activeElement;
+  const keep = act && act.classList && act.classList.contains('band-edge') && el.contains(act)
+    ? { edge: act.dataset.edge, start: act.selectionStart, end: act.selectionEnd } : null;
 
-function canSplit(i){
-  const { lo, hi } = bandBounds(i);
-  return cfg.colours.length < MAX_BANDS && (hi - lo) >= MIN_GAP * 2;
-}
-
-function splitBand(i){
-  if(!canSplit(i)) return;
-  const { lo, hi } = bandBounds(i);
-  cfg.edges.splice(i, 0, Math.round((lo + hi) / 2));
-  // The two halves keep the colour they had; recolouring is a separate choice.
-  cfg.colours.splice(i, 0, cfg.colours[i]);
-  render();
-}
-
-function removeBand(i){
-  if(cfg.colours.length <= MIN_BANDS) return;
-  cfg.edges.splice(i === 0 ? 0 : i - 1, 1);
-  cfg.colours.splice(i, 1);
-  render();
-}
-
-/* ── Strip ── */
-function renderStrip(){
-  const stops = [0, ...cfg.edges, SCALE_MAX];
-  document.getElementById('strip').innerHTML = cfg.colours.map((c,i)=>{
-    const w = (stops[i+1] - stops[i]) / SCALE_MAX * 100;
-    const bg = c ? `background:${c}` : '';
-    return `<div class="strip-seg${c ? '' : ' none'}" style="flex:0 0 ${w}%;${bg}">${
-      stops[i+1]-stops[i] >= 18 ? bandLabel(i) : ''}</div>`;
+  const last = c.colours.length - 1;
+  el.innerHTML = c.colours.map(function(col, i){
+    const rangeCell = (i === last)
+      ? '<span class="band-from">Above ' + c.edges[i-1] + '%</span>'
+      : '<span class="band-from">From ' + bandFrom(c,i) + '% up to</span>' +
+        '<input class="sc-input band-edge" type="number" data-edge="' + i + '" min="0" max="' + SCALE_MAX + '" step="1" value="' + c.edges[i] + '">';
+    const splitOk = canSplit(c,i), removeOk = c.colours.length > MIN_BANDS;
+    return '<div class="band">' +
+      '<span class="band-n">Band ' + (i+1) + '</span>' +
+      '<span class="band-range">' + rangeCell + '</span>' +
+      '<span class="band-pick" data-band="' + i + '"></span>' +
+      '<span class="band-label">' + (showNote ? bandNote(c,i) : '') + '</span>' +
+      '<span class="band-act">' +
+        '<button class="act" data-split="' + i + '"' + (splitOk ? '' : ' disabled') +
+          ' title="' + (splitOk ? 'Split this band in two' : 'Too narrow to split') + '">' +
+          '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3v10M3 8h10" stroke-linecap="round"/></svg></button>' +
+        '<button class="act" data-remove="' + i + '"' + (removeOk ? '' : ' disabled') +
+          ' title="' + (removeOk ? 'Remove this band — the one below takes its range' : 'At least two bands are needed') + '">' +
+          '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10" stroke-linecap="round"/></svg></button>' +
+      '</span></div>';
   }).join('');
 
-  document.getElementById('axis').innerHTML =
-    [0, ...cfg.edges].map(v =>
-      `<span style="left:${v / SCALE_MAX * 100}%">${v}%</span>`).join('');
-}
-
-
-/* ── Band rows (highest first, the way a legend reads) ── */
-function renderBands(){
-  /* Every edit re-renders, which replaces these rows wholesale — so note
-     where the caret was and put it back, or typing an edge loses focus after
-     each character. */
-  const act = document.activeElement;
-  const keep = act && act.classList && act.classList.contains('band-edge')
-    ? { edge: act.dataset.edge, start: act.selectionStart, end: act.selectionEnd }
-    : null;
-
-  const last = cfg.colours.length - 1;
-  const rows = cfg.colours.map((c, i) => `
-      <div class="band">
-        <span class="band-n">Band ${i + 1}</span>
-        <span class="band-range">
-          ${i === last
-            ? `<span class="band-above">Above ${cfg.edges[i-1]}%</span>`
-            : `<span class="band-from">From ${bandFrom(i)}% up to</span>
-               <input class="sc-input band-edge" type="number" data-edge="${i}"
-                      min="0" max="${SCALE_MAX}" step="1" value="${cfg.edges[i]}">`}
-        </span>
-        <span class="band-pick" data-band="${i}"></span>
-        <span class="band-label">${bandNote(i)}</span>
-        <span class="band-act">
-          <button class="act" data-split="${i}" ${canSplit(i) ? '' : 'disabled'}
-                  title="${canSplit(i) ? 'Split this band in two' : 'Too narrow to split'}">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3v10M3 8h10" stroke-linecap="round"/></svg>
-          </button>
-          <button class="act" data-remove="${i}" ${cfg.colours.length > MIN_BANDS ? '' : 'disabled'}
-                  title="${cfg.colours.length > MIN_BANDS ? 'Remove this band — the one below takes its range' : 'At least two bands are needed'}">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10" stroke-linecap="round"/></svg>
-          </button>
-        </span>
-      </div>`);
-  document.getElementById('bands').innerHTML = rows.join('');
-
-  document.getElementById('bands').onclick = e => {
+  el.onclick = function(e){
     const btn = e.target.closest('.act');
     if(!btn || btn.disabled) return;
-    if(btn.dataset.split !== undefined)  splitBand(+btn.dataset.split);
-    if(btn.dataset.remove !== undefined) removeBand(+btn.dataset.remove);
+    if(btn.dataset.split !== undefined){
+      const i = +btn.dataset.split;
+      if(!canSplit(c,i)) return;
+      const b = bandBounds(c,i);
+      c.edges.splice(i, 0, Math.round((b.lo + b.hi) / 2));
+      c.colours.splice(i, 0, c.colours[i]);   // both halves keep the colour
+    } else {
+      const i = +btn.dataset.remove;
+      if(c.colours.length <= MIN_BANDS) return;
+      c.edges.splice(i === 0 ? 0 : i - 1, 1);
+      c.colours.splice(i, 1);
+    }
+    onChange();
   };
 
-  document.querySelectorAll('.band-pick').forEach(el => {
-    const bi = +el.dataset.band;
-    const cur = cfg.colours[bi];
-    el.innerHTML = `
-      <span class="pick-chip${cur ? '' : ' none'}" ${cur ? `style="background:${cur}"` : ''}></span>
-      <select class="sc-input pick-sel">
-        ${PALETTE.map(c => `<option value="${c.value || ''}"${c.value === cur ? ' selected' : ''}>${c.name}</option>`).join('')}
-      </select>`;
-    el.querySelector('.pick-sel').onchange = ev => {
-      cfg.colours[bi] = ev.target.value || null;
-      render();
+  el.querySelectorAll('.band-pick').forEach(function(pick){
+    const bi = +pick.dataset.band, cur = c.colours[bi];
+    pick.innerHTML =
+      '<span class="pick-chip' + (cur ? '' : ' none') + '"' + (cur ? ' style="background:' + cur + '"' : '') + '></span>' +
+      '<select class="sc-input pick-sel">' +
+        PALETTE.map(function(pal){
+          return '<option value="' + (pal.value || '') + '"' + (pal.value === cur ? ' selected' : '') + '>' + pal.name + '</option>';
+        }).join('') +
+      '</select>';
+    pick.querySelector('.pick-sel').onchange = function(ev){
+      c.colours[bi] = ev.target.value || null;
+      onChange();
     };
   });
 
   if(keep){
-    const back = document.querySelector(`.band-edge[data-edge="${keep.edge}"]`);
-    if(back){
-      back.focus();
-      try{ back.setSelectionRange(keep.start, keep.end); }catch(e){}
-    }
+    const back = el.querySelector('.band-edge[data-edge="' + keep.edge + '"]');
+    if(back){ back.focus(); try{ back.setSelectionRange(keep.start, keep.end); }catch(e){} }
   }
 
-  document.querySelectorAll('.band-edge').forEach(inp => {
-    const bounds = i => ({
-      lo: i === 0 ? 0 : cfg.edges[i-1] + MIN_GAP,
-      hi: i === cfg.edges.length - 1 ? SCALE_MAX - MIN_GAP : cfg.edges[i+1] - MIN_GAP,
-    });
-
-    /* Clamping on every keystroke makes some values impossible to reach: to
-       take 110 up to 120 you first type "1", which would snap to the floor
-       and strand you there. So while typing, a value is taken only when it
-       is already legal, and the strip follows; the rows are left alone so
-       the caret stays put. */
-    inp.oninput = () => {
-      const i = +inp.dataset.edge, { lo, hi } = bounds(i);
+  el.querySelectorAll('.band-edge').forEach(function(inp){
+    function bounds(i){
+      return {
+        lo: i === 0 ? 0 : c.edges[i-1] + MIN_GAP,
+        hi: i === c.edges.length - 1 ? SCALE_MAX - MIN_GAP : c.edges[i+1] - MIN_GAP,
+      };
+    }
+    /* Clamping on every keystroke makes some values unreachable — taking 110
+       to 120 starts with "1", which would snap to the floor. So a value is
+       taken while typing only once it is legal, and settled on commit. */
+    inp.oninput = function(){
+      const i = +inp.dataset.edge, b = bounds(i);
       const v = parseInt(inp.value, 10);
-      if(isNaN(v) || v < lo || v > hi) return;
-      cfg.edges[i] = v;
-      renderStrip();
-      markDirty();
+      if(isNaN(v) || v < b.lo || v > b.hi) return;
+      c.edges[i] = v;
+      notes();
     };
-
-    /* On commit — blur or Enter — settle anything out of range. */
-    inp.onchange = () => {
-      const i = +inp.dataset.edge, { lo, hi } = bounds(i);
+    inp.onchange = function(){
+      const i = +inp.dataset.edge, b = bounds(i);
       const v = parseInt(inp.value, 10);
-      cfg.edges[i] = isNaN(v) ? cfg.edges[i] : Math.max(lo, Math.min(hi, v));
-      render();
+      c.edges[i] = isNaN(v) ? c.edges[i] : Math.max(b.lo, Math.min(b.hi, v));
+      onChange();
     };
   });
 }
 
-function markDirty(){
-  document.getElementById('footer-note').textContent =
-    JSON.stringify(cfg) === saved ? 'All changes saved' : 'Unsaved changes';
-}
-
-function resetDefaults(){
-  const d = JSON.parse(JSON.stringify(DEFAULTS));
-  d.enabled = cfg.enabled;          // the master switch is not a colour choice
-  cfg = d;
-  render();
-}
-
-function render(){
-  document.getElementById('sw-enabled').classList.toggle('sc-switch--on', cfg.enabled);
-  document.getElementById('sw-enabled').setAttribute('aria-checked', cfg.enabled);
-  document.getElementById('card-rules').classList.toggle('hidden', !cfg.enabled);
-  document.getElementById('master-note').textContent = cfg.enabled
+/* ── Wiring ── */
+function notes(){
+  document.getElementById('cap-note').textContent = JSON.stringify(cap) === capSaved ? '' : 'Unsaved changes';
+  document.getElementById('tu-note2').textContent = JSON.stringify(tu)  === tuSaved  ? '' : 'Unsaved changes';
+  document.getElementById('tu-note').textContent = tu.enabled
     ? 'Target fields appear on Roles & placeholders and Team members, and reports gain their target column and highlighting.'
     : 'Off — no target field appears on Roles & placeholders or Team members, and reports show no target column or highlighting.';
-
-  if(cfg.enabled){
-    document.getElementById('unit').value = cfg.unit;
-    renderStrip();
-    renderBands();
-  }
-
-  document.getElementById('footer-note').textContent =
-    JSON.stringify(cfg) === saved ? 'All changes saved' : 'Unsaved changes';
 }
 
-document.getElementById('sw-enabled').onclick = () => { cfg.enabled = !cfg.enabled; render(); };
-document.getElementById('unit').onchange = e => { cfg.unit = e.target.value; render(); };
-
-function save(){
-  localStorage.setItem(STORE_KEY, JSON.stringify(cfg));
-  saved = JSON.stringify(cfg);
-  render();
-  toast(cfg.enabled ? 'Target utilisation enabled' : 'Target utilisation turned off');
+function renderTU(){
+  document.getElementById('tu-enable').checked = tu.enabled;
+  document.getElementById('tu-body').classList.toggle('hidden', !tu.enabled);
+  document.getElementById('tu-unit').value = tu.unit;
+  if(tu.enabled) renderBands('tu-bands', tu, renderTU, tu.unit === 'target');
+  notes();
 }
+function renderCap(){ renderBands('cap-bands', cap, renderCap, false); notes(); }
 
-function revert(){ cfg = JSON.parse(saved); render(); }
+document.getElementById('tu-enable').onchange = function(e){ tu.enabled = e.target.checked; renderTU(); };
+document.getElementById('tu-unit').onchange   = function(e){ tu.unit = e.target.value; renderTU(); };
+
+function saveTU(){
+  localStorage.setItem(TU_KEY, JSON.stringify(tu));
+  tuSaved = JSON.stringify(tu); notes();
+  toast(tu.enabled ? 'Target utilisation enabled' : 'Target utilisation turned off');
+}
+function saveCap(){
+  localStorage.setItem(CAP_KEY, JSON.stringify(cap));
+  capSaved = JSON.stringify(cap); notes();
+  toast('Utilisation colours saved');
+}
+/* Reset restores the bands without touching the master switch — turning the
+   feature off is a different decision from restyling it. */
+function resetTU(){
+  const d = JSON.parse(JSON.stringify(TU_DEFAULTS));
+  d.enabled = tu.enabled;
+  tu = d; renderTU();
+}
+function resetCap(){ cap = JSON.parse(JSON.stringify(CAP_DEFAULTS)); renderCap(); }
 
 let toastT;
 function toast(msg){
   const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.classList.add('on');
+  el.textContent = msg; el.classList.add('on');
   clearTimeout(toastT);
-  toastT = setTimeout(()=>el.classList.remove('on'), 2200);
+  toastT = setTimeout(function(){ el.classList.remove('on'); }, 2200);
 }
 
-render();
+renderCap();
+renderTU();
 </script>
 </body>
