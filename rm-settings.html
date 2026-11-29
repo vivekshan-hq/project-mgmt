@@ -332,7 +332,7 @@ const MAX_BANDS = 8;
 /* Attainment is clamped at 100% — hitting target is the ceiling — so the
    bands stop there and none can be set that could never fire. */
 const TU_DEFAULTS = {
-  enabled: false,
+  enabled: true,        // prototype default; the product would ship this off
   max: 100,
   edges: [40, 70, 90],
   colours: ['#FEE2E2', '#FFEDD5', null, '#DCFCE7'],

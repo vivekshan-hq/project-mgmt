@@ -6,7 +6,9 @@
 <!-- Target utilisation gate — reads the switch set in rm-settings.html -->
 <script>
 (function(){
-  var DEF = { enabled:false, max:100,
+  // Prototype default: on, so the feature is visible without first
+  // finding the setting. The product would ship this off.
+  var DEF = { enabled:true, max:100,
               edges:[40,70,90],
               colours:['#FEE2E2','#FFEDD5',null,'#DCFCE7'] };
   function read(){

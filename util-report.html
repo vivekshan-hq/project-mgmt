@@ -19,7 +19,9 @@ body{padding-top:36px;box-sizing:border-box;}
 <!-- Target utilisation gate — reads the switch set in rm-settings.html -->
 <script>
 (function(){
-  var DEF = { enabled:false, max:100,
+  // Prototype default: on, so the feature is visible without first
+  // finding the setting. The product would ship this off.
+  var DEF = { enabled:true, max:100,
               edges:[40,70,90],
               colours:['#FEE2E2','#FFEDD5',null,'#DCFCE7'] };
   function read(){
@@ -388,6 +390,11 @@ ROWS.forEach(r => r.cells.forEach(c => {
   if(c) c.mins = Math.round(c.pct / 100 * r.capHrs * 60);
 }));
 
+/* 73, not 73.00 — trailing zeros are noise. 62.5 keeps the half it needs. */
+function fmtPct(v){
+  return (Math.round(v * 100) / 100).toString() + '%';
+}
+
 function fmtMins(m){
   if(m === null) return '';
   if(m === 0) return '0m';
@@ -424,9 +431,9 @@ function actualCell(c, isTotal){
   const att  = window.TU.attainment(c.pct, c.target);
   const tip  = att === null
     ? 'No target set, so no attainment'
-    : `${c.pct.toFixed(2)}% of ${c.target}% target = ${att}% attained`;
+    : `${fmtPct(c.pct)} of ${c.target}% target = ${att}% attained`;
   return `<td class="num${band ? '' : ' has-val'}"${tint} title="${tip}">
-            <div class="num">${c.pct.toFixed(2)}%</div>
+            <div class="num">${fmtPct(c.pct)}</div>
             ${isTotal ? '' : `<div class="hrs">(${fmtMins(c.mins)})</div>`}
           </td>`;
 }
@@ -436,7 +443,7 @@ function targetCell(c){
   if(c.target === null) return '<td class="num tu-col"><span class="target-none">&mdash;</span></td>';
   const tip = c.blend ? `Weighted across the period — ${c.blend}` : '';
   return `<td class="num tu-col"${tip ? ` title="${tip}"` : ''}>
-            <span class="target">${c.target}%</span>${c.blend ? '<span class="blend">~</span>' : ''}
+            <span class="target">${fmtPct(c.target)}</span>${c.blend ? '<span class="blend">~</span>' : ''}
           </td>`;
 }
 
