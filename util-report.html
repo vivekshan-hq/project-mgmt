@@ -105,7 +105,7 @@ body{
   font-size:13px;color:var(--text-1);background:var(--bg);
   height:100vh;overflow:hidden;
 }
-.shell{display:flex;height:100vh;overflow:hidden;}
+.shell{display:flex;height:100%;overflow:hidden;}
 
 /* ── Icon rail ── */
 .rail{width:48px;background:var(--rail);display:flex;flex-direction:column;align-items:center;padding:9px 0 12px;flex-shrink:0;gap:3px;}
@@ -213,6 +213,14 @@ td.has-val{background:var(--cell-fill);}
 .num{font-size:13px;color:var(--text-1);font-variant-numeric:tabular-nums;line-height:1.35;}
 .hrs{font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums;margin-top:1px;}
 .dash{color:var(--text-4);}
+
+/* Legend sits bottom-right and is generated from the saved bands, so it can
+   never describe thresholds the report is not actually using. */
+.legend{flex-shrink:0;display:flex;align-items:center;justify-content:flex-end;gap:16px;height:32px;padding:0 22px;border-top:1px solid var(--p-border);background:var(--bg);font-size:11px;color:var(--text-3);overflow-x:auto;}
+.lg-note{margin-right:auto;white-space:nowrap;}
+.lg-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+.lg-sw{width:16px;height:11px;border-radius:2px;border:1px solid rgba(0,0,0,.08);flex-shrink:0;}
+.lg-sw.none{background-image:repeating-linear-gradient(45deg,#fff,#fff 3px,#E5E7EB 3px,#E5E7EB 6px);}
 </style>
 
 <body>
@@ -282,6 +290,7 @@ td.has-val{background:var(--cell-fill);}
         <tbody id="tbody"></tbody>
       </table>
     </div>
+    <div class="legend" id="legend"></div>
   </main>
 </div>
 
@@ -301,69 +310,83 @@ const AVATAR = '#EF8A8A';
    rather than becoming a zero. */
 const PERIODS = ["Q1 '26", "Q2 '26", "Q3 '26", "Q4 '26"];
 
+/* Actuals are chosen to land across every band, so the colouring can be
+   judged rather than taken on trust. Attainment is clamped, so
+   viveksundaram S at 83% against an 80% target reads 100%, not 104%.
+
+   `target` is the capacity-weighted average of that person's historized
+   segments across the period — a value that moved mid-quarter lands between
+   its two settings, which is why one reads 83 rather than 80 or 90.
+   A null cell means no record for the period at all. */
 const ROWS = [
   { name:'Rachel', initials:'R', capHrs:520, cells:[
-      {target:70, pct:0,     mins:0},
-      {target:70, pct:0,     mins:0},
-      {target:70, pct:0,     mins:0},
-      {target:70, pct:0,     mins:0} ] },
+      {target:70, pct:68},
+      {target:70, pct:66},
+      {target:70, pct:55},
+      {target:70, pct:48} ] },
 
-  // Target moved 80 -> 90 part-way through Q3, so that quarter blends.
   { name:'Vivek Shanmugasundaram', initials:'VS', capHrs:520, cells:[
-      {target:80, pct:0,     mins:0},
-      {target:80, pct:2.31,  mins:540},
-      {target:83, pct:4.04,  mins:960, blend:'80% to 31 Aug, 90% from 1 Sep'},
-      {target:90, pct:0,     mins:0} ] },
+      {target:80, pct:78},
+      {target:80, pct:72},
+      {target:83, pct:60, blend:'80% to 31 Aug, 90% from 1 Sep'},
+      {target:90, pct:30} ] },
 
   { name:'vivek1', initials:'V', capHrs:520, cells:[
       null,
-      {target:75, pct:0,     mins:0},
-      {target:75, pct:0,     mins:0},
-      {target:75, pct:0,     mins:0} ] },
+      {target:75, pct:71},
+      {target:75, pct:54},
+      {target:75, pct:38} ] },
 
   { name:'vivek1 S', initials:'VS', capHrs:520, cells:[
       null,
-      {target:75, pct:0,     mins:0},
-      {target:75, pct:0,     mins:0},
-      {target:75, pct:0,     mins:0} ] },
+      {target:75, pct:45},
+      {target:75, pct:26},
+      {target:75, pct:70} ] },
 
   { name:'vivek2', initials:'V', capHrs:520, cells:[
       null,
-      {target:75, pct:0,     mins:0},
-      {target:75, pct:0,     mins:0},
-      {target:75, pct:0,     mins:0} ] },
+      {target:75, pct:58},
+      {target:75, pct:62},
+      {target:75, pct:75} ] },
 
-  // No target set at either level — no attainment, so no colour.
+  // No target at either level — no attainment, so no band and no colour.
   { name:'vivekshan', initials:'V', capHrs:260, cells:[
       null, null,
-      {target:null, pct:0,   mins:0},
-      {target:null, pct:0,   mins:0} ] },
+      {target:null, pct:44},
+      {target:null, pct:51} ] },
 
+  // Beat the target; clamping reports it as achieved, not as 104%.
   { name:'viveksundaram S', initials:'VS', capHrs:320, cells:[
       null, null,
-      {target:80, pct:5.00,  mins:960},
-      {target:80, pct:0,     mins:0} ] },
+      {target:80, pct:83},
+      {target:80, pct:36} ] },
 
   { name:'vivekshan1 S', initials:'VS', capHrs:320, cells:[
       null, null,
-      {target:80, pct:0,     mins:0},
-      {target:80, pct:0,     mins:0} ] },
+      {target:80, pct:20},
+      {target:80, pct:64} ] },
 
   { name:'vivek3', initials:'V', capHrs:260, cells:[
       null, null,
-      {target:60, pct:0,     mins:0},
-      {target:60, pct:0,     mins:0} ] },
+      {target:60, pct:59},
+      {target:60, pct:22} ] },
 
   { name:'vivekshan2', initials:'V', capHrs:80, cells:[
       null, null,
-      {target:80, pct:50.00, mins:240},
-      {target:80, pct:0,     mins:0} ] },
+      {target:80, pct:50},
+      {target:80, pct:0} ] },
 
   { name:'viveksundarams1', initials:'V', capHrs:80, cells:[
       null, null,
-      {target:80, pct:62.50, mins:300},
-      {target:80, pct:0,     mins:0} ] },
+      {target:80, pct:62.5},
+      {target:80, pct:0} ] },
 ];
+
+/* Hours follow from the percentage and the period's capacity, so the two
+   can never drift apart. */
+ROWS.forEach(r => r.cells.forEach(c => {
+  if(c) c.mins = Math.round(c.pct / 100 * r.capHrs * 60);
+}));
 
 function fmtMins(m){
   if(m === null) return '';
@@ -418,10 +441,12 @@ function targetCell(c){
 }
 
 function renderHead(){
+  const paired = !!window.TU.enabled;
   const spans = PERIODS.map(p =>
-    `<th class="col-period" colspan="2">${p}</th>`).join('');
+    `<th class="col-period" colspan="${paired ? 2 : 1}">${p}</th>`).join('');
   const subs = PERIODS.map(() =>
-    `<th class="sub num tu-col">Target</th><th class="sub num">Actual</th>`).join('');
+    (paired ? '<th class="sub num tu-col">Target</th>' : '') +
+    '<th class="sub num">Actual</th>').join('');
   document.getElementById('thead').innerHTML = `
     <tr>
       <th class="th-name col-name" rowspan="2">Team member</th>
@@ -431,8 +456,26 @@ function renderHead(){
     <tr class="subhead">${subs}</tr>`;
 }
 
+function renderLegend(){
+  const el = document.getElementById('legend');
+  const c = window.TU;
+  if(!c.enabled){ el.innerHTML = ''; el.style.display = 'none'; return; }
+  el.style.display = '';
+
+  const label = i => i === c.edges.length
+    ? `Above ${c.edges[i-1]}%`
+    : (i === 0 ? `Under ${c.edges[0]}%` : `${c.edges[i-1] + 1}–${c.edges[i]}%`);
+
+  el.innerHTML =
+    '<span class="lg-note">Actual utilisation as a share of target. Reaching target counts as 100%.</span>' +
+    c.colours.map((col, i) =>
+      `<span class="lg-item"><span class="lg-sw${col ? '' : ' none'}"${col ? ` style="background:${col}"` : ''}></span>${label(i)}</span>`
+    ).join('');
+}
+
 function render(){
   renderHead();
+  renderLegend();
 
   const totals = PERIODS.map((_, i) => totalsFor(i));
   let html = `
