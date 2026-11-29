@@ -131,17 +131,6 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);backg
 .swatch.none{background-image:repeating-linear-gradient(45deg,#fff,#fff 4px,#E5E7EB 4px,#E5E7EB 8px);}
 .swatch.sel::after{content:'';position:absolute;inset:-3px;border:2px solid var(--p-accent);border-radius:7px;}
 
-/* ── Preview ── */
-.preview{margin-top:4px;}
-.preview-h{font-size:12px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em;margin-bottom:9px;}
-.sc-th{font-size:11.5px;white-space:nowrap;}
-.sc-td{font-size:13px;}
-.num{text-align:right;}
-.pv-name{font-weight:500;}
-.pv-val{display:inline-block;min-width:62px;text-align:center;padding:4px 9px;border-radius:5px;font-weight:600;font-variant-numeric:tabular-nums;}
-.pv-verdict{font-size:12px;color:var(--text-secondary);}
-.pv-none{color:var(--text-muted);font-size:12px;}
-
 /* ── Footer ── */
 .footer{display:flex;align-items:center;gap:10px;padding:14px 28px;border-top:1px solid var(--p-border);flex-shrink:0;background:var(--bg);}
 .footer-note{font-size:12px;color:var(--text-muted);margin-right:auto;}
@@ -251,22 +240,7 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);backg
             <div class="bands" id="bands"></div>
           </div>
 
-          <div class="card-body" style="border-top:1px solid var(--p-border)">
-            <div class="preview">
-              <div class="preview-h">Preview</div>
-              <table class="sc-table">
-                <thead class="sc-thead">
-                  <tr>
-                    <th class="sc-th">Team member</th>
-                    <th class="sc-th num">Target</th>
-                    <th class="sc-th num">Planned</th>
-                    <th class="sc-th num">Of target</th>
-                    <th class="sc-th">How the week appears</th>
-                  </tr>
-                </thead>
-                <tbody id="pv-body"></tbody>
-              </table>
-            </div>
+        </div>
           </div>
         </div>
 
@@ -336,24 +310,8 @@ function load(){
 let cfg = load();
 let saved = JSON.stringify(cfg);
 
-const SAMPLE = [
-  { name:'Atul Dhiman',    target:80, planned:100 },
-  { name:'Augie Haro',     target:90, planned:100 },
-  { name:'beccafranklin',  target:60, planned:100 },
-  { name:'Priya Raghavan', target:75, planned:70  },
-  { name:'Austin King',    target:80, planned:13  },
-];
 
-/* Where a week sits on the scale: against its own target, or flat capacity. */
-function measure(planned, target){
-  return cfg.unit === 'capacity' ? planned : Math.round(planned / target * 100);
-}
 
-/* Highest band whose lower edge the value reaches. */
-function bandIndex(v){
-  for(let i = cfg.edges.length - 1; i >= 0; i--) if(v >= cfg.edges[i]) return i + 1;
-  return 0;
-}
 
 function bandLabel(i){
   const lo = i === 0 ? 0 : cfg.edges[i-1];
@@ -502,24 +460,6 @@ function renderBands(){
   });
 }
 
-function renderPreview(){
-  document.getElementById('pv-body').innerHTML = SAMPLE.map(s => {
-    const att = Math.round(s.planned / s.target * 100);
-    const i   = bandIndex(measure(s.planned, s.target));
-    const c   = cfg.colours[i];
-    return `<tr class="sc-tr">
-      <td class="sc-td pv-name">${s.name}</td>
-      <td class="sc-td num">${s.target}%</td>
-      <td class="sc-td num">${s.planned}%</td>
-      <td class="sc-td num">${att}%</td>
-      <td class="sc-td">
-        <span class="pv-val" style="background:${c || 'transparent'}">${s.planned}%</span>
-        ${c ? `<span class="pv-verdict"> ${bandLabel(i)}${bandNote(i) ? ' · ' + bandNote(i) : ''}</span>`
-            : `<span class="pv-none"> not highlighted</span>`}
-      </td>
-    </tr>`;
-  }).join('');
-}
 
 function render(){
   document.getElementById('sw-enabled').classList.toggle('sc-switch--on', cfg.enabled);
@@ -534,7 +474,6 @@ function render(){
     renderStrip();
     bindDrag();
     renderBands();
-    renderPreview();
   }
 
   document.getElementById('footer-note').textContent =
