@@ -99,18 +99,19 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);backg
 .band-unit{display:flex;align-items:center;gap:10px;margin-bottom:20px;}
 .band-unit .sc-input{width:auto;cursor:pointer;}
 
-/* The strip is the whole model made visible: edges you drag, bands derived
-   from them. Because the segments are computed from the edges they cannot
-   leave a gap or overlap, which is the failure the old three-rule shape had. */
+/* A picture of the bands, not a control. Editing happens in the rows below,
+   where a threshold can be typed exactly — dragging a continuous track for a
+   round number like 90 fights the user, and two controls for one value left
+   it unclear which was authoritative. Because the segments are computed from
+   the edges they still cannot leave a gap or overlap. */
 .strip-wrap{position:relative;margin:0 8px 30px;}
 .strip{display:flex;height:34px;border-radius:7px;overflow:hidden;border:1px solid var(--p-border);}
 .strip-seg{display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--text-secondary);min-width:0;overflow:hidden;white-space:nowrap;}
 .strip-seg.none{background-image:repeating-linear-gradient(45deg,#fff,#fff 5px,#F3F4F6 5px,#F3F4F6 10px);}
-.handles{position:absolute;left:0;right:0;top:0;height:34px;pointer-events:none;}
-.handle{position:absolute;top:-5px;height:44px;width:16px;margin-left:-8px;cursor:ew-resize;pointer-events:auto;touch-action:none;}
-.handle::before{content:'';position:absolute;left:7px;top:0;bottom:0;width:2px;background:#111827;}
-.handle::after{content:'';position:absolute;left:3px;top:50%;margin-top:-5px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #111827;box-shadow:0 1px 3px rgba(0,0,0,.25);}
-.handle:hover::after,.handle.drag::after{background:#111827;}
+/* The top band has no upper bound, so the strip fades out rather than
+   stopping dead at an arbitrary 150%. */
+.strip-seg:last-child{position:relative;}
+.strip-seg:last-child::after{content:'';position:absolute;top:0;right:0;bottom:0;width:38px;background:linear-gradient(to right,transparent,#fff);}
 .axis{position:absolute;left:0;right:0;top:40px;height:14px;}
 .axis span{position:absolute;transform:translateX(-50%);font-size:10.5px;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
 
@@ -219,8 +220,8 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);backg
           <div class="card-body">
             <div class="rules-intro">
               Bands are measured against each person's <strong>own target</strong>, so one set covers
-              a 60% target and a 90% target alike. Drag an edge or type a number — the bands
-              between them follow, so they always meet and never overlap.
+              a 60% target and a 90% target alike. Set where each band starts below; the one
+              beneath it ends there, so they always meet and never overlap.
             </div>
 
             <div class="band-unit">
@@ -233,7 +234,6 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);backg
 
             <div class="strip-wrap">
               <div class="strip" id="strip"></div>
-              <div class="handles" id="handles"></div>
               <div class="axis" id="axis"></div>
             </div>
 
@@ -341,55 +341,11 @@ function renderStrip(){
       stops[i+1]-stops[i] >= 18 ? bandLabel(i) : ''}</div>`;
   }).join('');
 
-  document.getElementById('handles').innerHTML = cfg.edges.map((e,i)=>
-    `<div class="handle" data-i="${i}" style="left:${e / SCALE_MAX * 100}%" role="slider"
-          aria-valuenow="${e}" aria-valuemin="0" aria-valuemax="${SCALE_MAX}" tabindex="0"></div>`
-  ).join('');
-
   document.getElementById('axis').innerHTML =
-    [0, ...cfg.edges, SCALE_MAX].map(v =>
+    [0, ...cfg.edges].map(v =>
       `<span style="left:${v / SCALE_MAX * 100}%">${v}%</span>`).join('');
 }
 
-/* Dragging an edge moves only that edge, clamped so it cannot cross a
-   neighbour — the bands stay ordered without any validation step. */
-function bindDrag(){
-  document.getElementById('handles').querySelectorAll('.handle').forEach(h => {
-    h.addEventListener('pointerdown', ev => {
-      ev.preventDefault();
-      const i = +h.dataset.i;
-      const track = document.getElementById('strip').getBoundingClientRect();
-      h.classList.add('drag');
-      h.setPointerCapture(ev.pointerId);
-
-      const move = e => {
-        const pct = Math.round(((e.clientX - track.left) / track.width) * SCALE_MAX);
-        const lo = i === 0 ? MIN_GAP : cfg.edges[i-1] + MIN_GAP;
-        const hi = i === cfg.edges.length - 1 ? SCALE_MAX - MIN_GAP : cfg.edges[i+1] - MIN_GAP;
-        cfg.edges[i] = Math.max(lo, Math.min(hi, pct));
-        render();
-      };
-      const up = e => {
-        h.classList.remove('drag');
-        h.removeEventListener('pointermove', move);
-        h.removeEventListener('pointerup', up);
-      };
-      h.addEventListener('pointermove', move);
-      h.addEventListener('pointerup', up);
-    });
-
-    h.addEventListener('keydown', ev => {
-      const i = +h.dataset.i;
-      const step = ev.key === 'ArrowLeft' ? -1 : ev.key === 'ArrowRight' ? 1 : 0;
-      if(!step) return;
-      ev.preventDefault();
-      const lo = i === 0 ? MIN_GAP : cfg.edges[i-1] + MIN_GAP;
-      const hi = i === cfg.edges.length - 1 ? SCALE_MAX - MIN_GAP : cfg.edges[i+1] - MIN_GAP;
-      cfg.edges[i] = Math.max(lo, Math.min(hi, cfg.edges[i] + step));
-      render();
-    });
-  });
-}
 
 /* ── Band rows (highest first, the way a legend reads) ── */
 function renderBands(){
@@ -448,13 +404,31 @@ function renderBands(){
   }
 
   document.querySelectorAll('.band-edge').forEach(inp => {
+    const bounds = i => ({
+      lo: i === 0 ? MIN_GAP : cfg.edges[i-1] + MIN_GAP,
+      hi: i === cfg.edges.length - 1 ? SCALE_MAX - MIN_GAP : cfg.edges[i+1] - MIN_GAP,
+    });
+
+    /* Clamping on every keystroke makes some values impossible to reach: to
+       take 110 up to 120 you first type "1", which would snap to the floor
+       and strand you there. So while typing, a value is taken only when it
+       is already legal, and the strip follows; the rows are left alone so
+       the caret stays put. */
     inp.oninput = () => {
-      const i = +inp.dataset.edge;
-      const lo = i === 0 ? MIN_GAP : cfg.edges[i-1] + MIN_GAP;
-      const hi = i === cfg.edges.length - 1 ? SCALE_MAX - MIN_GAP : cfg.edges[i+1] - MIN_GAP;
+      const i = +inp.dataset.edge, { lo, hi } = bounds(i);
       const v = parseInt(inp.value, 10);
-      if(isNaN(v)) return;
-      cfg.edges[i] = Math.max(lo, Math.min(hi, v));
+      if(isNaN(v) || v < lo || v > hi) return;
+      cfg.edges[i] = v;
+      renderStrip();
+      document.getElementById('footer-note').textContent =
+        JSON.stringify(cfg) === saved ? 'All changes saved' : 'Unsaved changes';
+    };
+
+    /* On commit — blur or Enter — settle anything out of range. */
+    inp.onchange = () => {
+      const i = +inp.dataset.edge, { lo, hi } = bounds(i);
+      const v = parseInt(inp.value, 10);
+      cfg.edges[i] = isNaN(v) ? cfg.edges[i] : Math.max(lo, Math.min(hi, v));
       render();
     };
   });
@@ -472,7 +446,6 @@ function render(){
   if(cfg.enabled){
     document.getElementById('unit').value = cfg.unit;
     renderStrip();
-    bindDrag();
     renderBands();
   }
 
