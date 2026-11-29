@@ -39,15 +39,24 @@ body{padding-top:36px;box-sizing:border-box;}
   window.TU = read();
   /* The band a week falls in, or null when that band is set to no highlight.
      Edges are ascending and contiguous, so exactly one band always matches. */
+  /* Dark fills need light text; derive it so any colour stays readable. */
+  function readableOn(hex){
+    var n = parseInt(hex.slice(1), 16);
+    var p = [(n>>16)&255, (n>>8)&255, n&255].map(function(c){
+      c /= 255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4);
+    });
+    return (0.2126*p[0] + 0.7152*p[1] + 0.0722*p[2]) > 0.45 ? '#111827' : '#FFFFFF';
+  }
   window.TU.bandFor = function(planned, target){
     var c = window.TU;
     if(!c.enabled) return null;
     if(c.unit === 'target' && (target == null)) return null;
     var v = c.unit === 'capacity' ? planned : Math.round(planned / target * 100);
-    var i = 0;
-    for(var k = c.edges.length - 1; k >= 0; k--){ if(v >= c.edges[k]){ i = k + 1; break; } }
+    // An edge is its band's last value, so the next band starts one above it.
+    var i = c.edges.length;
+    for(var k = 0; k < c.edges.length; k++){ if(v <= c.edges[k]){ i = k; break; } }
     var colour = c.colours[i];
-    return colour ? { colour: colour, band: i } : null;
+    return colour ? { colour: colour, fg: readableOn(colour), band: i } : null;
   };
   function apply(){ document.body.classList.toggle('tu-off', !window.TU.enabled); }
   if(document.body) apply(); else document.addEventListener('DOMContentLoaded', apply);
@@ -336,7 +345,7 @@ function render(){
     // With target utilisation on, the configured rules decide the tint; with
     // it off the report keeps its own fixed one.
     const band = hasVal ? window.TU.bandFor(r.pct, r.target) : null;
-    const tint = band ? ` style="background:${band.colour}"` : '';
+    const tint = band ? ` style="background:${band.colour};color:${band.fg}"` : '';
 
     html += `
       <tr>

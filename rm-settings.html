@@ -116,13 +116,22 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);backg
 .axis span{position:absolute;transform:translateX(-50%);font-size:10.5px;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
 
 .bands{display:flex;flex-direction:column;}
-.band{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--p-border);}
+.band{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--p-border);}
 .band:first-child{border-top:none;}
-.band-chip{width:22px;height:22px;border-radius:5px;border:1px solid rgba(0,0,0,.1);flex-shrink:0;}
-.band-chip.none{background-image:repeating-linear-gradient(45deg,#fff,#fff 4px,#E5E7EB 4px,#E5E7EB 8px);}
-.band-range{display:flex;align-items:center;gap:6px;font-size:13.5px;min-width:168px;}
-.band-edge{width:64px;text-align:right;font-variant-numeric:tabular-nums;}
-.band-label{font-size:12.5px;color:var(--text-secondary);min-width:104px;}
+.band-n{font-size:13.5px;font-weight:600;min-width:56px;flex-shrink:0;}
+.band-range{display:flex;align-items:center;gap:8px;font-size:13.5px;min-width:206px;}
+.band-from{color:var(--text-secondary);}
+.band-above{color:var(--text-secondary);}
+.band-edge{width:74px;text-align:right;font-variant-numeric:tabular-nums;}
+
+/* Colour is picked by name — the swatch confirms it rather than being the
+   only cue, which also keeps it legible for anyone who reads colour poorly. */
+.band-pick{position:relative;display:inline-flex;align-items:center;flex-shrink:0;}
+.pick-chip{position:absolute;left:10px;width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.12);pointer-events:none;}
+.pick-chip.none{background-image:repeating-linear-gradient(45deg,#fff,#fff 4px,#E5E7EB 4px,#E5E7EB 8px);}
+.pick-sel{width:176px;padding-left:34px;cursor:pointer;}
+
+.band-label{font-size:12.5px;color:var(--text-secondary);min-width:118px;}
 .band-sw{display:inline-flex;gap:5px;margin-left:auto;flex-shrink:0;}
 .band-act{display:inline-flex;gap:2px;flex-shrink:0;margin-left:4px;}
 .act{width:26px;height:26px;display:grid;place-items:center;border:none;background:none;border-radius:6px;color:var(--text-muted);cursor:pointer;padding:0;}
@@ -139,7 +148,7 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);backg
 
 /* ── Footer ── */
 .footer{display:flex;align-items:center;gap:10px;padding:14px 28px;border-top:1px solid var(--p-border);flex-shrink:0;background:var(--bg);}
-.footer-note{font-size:12px;color:var(--text-muted);margin-right:auto;}
+.footer-note{font-size:12px;color:var(--text-muted);margin-right:auto;margin-left:14px;}
 
 /* Toast */
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(10px);background:#18181B;color:#fff;font-size:13px;padding:10px 16px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:500;}
@@ -254,6 +263,7 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-primary);backg
     </div>
 
     <div class="footer">
+      <button class="sc-btn sc-btn--link sc-btn--size-default" id="btn-reset" onclick="resetDefaults()">Reset to defaults</button>
       <span class="footer-note" id="footer-note"></span>
       <button class="sc-btn sc-btn--outline sc-btn--size-default" id="btn-cancel" onclick="revert()">Cancel</button>
       <button class="sc-btn sc-btn--default sc-btn--size-default" id="btn-save" onclick="save()">Save</button>
@@ -291,7 +301,32 @@ const DEFAULTS = {
   colours: ['#FFEDD5', '#FEF3C7', null, null, '#FEE2E2'],
 };
 
-const PALETTE = [null, '#FEE2E2', '#FFEDD5', '#FEF3C7', '#DCFCE7', '#DBEAFE', '#F3F4F6'];
+/* Named rather than bare swatches: an admin picking a band colour is
+   choosing from the product's utilisation palette, and the name is what they
+   will say to each other about it. Values match the grid's existing legend. */
+const PALETTE = [
+  { name:'No highlight', value:null      },
+  { name:'Light green',  value:'#DCFCE7' },
+  { name:'Light blue',   value:'#DBEAFE' },
+  { name:'Blue',         value:'#4B7BE5' },
+  { name:'Dark blue',    value:'#1E3A8A' },
+  { name:'Light amber',  value:'#FEF3C7' },
+  { name:'Amber',        value:'#FFEDD5' },
+  { name:'Light red',    value:'#FEE2E2' },
+  { name:'Grey',         value:'#F3F4F6' },
+];
+const colourName = v => (PALETTE.find(c => c.value === v) || PALETTE[0]).name;
+
+/* Dark fills like Dark blue need light text; derive it rather than hand-pair
+   every colour, so a value typed in later still reads. */
+function readableOn(hex){
+  if(!hex) return null;
+  const n = parseInt(hex.slice(1), 16);
+  const [r,g,b] = [(n>>16)&255, (n>>8)&255, n&255].map(c => {
+    c /= 255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4);
+  });
+  return (0.2126*r + 0.7152*g + 0.0722*b) > 0.45 ? '#111827' : '#FFFFFF';
+}
 
 function load(){
   try{
@@ -321,18 +356,18 @@ let saved = JSON.stringify(cfg);
 
 
 
+function bandFrom(i){ return i === 0 ? 0 : cfg.edges[i-1] + 1; }
+
 function bandLabel(i){
-  const lo = i === 0 ? 0 : cfg.edges[i-1];
-  const hi = i === cfg.edges.length ? null : cfg.edges[i];
-  if(hi === null) return `Over ${lo}%`;
-  if(i === 0)     return `Under ${hi}%`;
-  return `${lo} – ${hi}%`;
+  if(i === cfg.edges.length) return `Above ${cfg.edges[i-1]}%`;
+  return `${bandFrom(i)} – ${cfg.edges[i]}%`;
 }
 
-/* Which band a value lands in. */
+/* Which band a value lands in. An edge is that band's last value, so the
+   next band starts one above it — "up to 30", then "from 31". */
 function indexFor(v){
-  for(let i = cfg.edges.length - 1; i >= 0; i--) if(v >= cfg.edges[i]) return i + 1;
-  return 0;
+  for(let i = 0; i < cfg.edges.length; i++) if(v <= cfg.edges[i]) return i;
+  return cfg.edges.length;
 }
 
 /* A plain-words read on each band. Anchored on whichever band actually holds
@@ -354,7 +389,7 @@ function bandNote(i){
    a band inserts one at its midpoint, removing a band drops the edge beneath
    it and lets the band below take over that range. Neither can leave a gap. */
 function bandBounds(i){
-  return { lo: i === 0 ? 0 : cfg.edges[i-1],
+  return { lo: bandFrom(i),
            hi: i === cfg.edges.length ? SCALE_MAX : cfg.edges[i] };
 }
 
@@ -405,26 +440,19 @@ function renderBands(){
     ? { edge: act.dataset.edge, start: act.selectionStart, end: act.selectionEnd }
     : null;
 
-  const rows = [];
-  for(let i = cfg.colours.length - 1; i >= 0; i--){
-    const c = cfg.colours[i];
-    const lowerEdge = i === 0 ? null : i - 1;   // which edge this band starts at
-    rows.push(`
+  const last = cfg.colours.length - 1;
+  const rows = cfg.colours.map((c, i) => `
       <div class="band">
-        <span class="band-chip${c ? '' : ' none'}" ${c ? `style="background:${c}"` : ''}></span>
+        <span class="band-n">Band ${i + 1}</span>
         <span class="band-range">
-          ${lowerEdge === null
-            ? `<span>Under ${cfg.edges[0]}%</span>`
-            : i === cfg.colours.length - 1
-              ? `<span>Over</span>
-                 <input class="sc-input band-edge" type="number" data-edge="${lowerEdge}"
-                        min="0" max="${SCALE_MAX}" step="1" value="${cfg.edges[lowerEdge]}"><span>%</span>`
-              : `<input class="sc-input band-edge" type="number" data-edge="${lowerEdge}"
-                        min="0" max="${SCALE_MAX}" step="1" value="${cfg.edges[lowerEdge]}">
-                 <span>&ndash; ${cfg.edges[i]}%</span>`}
+          ${i === last
+            ? `<span class="band-above">Above ${cfg.edges[i-1]}%</span>`
+            : `<span class="band-from">From ${bandFrom(i)}% up to</span>
+               <input class="sc-input band-edge" type="number" data-edge="${i}"
+                      min="0" max="${SCALE_MAX}" step="1" value="${cfg.edges[i]}">`}
         </span>
+        <span class="band-pick" data-band="${i}"></span>
         <span class="band-label">${bandNote(i)}</span>
-        <span class="band-sw" data-band="${i}"></span>
         <span class="band-act">
           <button class="act" data-split="${i}" ${canSplit(i) ? '' : 'disabled'}
                   title="${canSplit(i) ? 'Split this band in two' : 'Too narrow to split'}">
@@ -436,7 +464,6 @@ function renderBands(){
           </button>
         </span>
       </div>`);
-  }
   document.getElementById('bands').innerHTML = rows.join('');
 
   document.getElementById('bands').onclick = e => {
@@ -446,16 +473,16 @@ function renderBands(){
     if(btn.dataset.remove !== undefined) removeBand(+btn.dataset.remove);
   };
 
-  document.querySelectorAll('.band-sw').forEach(el => {
+  document.querySelectorAll('.band-pick').forEach(el => {
     const bi = +el.dataset.band;
-    el.innerHTML = PALETTE.map(c =>
-      `<button class="swatch${c === null ? ' none' : ''}${c === cfg.colours[bi] ? ' sel' : ''}"
-               data-c="${c === null ? '' : c}" ${c ? `style="background:${c}"` : ''}
-               title="${c === null ? 'No highlight' : c}"></button>`).join('');
-    el.onclick = e => {
-      const btn = e.target.closest('.swatch');
-      if(!btn) return;
-      cfg.colours[bi] = btn.dataset.c || null;
+    const cur = cfg.colours[bi];
+    el.innerHTML = `
+      <span class="pick-chip${cur ? '' : ' none'}" ${cur ? `style="background:${cur}"` : ''}></span>
+      <select class="sc-input pick-sel">
+        ${PALETTE.map(c => `<option value="${c.value || ''}"${c.value === cur ? ' selected' : ''}>${c.name}</option>`).join('')}
+      </select>`;
+    el.querySelector('.pick-sel').onchange = ev => {
+      cfg.colours[bi] = ev.target.value || null;
       render();
     };
   });
@@ -470,7 +497,7 @@ function renderBands(){
 
   document.querySelectorAll('.band-edge').forEach(inp => {
     const bounds = i => ({
-      lo: i === 0 ? MIN_GAP : cfg.edges[i-1] + MIN_GAP,
+      lo: i === 0 ? 0 : cfg.edges[i-1] + MIN_GAP,
       hi: i === cfg.edges.length - 1 ? SCALE_MAX - MIN_GAP : cfg.edges[i+1] - MIN_GAP,
     });
 
@@ -485,8 +512,7 @@ function renderBands(){
       if(isNaN(v) || v < lo || v > hi) return;
       cfg.edges[i] = v;
       renderStrip();
-      document.getElementById('footer-note').textContent =
-        JSON.stringify(cfg) === saved ? 'All changes saved' : 'Unsaved changes';
+      markDirty();
     };
 
     /* On commit — blur or Enter — settle anything out of range. */
@@ -499,6 +525,17 @@ function renderBands(){
   });
 }
 
+function markDirty(){
+  document.getElementById('footer-note').textContent =
+    JSON.stringify(cfg) === saved ? 'All changes saved' : 'Unsaved changes';
+}
+
+function resetDefaults(){
+  const d = JSON.parse(JSON.stringify(DEFAULTS));
+  d.enabled = cfg.enabled;          // the master switch is not a colour choice
+  cfg = d;
+  render();
+}
 
 function render(){
   document.getElementById('sw-enabled').classList.toggle('sc-switch--on', cfg.enabled);
