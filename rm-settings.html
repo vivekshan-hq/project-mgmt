@@ -293,7 +293,6 @@ body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);bac
           <label class="opt"><input type="checkbox" id="tu-enable">
             <span><b>Enable target utilisation:</b> <span class="sub">Set a weekly target utilisation for each role and team member.</span></span>
           </label>
-          <div class="sdesc muted" id="tu-note" style="margin:10px 0 0 26px"></div>
 
           <div id="tu-body" class="hidden" style="margin-top:22px">
             <div class="sdesc">Set the ranges and colours used to highlight utilisation against each person's target. One set covers a 60% target and a 90% target alike.</div>
@@ -502,9 +501,6 @@ function renderBands(host, c, onChange, showNote){
 function notes(){
   document.getElementById('cap-note').textContent = JSON.stringify(cap) === capSaved ? '' : 'Unsaved changes';
   document.getElementById('tu-note2').textContent = JSON.stringify(tu)  === tuSaved  ? '' : 'Unsaved changes';
-  document.getElementById('tu-note').textContent = tu.enabled
-    ? 'Target fields appear on Roles & placeholders and Team members, and reports gain their target column and highlighting.'
-    : 'Off — no target field appears on Roles & placeholders or Team members, and reports show no target column or highlighting.';
 }
 
 function renderTU(){
