@@ -323,7 +323,7 @@ body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);bac
 const TU_KEY  = 'rl.targetUtilisation';
 const CAP_KEY = 'rl.utilisationColours';
 
-const MIN_GAP   = 5;
+const MIN_GAP   = 1;   // a band must hold at least one value; nothing more
 const MIN_BANDS = 2;
 const MAX_BANDS = 8;
 
@@ -408,10 +408,15 @@ function renderBands(host, c, onChange, showNote){
 
   const last = c.colours.length - 1;
   el.innerHTML = c.colours.map(function(col, i){
+    const lo = i === 0 ? MIN_GAP : c.edges[i-1] + MIN_GAP;
+    const hi = i === c.edges.length - 1 ? c.max - MIN_GAP : c.edges[i+1] - MIN_GAP;
+    const why = i === c.edges.length - 1
+      ? 'Up to ' + hi + '% — Band ' + (i+2) + ' needs room above it. Remove that band to run this one to ' + c.max + '%.'
+      : 'Between ' + lo + '% and ' + hi + '%, so the bands either side keep their range.';
     const rangeCell = (i === last)
       ? '<span class="band-from">Above ' + c.edges[i-1] + '%</span>'
       : '<span class="band-from">From ' + bandFrom(c,i) + '% up to</span>' +
-        '<input class="sc-input band-edge" type="number" data-edge="' + i + '" min="0" max="' + c.max + '" step="1" value="' + c.edges[i] + '">';
+        '<input class="sc-input band-edge" type="number" data-edge="' + i + '" min="' + lo + '" max="' + hi + '" step="1" value="' + c.edges[i] + '" title="' + why + '">';
     const splitOk = canSplit(c,i), removeOk = c.colours.length > MIN_BANDS;
     return '<div class="band">' +
       '<span class="band-n">Band ' + (i+1) + '</span>' +
@@ -486,7 +491,21 @@ function renderBands(host, c, onChange, showNote){
     inp.onchange = function(){
       const i = +inp.dataset.edge, b = bounds(i);
       const v = parseInt(inp.value, 10);
-      c.edges[i] = isNaN(v) ? c.edges[i] : Math.max(b.lo, Math.min(b.hi, v));
+      if(isNaN(v)){ onChange(); return; }
+
+      /* Taking the last edge to the ceiling says "this band runs to the top",
+         which leaves the band above it holding nothing. Merge it rather than
+         refusing the number — but say so, because a row vanishing without a
+         word would be worse than the refusal was. */
+      if(i === c.edges.length - 1 && v >= c.max && c.colours.length > MIN_BANDS){
+        const removed = c.colours.length;
+        c.edges.splice(i, 1);
+        c.colours.splice(i + 1, 1);
+        onChange();
+        toast('Band ' + removed + ' merged — Band ' + (removed - 1) + ' now runs to ' + c.max + '%');
+        return;
+      }
+      c.edges[i] = Math.max(b.lo, Math.min(b.hi, v));
       onChange();
     };
   });
