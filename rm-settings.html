@@ -297,11 +297,12 @@ body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);bac
             <div class="sdesc">Colour the Utilisation report by how much of their target each person reached. Someone who works 90% against an 80% target has reached 113%, so the bands run past 100%.</div>
 
             <div class="bands" id="tu-bands"></div>
-            <div class="band-foot">
-              <button class="link-btn" onclick="resetTU()">Reset to defaults</button>
-              <button class="sc-btn sc-btn--default sc-btn--size-default" id="tu-save" onclick="saveTU()">Save</button>
-              <span class="foot-note" id="tu-note2"></span>
-            </div>
+          </div>
+
+          <div class="band-foot">
+            <button class="link-btn" id="tu-reset" onclick="resetTU()">Reset to defaults</button>
+            <button class="sc-btn sc-btn--default sc-btn--size-default" id="tu-save" onclick="saveTU()">Save</button>
+            <span class="foot-note" id="tu-note2"></span>
           </div>
         </div>
       </div>
@@ -531,6 +532,7 @@ function notes(){
 function renderTU(){
   document.getElementById('tu-enable').checked = tu.enabled;
   document.getElementById('tu-body').classList.toggle('hidden', !tu.enabled);
+  document.getElementById('tu-reset').classList.toggle('hidden', !tu.enabled);
   if(tu.enabled) renderBands('tu-bands', tu, renderTU, true);
   notes();
 }

@@ -6,9 +6,67 @@
 <title>Resource Approval</title>
 <!-- Deployable DS copy. Do NOT point this at "Design System/..." — that folder
      is untracked and has a space in its name, so it 404s on GitHub Pages. -->
+<!-- Target utilisation gate — reads the switch set in rm-settings.html -->
+<script>
+(function(){
+  // Prototype default: on, so the feature is visible without first
+  // finding the setting. The product would ship this off.
+  var DEF = { enabled:true, max:200,
+              edges:[40,70,90,110],
+              colours:['#FFEDD5','#FEF3C7',null,'#DCFCE7','#FEE2E2'] };
+  function read(){
+    try{
+      var raw = localStorage.getItem('rl.targetUtilisation');
+      if(!raw) return DEF;
+      var s = JSON.parse(raw);
+      if(!Array.isArray(s.edges)) return { enabled: !!s.enabled,
+                                           edges:DEF.edges.slice(), colours:DEF.colours.slice() };
+      return { enabled: !!s.enabled,
+               edges: s.edges.slice().sort(function(a,b){return a-b;}),
+               colours: (s.colours && s.colours.length === s.edges.length + 1)
+                        ? s.colours.slice() : DEF.colours.slice() };
+    }catch(e){ return DEF; }
+  }
+  window.TU = read();
+  /* The band a week falls in, or null when that band is set to no highlight.
+     Edges are ascending and contiguous, so exactly one band always matches. */
+  /* Dark fills need light text; derive it so any colour stays readable. */
+  function readableOn(hex){
+    var n = parseInt(hex.slice(1), 16);
+    var p = [(n>>16)&255, (n>>8)&255, n&255].map(function(c){
+      c /= 255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4);
+    });
+    return (0.2126*p[0] + 0.7152*p[1] + 0.0722*p[2]) > 0.45 ? '#111827' : '#FFFFFF';
+  }
+  /* Actual as a share of the person's own target. It can pass 100% — 90%
+     worked against an 80% target is 113% — and the top band is what catches
+     those weeks. */
+  window.TU.attainment = function(actual, target){
+    if(!target) return null;
+    return Math.round(actual / target * 100);
+  };
+  window.TU.bandFor = function(planned, target){
+    var c = window.TU;
+    if(!c.enabled || target == null) return null;
+    var v = window.TU.attainment(planned, target);
+    // An edge is its band's last value, so the next band starts one above it.
+    var i = c.edges.length;
+    for(var k = 0; k < c.edges.length; k++){ if(v <= c.edges[k]){ i = k; break; } }
+    var colour = c.colours[i];
+    return colour ? { colour: colour, fg: readableOn(colour), band: i } : null;
+  };
+  function apply(){ document.body.classList.toggle('tu-off', !window.TU.enabled); }
+  if(document.body) apply(); else document.addEventListener('DOMContentLoaded', apply);
+  // Reflect a change made in another tab without a manual reload.
+  window.addEventListener('storage', function(e){ if(e.key === 'rl.targetUtilisation') location.reload(); });
+})();
+</script>
 <link rel="stylesheet" href="ds/styles.css">
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 <style>
+/* With target utilisation switched off, its column leaves the table. */
+body.tu-off .tu-col { display: none !important; }
+
 :root {
   --blue:     #0f62fe;
   --blue-bg:  #edf5ff;
@@ -410,6 +468,7 @@ body{font-family:var(--font-sans);font-size:14px;line-height:1.5;background:var(
               <tr>
                 <th class="sc-th">Team member</th>
                 <th class="sc-th">Role</th>
+                <th class="sc-th tu-col">Target utilisation</th>
                 <th class="sc-th">Forecasted ut...</th>
                 <th class="sc-th">Forecasted bi...</th>
                 <th class="sc-th">Overallocations</th>
@@ -483,6 +542,47 @@ body{font-family:var(--font-sans);font-size:14px;line-height:1.5;background:var(
 <div class="sc-toaster sc-toaster--bottom-center" id="toaster"></div>
 
 <script>
+/* Forecast and target per person, spread so the colour bands can be judged.
+   `target` null means none set at either level, so no band applies. */
+const UTIL = [
+  { fu:177.78, fbu:177.78, over:28, target:85 },   // far past target
+  { fu:92.40,  fbu:88.10,  over:0,  target:85 },   // at target
+  { fu:15.36,  fbu:15.36,  over:0,  target:80 },   // well under
+  { fu:61.20,  fbu:54.00,  over:0,  target:80 },   // under
+  { fu:78.50,  fbu:70.20,  over:0,  target:80 },
+  { fu:104.00, fbu:96.00,  over:6,  target:90 },
+  { fu:48.00,  fbu:40.00,  over:0,  target:75 },
+  { fu:70.00,  fbu:66.00,  over:0,  target:null }, // no target set
+  { fu:88.00,  fbu:80.00,  over:0,  target:90 },
+  { fu:33.00,  fbu:28.00,  over:0,  target:70 },
+  { fu:120.00, fbu:110.00, over:12, target:80 },
+  { fu:95.00,  fbu:90.00,  over:0,  target:95 },
+  { fu:55.00,  fbu:50.00,  over:0,  target:75 },
+  { fu:81.00,  fbu:74.00,  over:0,  target:85 },
+  { fu:26.00,  fbu:20.00,  over:0,  target:80 },
+  { fu:99.00,  fbu:92.00,  over:4,  target:90 },
+  { fu:64.00,  fbu:58.00,  over:0,  target:80 },
+  { fu:140.00, fbu:130.00, over:20, target:85 },
+  { fu:72.00,  fbu:68.00,  over:0,  target:75 },
+];
+
+const fmtPct = v => (Math.round(v * 100) / 100).toString() + '%';
+
+function tgtCell(u){
+  if(u.target == null) return '<span style="color:var(--muted-foreground)">&mdash;</span>';
+  return `<span style="font-variant-numeric:tabular-nums">${u.target}%</span>`;
+}
+
+/* Colour the forecast by how far it lands against that person's target. The
+   number stays the raw forecast — the colour is the only thing the target
+   changes, so the column still reads as utilisation. */
+function fuTint(u){
+  const band = window.TU.bandFor(u.fu, u.target);
+  if(!band) return ' style="color:var(--muted-foreground)"';
+  const att = window.TU.attainment(u.fu, u.target);
+  return ` style="background:${band.colour};color:${band.fg}" title="${fmtPct(u.fu)} forecast against a ${u.target}% target = ${att}% of target"`;
+}
+
 const MEMBERS = [
   { name:'esswarapandian',  initials:'E',  color:'#6366F1', certRecords:[
     { name:'AWS Solutions Architect Professional', expiry:'2027-03-12' },
@@ -639,6 +739,7 @@ function renderMatches() {
 
   document.getElementById('matches-tbody').innerHTML = matches.map(({ m, i }) => {
     const selCls = selectedMember === i ? ' row-sel' : '';
+    const u = UTIL[i % UTIL.length];
 
     let extraTd = '';
     if (certFilter) {
@@ -656,9 +757,10 @@ function renderMatches() {
         ${m.name}
       </div></td>
       <td class="sc-td" style="color:var(--muted-foreground)">Project Director</td>
-      <td class="sc-td" style="color:var(--muted-foreground)">15.36%</td>
-      <td class="sc-td" style="color:var(--muted-foreground)">15.36%</td>
-      <td class="sc-td" style="color:oklch(0.52 0.16 155)">0h</td>
+      <td class="sc-td tu-col">${tgtCell(u)}</td>
+      <td class="sc-td"${fuTint(u)}>${fmtPct(u.fu)}</td>
+      <td class="sc-td" style="color:var(--muted-foreground)">${fmtPct(u.fbu)}</td>
+      <td class="sc-td" style="color:${u.over ? 'oklch(0.55 0.21 25)' : 'oklch(0.52 0.16 155)'}">${u.over}h</td>
       ${extraTd}
       <td class="sc-td col-end"></td>
     </tr>`;
