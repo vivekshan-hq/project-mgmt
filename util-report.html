@@ -220,6 +220,7 @@ td.has-val{background:var(--cell-fill);}
    never describe thresholds the report is not actually using. */
 .legend{flex-shrink:0;display:flex;align-items:center;justify-content:flex-end;gap:16px;height:32px;padding:0 22px;border-top:1px solid var(--p-border);background:var(--bg);font-size:11px;color:var(--text-3);overflow-x:auto;}
 .lg-note{margin-right:auto;white-space:nowrap;}
+.lg-title{font-weight:600;color:var(--text-2);white-space:nowrap;}
 .lg-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
 .lg-sw{width:16px;height:11px;border-radius:2px;border:1px solid rgba(0,0,0,.08);flex-shrink:0;}
 .lg-sw.none{background-image:repeating-linear-gradient(45deg,#fff,#fff 3px,#E5E7EB 3px,#E5E7EB 6px);}
@@ -475,6 +476,7 @@ function renderLegend(){
 
   el.innerHTML =
     '<span class="lg-note">Actual utilisation as a share of target. Reaching target counts as 100%.</span>' +
+    '<span class="lg-title">Target Utilisation</span>' +
     c.colours.map((col, i) =>
       `<span class="lg-item"><span class="lg-sw${col ? '' : ' none'}"${col ? ` style="background:${col}"` : ''}></span>${label(i)}</span>`
     ).join('');

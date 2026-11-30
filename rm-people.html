@@ -208,8 +208,35 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-1);background:
    Attainment = allocated util % ÷ target %, so the bands below are centred
    on 100% *of target* rather than 100% of capacity. The hours are untouched. */
 .util-block{position:relative;}
-.td-util[data-tip]:hover::after{opacity:1;}
-.td-util[data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% - 6px);left:50%;transform:translateX(-50%);background:var(--tip-bg);color:var(--tip-text);font-size:10.5px;font-weight:500;line-height:1.5;padding:6px 9px;border-radius:5px;white-space:pre;opacity:0;pointer-events:none;transition:opacity .1s;z-index:40;box-shadow:0 4px 14px rgba(0,0,0,.18);text-align:left;}
+/* ── Cell tooltip ──
+   Keeps the product's panel: centred name, label/value rows, bullet
+   sub-rows, a --- rule, then the remaining figures with negatives in red.
+   Target rows are appended as a block of their own rather than threaded
+   through the capacity rows, so the existing lines read unchanged. */
+.tip{
+  position:fixed;z-index:200;left:0;top:0;
+  background:#232428;color:#fff;border-radius:10px;
+  padding:15px 18px 14px;min-width:244px;
+  font-size:13px;line-height:1.5;
+  box-shadow:0 10px 28px rgba(0,0,0,.30);
+  opacity:0;pointer-events:none;transition:opacity .1s;
+}
+.tip.on{opacity:1;}
+.tip-name{text-align:center;font-weight:600;font-size:14px;margin-bottom:13px;}
+.tip-row{display:grid;grid-template-columns:1fr auto;gap:22px;}
+.tip-row .v{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;}
+.tip-row .l{white-space:nowrap;}
+.tip-row.sub .l{padding-left:14px;}
+.tip-row.sub .l .b{color:#9CA3AF;margin-right:7px;}
+.tip-gap{height:12px;}
+.tip-sep{color:#6B7280;letter-spacing:.08em;margin:2px 0 8px;}
+.tip-neg{color:#FCA5A5;}
+.tip-src{font-size:10px;font-weight:600;letter-spacing:.03em;color:#9CA3AF;margin-left:6px;}
+.tip-arrow{
+  position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);
+  width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;
+  border-top:8px solid #232428;
+}
 .td-util{position:relative;}
 
 /* ── Find availability dialog ──
@@ -261,21 +288,31 @@ td.wk-out{background-image:repeating-linear-gradient(45deg,transparent,transpare
 .av-none .util-block{background:#F3F4F6;}
 .av-none .util-pct,.av-none .util-hrs{color:#9CA3AF;}
 
-/* Toggle in the toolbar */
-.tgt-toggle{display:inline-flex;align-items:center;gap:7px;padding:4px 9px 4px 7px;border-radius:var(--p-radius-sm);cursor:pointer;user-select:none;border:1px solid transparent;}
-.tgt-toggle:hover{background:var(--bg);}
-.tgt-toggle.on{background:var(--brand-light);border-color:var(--brand-muted);}
-.tgt-sw{width:28px;height:16px;border-radius:999px;background:var(--p-border-strong);position:relative;flex-shrink:0;transition:background .14s;}
-.tgt-toggle.on .tgt-sw{background:var(--brand);}
-.tgt-sw::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .14s;box-shadow:0 1px 2px rgba(0,0,0,.25);}
-.tgt-toggle.on .tgt-sw::after{transform:translateX(12px);}
-.tgt-lbl{font-size:12px;font-weight:500;color:var(--text-2);white-space:nowrap;}
-.tgt-toggle.on .tgt-lbl{color:var(--brand-dark);font-weight:600;}
+/* ── Over-target marker ──
+   The colour bands are fixed at the same capacity thresholds for everyone,
+   so they cannot say whether a given person is past *their* target: a flat
+   100% week looks identical whether the target behind it is 60% or 90%.
+   This corner flag carries only that one fact. Amber reads on all five cell
+   backgrounds, including the navy and the pink. */
+.td-util{position:relative;}
+.over-tgt .util-block::after{
+  content:'';position:absolute;top:0;right:0;
+  width:0;height:0;
+  border-top:10px solid #F59E0B;
+  border-left:10px solid transparent;
+}
+.lg-flag{width:0;height:0;border-top:10px solid #F59E0B;border-left:10px solid transparent;flex-shrink:0;}
+
+/* With target utilisation switched off in settings, the whole layer goes:
+   no chip under the name, no corner flag, no legend entry for it. */
+body.tu-off .tgt-chip{display:none !important;}
+body.tu-off .over-tgt .util-block::after{display:none;}
+body.tu-off .lg-flag{display:none;}
+body.tu-off .lg-item.lg-tgt{display:none;}
 
 /* The resolved target, shown on the member row so the resolution
    (member override → role → default) is legible while the toggle is on. */
-.tgt-chip{display:none;align-items:center;gap:4px;margin-top:3px;font-size:10.5px;font-weight:600;line-height:1;}
-body.tgt-on .tgt-chip{display:inline-flex;}
+.tgt-chip{display:inline-flex;align-items:center;gap:4px;margin-top:3px;font-size:10.5px;font-weight:600;line-height:1;}
 .tgt-chip-val{color:var(--text-2);font-variant-numeric:tabular-nums;}
 .tgt-chip-src{padding:1px 5px;border-radius:3px;font-size:9.5px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;}
 .src-member{background:var(--brand-light);color:var(--brand-dark);}
@@ -398,11 +435,6 @@ body{padding-top:36px;box-sizing:border-box;}
   </div>
 
   <div class="sub-toolbar-right">
-    <div class="tgt-toggle" id="tgt-toggle" onclick="setTargetMode(!targetMode)" title="Compare each week's planned utilisation against the resolved target">
-      <span class="tgt-sw"></span>
-      <span class="tgt-lbl">Show against Target</span>
-    </div>
-    <div class="tb-divider"></div>
     <button class="icon-btn"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></button>
     <select class="week-select"><option>Week</option><option>Month</option></select>
     <div class="tb-divider"></div>
@@ -425,6 +457,12 @@ body{padding-top:36px;box-sizing:border-box;}
 </div>
 
 <div class="legend" id="legend"></div>
+
+<div class="tip" id="tip">
+  <div class="tip-name" id="tip-name"></div>
+  <div id="tip-body"></div>
+  <div class="tip-arrow"></div>
+</div>
 
 <!-- Find availability -->
 <div class="sc-dialog-overlay fa-overlay" id="fa-dialog" style="display:none">
@@ -537,7 +575,6 @@ const isWorkday = d => d % 7 < 5;   // day 0 of each week is Monday
    is historized (as-of-date), so a week in the past would resolve against
    whatever target was active then — see the Roles and Team members screens
    for the history/audit UI that captures those segments. */
-let targetMode = false;
 
 /* ══ Find availability / Focus mode ══
    Focus mode answers a different question from the grid behind it: not
@@ -576,6 +613,100 @@ function resolveTarget(m){
 }
 
 const SRC_LABEL = { member:'Member', role:'Role', default:'Default' };
+
+/* ══ Cell tooltip ══
+   The product's panel, with the target block appended. Capacity, allocations
+   and Remaining keep their existing wording and order; Target utilisation,
+   Target hours and Remaining to target sit alongside, so the reader can see
+   both ceilings and both headrooms without the rows being rearranged.
+
+   Prototype note: the seed data has no soft bookings, so Soft is always 0m
+   and Hard carries the whole allocation. */
+const tipEl = () => document.getElementById('tip');
+
+function tipRow(label, value, opts){
+  const o = opts || {};
+  return `<div class="tip-row${o.sub ? ' sub' : ''}">`
+       + `<span class="l">${o.sub ? '<span class="b">•</span>' : ''}${label}</span>`
+       + `<span class="v${o.neg ? ' tip-neg' : ''}">${value}</span></div>`;
+}
+
+/* Minutes, signed, in the product's h/m wording. */
+function fmtSigned(mins){
+  if(mins === 0) return '0m';
+  const sign = mins < 0 ? '-' : '';
+  const a = Math.abs(mins);
+  const h = Math.floor(a/60), mm = Math.round(a%60);
+  if(h === 0) return sign + mm + 'm';
+  return sign + h + 'h ' + String(mm).padStart(2,'0') + 'm';
+}
+
+function buildTip(member, weekIdx){
+  const m   = MEMBERS.find(x => x.id === member);
+  if(!m) return null;
+  const tgt = resolveTarget(m);
+
+  const capMins  = m.capHrs * 60;
+  const hardMins = m.projects.reduce((sum,p)=>sum+projWeekMins(p,weekIdx),0);
+  const softMins = 0;
+  const allocMins = hardMins + softMins;
+  const tgtMins  = Math.round(capMins * tgt.pct / 100);
+
+  const remaining      = capMins - allocMins;
+  const remainingToTgt = tgtMins - allocMins;
+
+  let body = '';
+  body += tipRow('Total capacity:', fmtSigned(capMins));
+  body += tipRow('Allocations:',    fmtSigned(allocMins));
+  body += tipRow('Hard:',           fmtSigned(hardMins), {sub:true});
+  body += tipRow('Soft:',           fmtSigned(softMins), {sub:true});
+
+  body += '<div class="tip-gap"></div>';
+  body += tipRow('Target utilisation:', tgt.pct + '%<span class="tip-src">' + SRC_LABEL[tgt.src].toUpperCase() + '</span>');
+  body += tipRow('Target hours:',       fmtSigned(tgtMins));
+
+  // In a search window the ask is the thing being tested, so it joins the block.
+  if(focus && weekIdx >= focus.w0 && weekIdx <= focus.w1){
+    body += tipRow('Needed:', fmtSigned(focus.hoursPerDay * 5 * 60));
+  }
+
+  body += '<div class="tip-gap"></div><div class="tip-sep">---</div>';
+  body += tipRow('Remaining:',           fmtSigned(remaining),      {neg: remaining < 0});
+  body += tipRow('Remaining to target:', fmtSigned(remainingToTgt), {neg: remainingToTgt < 0});
+
+  return { name: m.name, body };
+}
+
+function showTip(td){
+  const built = buildTip(td.dataset.m, +td.dataset.w);
+  if(!built) return;
+  const tip = tipEl();
+  document.getElementById('tip-name').textContent = built.name;
+  document.getElementById('tip-body').innerHTML = built.body;
+  tip.classList.add('on');
+
+  // Centred above the cell, nudged back inside the viewport at the edges.
+  const c = td.getBoundingClientRect();
+  const t = tip.getBoundingClientRect();
+  let left = c.left + c.width/2 - t.width/2;
+  left = Math.max(8, Math.min(left, window.innerWidth - t.width - 8));
+  let top = c.top - t.height - 10;
+  if(top < 8) top = c.bottom + 10;          // flip below when there is no room
+  tip.style.left = left + 'px';
+  tip.style.top  = top + 'px';
+}
+
+function hideTip(){ tipEl().classList.remove('on'); }
+
+document.addEventListener('mouseover', e => {
+  const td = e.target.closest ? e.target.closest('.td-util[data-m]') : null;
+  if(td) showTip(td);
+});
+document.addEventListener('mouseout', e => {
+  const td = e.target.closest ? e.target.closest('.td-util[data-m]') : null;
+  if(td) hideTip();
+});
+document.addEventListener('scroll', hideTip, true);
 
 /* ── Find availability ── */
 const MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -618,7 +749,6 @@ function runFind(){
   document.getElementById('focus-chip-vs').style.display = focus.vsTarget ? '' : 'none';
   document.getElementById('focus-chip').style.display = '';
 
-  document.body.classList.toggle('tgt-on', targetMode || focus.vsTarget);
   renderHeader(); renderBody(); renderLegend();
   requestAnimationFrame(fixWeekTop);
 }
@@ -626,7 +756,6 @@ function runFind(){
 function clearFocus(){
   focus = null;
   document.getElementById('focus-chip').style.display = 'none';
-  document.body.classList.toggle('tgt-on', targetMode);
   renderHeader(); renderBody(); renderLegend();
   requestAnimationFrame(fixWeekTop);
 }
@@ -1028,10 +1157,10 @@ function renderBody(){
       const mins = m.projects.reduce((s,p)=>s+projWeekMins(p,i),0);
       const pct  = Math.round(mins/capMins*100);
 
-      // Off: the raw allocated utilisation. On: attainment against target.
-      // The hours stay the same either way — only the % changes meaning.
-      const att  = Math.round(pct / tgt.pct * 100);
-      const show = targetMode ? att : pct;
+      // The number never changes meaning here: it is always planned
+      // utilisation against capacity, exactly as the grid reads today.
+      const show = pct;
+      const overTgt = pct > tgt.pct;
 
       // Inside a search window the cell answers a different question, so it
       // carries the room left rather than the load already on.
@@ -1042,16 +1171,8 @@ function renderBody(){
                     <div class="util-block"><span class="util-pct">${show}%</span><span class="util-hrs">(${fmtMins(mins)})</span></div>
                   </td>`;
         }
-        const av  = availability(m, i, tgt);
-        const ask = focus.hoursPerDay * 5;
-        const ceiling = focus.vsTarget
-          ? `target ${tgt.pct}% = ${fmtHrs(m.capHrs*tgt.pct/100)}`
-          : `capacity ${m.capHrs}h`;
-        const verdict = av.state === 'av-ok'   ? `Fits the ${fmtHrs(ask)} asked for this week`
-                      : av.state === 'av-over' ? `Capacity allows it, but it would pass their target`
-                      :                          `No room for the ${fmtHrs(ask)} asked`;
-        const tipF = `${fmtMins(mins)} booked of ${ceiling}\n${fmtHrs(Math.max(av.freeHrs,0))} free · ${fmtHrs(ask)} needed\n${verdict}`;
-        return `<td class="td-util ${av.state}" style="border-right:${rightBorder(i)}" data-tip="${tipF}">
+        const av = availability(m, i, tgt);
+        return `<td class="td-util ${av.state}" style="border-right:${rightBorder(i)}" data-m="${m.id}" data-w="${i}">
                   <div class="util-block">
                     <span class="util-pct">${show}%</span>
                     <span class="util-hrs">${av.freeHrs > 0 ? fmtHrs(av.freeHrs)+' free' : 'full'}</span>
@@ -1059,12 +1180,7 @@ function renderBody(){
                 </td>`;
       }
 
-      const cls = utilCls(show);
-      const tip = targetMode
-        ? `${fmtMins(mins)} of ${m.capHrs}h capacity = ${pct}% planned\nTarget ${tgt.pct}% (${SRC_LABEL[tgt.src]}) = ${fmtMins(Math.round(capMins*tgt.pct/100))}\n${pct}% ÷ ${tgt.pct}% = ${att}% of target`
-        : `${fmtMins(mins)} of ${m.capHrs}h capacity = ${pct}% planned`;
-
-      return `<td class="td-util ${cls}" style="border-right:${rightBorder(i)}" data-tip="${tip}">
+      return `<td class="td-util ${utilCls(show)}${overTgt ? ' over-tgt' : ''}" style="border-right:${rightBorder(i)}" data-m="${m.id}" data-w="${i}">
                 <div class="util-block"><span class="util-pct">${show}%</span><span class="util-hrs">(${fmtMins(mins)})</span></div>
               </td>`;
     }).join('');
@@ -1166,14 +1282,6 @@ function toggle(key){
 /* ── Target mode ──
    Flipping the toggle only changes what the cell's number is measured
    against; the grid, its hours, and the hierarchy below are unaffected. */
-function setTargetMode(on){
-  targetMode = on;
-  document.getElementById('tgt-toggle').classList.toggle('on', on);
-  document.body.classList.toggle('tgt-on', on || !!(focus && focus.vsTarget));
-  renderBody();
-  renderLegend();
-}
-
 /* The same bands in both modes — only what the % is measured against moves. */
 const LEGEND_BANDS = [
   { sw:'var(--util-over-bg)',  t:'> 100%'   },
@@ -1202,12 +1310,11 @@ function renderLegend(){
   }
 
   const items = LEGEND_BANDS;
-  const note  = targetMode
-    ? 'Each % is planned utilisation ÷ target. Hours are unchanged.'
-    : 'Each % is planned utilisation against capacity.';
+  const note  = 'Each % is planned utilisation against capacity.';
   document.getElementById('legend').innerHTML =
     `<span class="lg-note">${note}</span>` +
     items.map(i=>`<span class="lg-item"><span class="lg-sw" style="background:${i.sw}"></span>${i.t}</span>`).join('') +
+    `<span class="lg-item lg-tgt"><span class="lg-flag"></span>Over target</span>` +
     `<span class="lg-item"><span class="lg-sw" style="background:#FDE68A"></span>Partners</span>` +
     `<span class="lg-item"><span class="lg-sw" style="background:#FFEDD5"></span>Placeholder</span>` +
     `<span class="lg-item"><span class="lg-sw" style="background:#DBEAFE"></span>Soft allocated</span>`;
@@ -1227,8 +1334,8 @@ document.getElementById('fa-dialog').addEventListener('click', e => {
 });
 
 renderHeader();
-// ?target=1 opens straight into target mode, so a link can share either view.
-setTargetMode(new URLSearchParams(location.search).get('target') === '1');
+renderBody();
+renderLegend();
 requestAnimationFrame(fixWeekTop);
 </script>
 </body>
