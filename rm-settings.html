@@ -295,11 +295,6 @@ body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);bac
             <span><b>Enable target utilisation:</b> <span class="sub">Set a weekly target utilisation for each team member.</span></span>
           </label>
           <div class="sdesc muted" style="margin:10px 0 0 26px">Shows each person's target alongside their utilisation, and marks the periods where they have gone past it.</div>
-
-          <div class="band-foot">
-            <button class="sc-btn sc-btn--default sc-btn--size-default" id="tu-save" onclick="saveTU()">Save</button>
-            <span class="foot-note" id="tu-note2"></span>
-          </div>
         </div>
       </div>
 
@@ -483,7 +478,6 @@ function renderBands(host, c, onChange){
 
 function notes(){
   document.getElementById('cap-note').textContent = JSON.stringify(cap) === capSaved ? '' : 'Unsaved changes';
-  document.getElementById('tu-note2').textContent = JSON.stringify(tu)  === tuSaved  ? '' : 'Unsaved changes';
 }
 
 function renderTU(){
@@ -493,13 +487,13 @@ function renderTU(){
 
 function renderCap(){ renderBands('cap-bands', cap, renderCap); notes(); }
 
-document.getElementById('tu-enable').onchange = function(e){ tu.enabled = e.target.checked; renderTU(); };
-
-function saveTU(){
+document.getElementById('tu-enable').onchange = function(e){
+  tu.enabled = e.target.checked;
   localStorage.setItem(TU_KEY, JSON.stringify(tu));
-  tuSaved = JSON.stringify(tu); notes();
+  tuSaved = JSON.stringify(tu);
+  renderTU();
   toast(tu.enabled ? 'Target utilisation enabled' : 'Target utilisation turned off');
-}
+};
 function saveCap(){
   localStorage.setItem(CAP_KEY, JSON.stringify(cap));
   capSaved = JSON.stringify(cap); notes();
