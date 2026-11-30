@@ -20,55 +20,27 @@ body{padding-top:36px;box-sizing:border-box;}
 <!-- Target utilisation gate — reads the switch set in rm-settings.html -->
 <script>
 (function(){
-  // Prototype default: on, so the feature is visible without first
-  // finding the setting. The product would ship this off.
-  var DEF = { enabled:true, max:200,
-              edges:[40,70,90,110],
-              colours:['#FFEDD5','#FEF3C7',null,'#DCFCE7','#FEE2E2'] };
   function read(){
     try{
       var raw = localStorage.getItem('rl.targetUtilisation');
-      if(!raw) return DEF;
-      var s = JSON.parse(raw);
-      if(!Array.isArray(s.edges)) return { enabled: !!s.enabled,
-                                           edges:DEF.edges.slice(), colours:DEF.colours.slice() };
-      return { enabled: !!s.enabled,
-               edges: s.edges.slice().sort(function(a,b){return a-b;}),
-               colours: (s.colours && s.colours.length === s.edges.length + 1)
-                        ? s.colours.slice() : DEF.colours.slice() };
-    }catch(e){ return DEF; }
+      // Prototype default: on, so the feature is visible without first
+      // finding the setting. The product would ship this off.
+      if(!raw) return true;
+      return !!JSON.parse(raw).enabled;
+    }catch(e){ return true; }
   }
-  window.TU = read();
-  /* The band a week falls in, or null when that band is set to no highlight.
-     Edges are ascending and contiguous, so exactly one band always matches. */
-  /* Dark fills need light text; derive it so any colour stays readable. */
-  function readableOn(hex){
-    var n = parseInt(hex.slice(1), 16);
-    var p = [(n>>16)&255, (n>>8)&255, n&255].map(function(c){
-      c /= 255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4);
-    });
-    return (0.2126*p[0] + 0.7152*p[1] + 0.0722*p[2]) > 0.45 ? '#111827' : '#FFFFFF';
-  }
-  /* Actual as a share of the person's own target. It can pass 100% — 90%
-     worked against an 80% target is 113% — and the top band is what catches
-     those weeks. */
+  window.TU = { enabled: read() };
+  /* One question now: has this person gone past their target? No bands, no
+     colours — the highlight is a single mark, the same on every screen. */
+  window.TU.overTarget = function(actual, target){
+    return !!(window.TU.enabled && target != null && actual > target);
+  };
   window.TU.attainment = function(actual, target){
     if(!target) return null;
     return Math.round(actual / target * 100);
   };
-  window.TU.bandFor = function(planned, target){
-    var c = window.TU;
-    if(!c.enabled || target == null) return null;
-    var v = window.TU.attainment(planned, target);
-    // An edge is its band's last value, so the next band starts one above it.
-    var i = c.edges.length;
-    for(var k = 0; k < c.edges.length; k++){ if(v <= c.edges[k]){ i = k; break; } }
-    var colour = c.colours[i];
-    return colour ? { colour: colour, fg: readableOn(colour), band: i } : null;
-  };
   function apply(){ document.body.classList.toggle('tu-off', !window.TU.enabled); }
   if(document.body) apply(); else document.addEventListener('DOMContentLoaded', apply);
-  // Reflect a change made in another tab without a manual reload.
   window.addEventListener('storage', function(e){ if(e.key === 'rl.targetUtilisation') location.reload(); });
 })();
 </script>

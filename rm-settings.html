@@ -282,8 +282,9 @@ body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);bac
         </div>
       </div>
 
-      <!-- The new setting. Same shape as its neighbour, because it answers
-           the neighbouring question: colour against target, not capacity. -->
+      <!-- Target utilisation: one switch. The highlight it drives is a single
+           mark where someone has gone past their target, so there are no
+           bands or colours left to configure. -->
       <div class="srow">
         <div class="slabel">
           <div class="slabel-t">Target utilisation</div>
@@ -293,15 +294,9 @@ body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);bac
           <label class="opt"><input type="checkbox" id="tu-enable">
             <span><b>Enable target utilisation:</b> <span class="sub">Set a weekly target utilisation for each team member.</span></span>
           </label>
-
-          <div id="tu-body" class="hidden" style="margin-top:22px">
-            <div class="sdesc">Colour the Utilisation data by how much of their target each person reached. Someone who works 100% against an 80% target has reached 125%.</div>
-
-            <div class="bands" id="tu-bands"></div>
-          </div>
+          <div class="sdesc muted" style="margin:10px 0 0 26px">Shows each person's target alongside their utilisation, and marks the periods where they have gone past it.</div>
 
           <div class="band-foot">
-            <button class="link-btn" id="tu-reset" onclick="resetTU()">Reset to defaults</button>
             <button class="sc-btn sc-btn--default sc-btn--size-default" id="tu-save" onclick="saveTU()">Save</button>
             <span class="foot-note" id="tu-note2"></span>
           </div>
@@ -329,18 +324,11 @@ const MIN_GAP   = 1;   // a band must hold at least one value; nothing more
 const MIN_BANDS = 2;
 const MAX_BANDS = 8;
 
-/* Edges are each band's last value: "up to 30", then "from 31". */
-/* Actual as a share of target, which can exceed 100% — 90% worked against
-   an 80% target is 112.5%. So the bands run past 100 and the top one carries
-   the people who went well beyond it. */
-const TU_DEFAULTS = {
-  enabled: true,        // prototype default; the product would ship this off
-  max: 200,
-  edges: [40, 70, 90, 110],
-  colours: ['#FFEDD5', '#FEF3C7', null, '#DCFCE7', '#FEE2E2'],
-};
+/* Target utilisation carries no colour settings of its own — the highlight is
+   one mark where someone passed their target — so this is just the switch. */
+let tu = { enabled: load(TU_KEY, { enabled:true }).enabled };
 
-/* The product's current utilisation bands. */
+/* The product's existing utilisation bands, untouched by any of this. */
 const CAP_DEFAULTS = {
   max: 150,
   edges: [30, 50, 80, 90],
@@ -380,12 +368,11 @@ function load(key, defaults){
   }catch(e){ return JSON.parse(JSON.stringify(defaults)); }
 }
 
-let tu  = load(TU_KEY,  TU_DEFAULTS);
 let cap = load(CAP_KEY, CAP_DEFAULTS);
 let tuSaved  = JSON.stringify(tu);
 let capSaved = JSON.stringify(cap);
 
-/* ── Band maths, on whichever set is passed in ── */
+/* ── Band maths, used only by the utilisation colours editor now ── */
 function bandFrom(c, i){ return i === 0 ? 0 : c.edges[i-1] + 1; }
 function bandBounds(c, i){
   return { lo: bandFrom(c, i), hi: i === c.edges.length ? c.max : c.edges[i] };
@@ -394,26 +381,9 @@ function canSplit(c, i){
   const b = bandBounds(c, i);
   return c.colours.length < MAX_BANDS && (b.hi - b.lo) >= MIN_GAP * 2;
 }
-/* Anchored on whichever band holds 100%, so it survives any band count. */
-function indexFor(c, v){
-  for(let i = 0; i < c.edges.length; i++) if(v <= c.edges[i]) return i;
-  return c.edges.length;
-}
 
-/* Anchored on whichever band actually contains 100% of target, so it stays
-   right however the admin moves the edges. */
-function bandNote(c, i){
-  const n = c.edges.length, at = indexFor(c, 100);
-  if(i === n && i === at) return 'At target and above';
-  if(i === n)  return 'Well over target';
-  if(i === at) return 'At target';
-  if(i > at)   return 'Over target';
-  if(i === 0)  return 'Well under';
-  return 'Under target';
-}
-
-/* ── One editor, rendered into whichever host it is given ── */
-function renderBands(host, c, onChange, showNote){
+/* ── The band editor, now serving Utilization colours alone ── */
+function renderBands(host, c, onChange){
   const el = document.getElementById(host);
   const act = document.activeElement;
   const keep = act && act.classList && act.classList.contains('band-edge') && el.contains(act)
@@ -423,25 +393,20 @@ function renderBands(host, c, onChange, showNote){
   el.innerHTML = c.colours.map(function(col, i){
     const lo = i === 0 ? MIN_GAP : c.edges[i-1] + MIN_GAP;
     const hi = i === c.edges.length - 1 ? c.max - MIN_GAP : c.edges[i+1] - MIN_GAP;
-    const why = i === c.edges.length - 1
-      ? 'Up to ' + hi + '% — Band ' + (i+2) + ' needs room above it. Remove that band to run this one to ' + c.max + '%.'
-      : 'Between ' + lo + '% and ' + hi + '%, so the bands either side keep their range.';
     const rangeCell = (i === last)
       ? '<span class="band-from">Above ' + c.edges[i-1] + '%</span>'
       : '<span class="band-from">From ' + bandFrom(c,i) + '% up to</span>' +
-        '<input class="sc-input band-edge" type="number" data-edge="' + i + '" min="' + lo + '" max="' + hi + '" step="1" value="' + c.edges[i] + '" title="' + why + '">';
+        '<input class="sc-input band-edge" type="number" data-edge="' + i + '" min="' + lo + '" max="' + hi + '" step="1" value="' + c.edges[i] + '">';
     const splitOk = canSplit(c,i), removeOk = c.colours.length > MIN_BANDS;
     return '<div class="band">' +
       '<span class="band-n">Band ' + (i+1) + '</span>' +
       '<span class="band-range">' + rangeCell + '</span>' +
       '<span class="band-pick" data-band="' + i + '"></span>' +
-      '<span class="band-label">' + (showNote ? bandNote(c,i) : '') + '</span>' +
+      '<span class="band-label"></span>' +
       '<span class="band-act">' +
-        '<button class="act" data-split="' + i + '"' + (splitOk ? '' : ' disabled') +
-          ' title="' + (splitOk ? 'Split this band in two' : 'Too narrow to split') + '">' +
+        '<button class="act" data-split="' + i + '"' + (splitOk ? '' : ' disabled') + '>' +
           '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3v10M3 8h10" stroke-linecap="round"/></svg></button>' +
-        '<button class="act" data-remove="' + i + '"' + (removeOk ? '' : ' disabled') +
-          ' title="' + (removeOk ? 'Remove this band — the one below takes its range' : 'At least two bands are needed') + '">' +
+        '<button class="act" data-remove="' + i + '"' + (removeOk ? '' : ' disabled') + '>' +
           '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10" stroke-linecap="round"/></svg></button>' +
       '</span></div>';
   }).join('');
@@ -452,9 +417,9 @@ function renderBands(host, c, onChange, showNote){
     if(btn.dataset.split !== undefined){
       const i = +btn.dataset.split;
       if(!canSplit(c,i)) return;
-      const b = bandBounds(c,i);
-      c.edges.splice(i, 0, Math.round((b.lo + b.hi) / 2));
-      c.colours.splice(i, 0, c.colours[i]);   // both halves keep the colour
+      const bd = bandBounds(c,i);
+      c.edges.splice(i, 0, Math.round((bd.lo + bd.hi) / 2));
+      c.colours.splice(i, 0, c.colours[i]);
     } else {
       const i = +btn.dataset.remove;
       if(c.colours.length <= MIN_BANDS) return;
@@ -491,25 +456,17 @@ function renderBands(host, c, onChange, showNote){
         hi: i === c.edges.length - 1 ? c.max - MIN_GAP : c.edges[i+1] - MIN_GAP,
       };
     }
-    /* Clamping on every keystroke makes some values unreachable — taking 110
-       to 120 starts with "1", which would snap to the floor. So a value is
-       taken while typing only once it is legal, and settled on commit. */
     inp.oninput = function(){
-      const i = +inp.dataset.edge, b = bounds(i);
+      const i = +inp.dataset.edge, bd = bounds(i);
       const v = parseInt(inp.value, 10);
-      if(isNaN(v) || v < b.lo || v > b.hi) return;
+      if(isNaN(v) || v < bd.lo || v > bd.hi) return;
       c.edges[i] = v;
       notes();
     };
     inp.onchange = function(){
-      const i = +inp.dataset.edge, b = bounds(i);
+      const i = +inp.dataset.edge, bd = bounds(i);
       const v = parseInt(inp.value, 10);
       if(isNaN(v)){ onChange(); return; }
-
-      /* Taking the last edge to the ceiling says "this band runs to the top",
-         which leaves the band above it holding nothing. Merge it rather than
-         refusing the number — but say so, because a row vanishing without a
-         word would be worse than the refusal was. */
       if(i === c.edges.length - 1 && v >= c.max && c.colours.length > MIN_BANDS){
         const removed = c.colours.length;
         c.edges.splice(i, 1);
@@ -518,13 +475,12 @@ function renderBands(host, c, onChange, showNote){
         toast('Band ' + removed + ' merged — Band ' + (removed - 1) + ' now runs to ' + c.max + '%');
         return;
       }
-      c.edges[i] = Math.max(b.lo, Math.min(b.hi, v));
+      c.edges[i] = Math.max(bd.lo, Math.min(bd.hi, v));
       onChange();
     };
   });
 }
 
-/* ── Wiring ── */
 function notes(){
   document.getElementById('cap-note').textContent = JSON.stringify(cap) === capSaved ? '' : 'Unsaved changes';
   document.getElementById('tu-note2').textContent = JSON.stringify(tu)  === tuSaved  ? '' : 'Unsaved changes';
@@ -532,12 +488,10 @@ function notes(){
 
 function renderTU(){
   document.getElementById('tu-enable').checked = tu.enabled;
-  document.getElementById('tu-body').classList.toggle('hidden', !tu.enabled);
-  document.getElementById('tu-reset').classList.toggle('hidden', !tu.enabled);
-  if(tu.enabled) renderBands('tu-bands', tu, renderTU, true);
   notes();
 }
-function renderCap(){ renderBands('cap-bands', cap, renderCap, false); notes(); }
+
+function renderCap(){ renderBands('cap-bands', cap, renderCap); notes(); }
 
 document.getElementById('tu-enable').onchange = function(e){ tu.enabled = e.target.checked; renderTU(); };
 
@@ -550,13 +504,6 @@ function saveCap(){
   localStorage.setItem(CAP_KEY, JSON.stringify(cap));
   capSaved = JSON.stringify(cap); notes();
   toast('Utilisation colours saved');
-}
-/* Reset restores the bands without touching the master switch — turning the
-   feature off is a different decision from restyling it. */
-function resetTU(){
-  const d = JSON.parse(JSON.stringify(TU_DEFAULTS));
-  d.enabled = tu.enabled;
-  tu = d; renderTU();
 }
 function resetCap(){ cap = JSON.parse(JSON.stringify(CAP_DEFAULTS)); renderCap(); }
 
