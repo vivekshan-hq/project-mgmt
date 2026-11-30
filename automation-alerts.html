@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Automations · Failure notifications</title>
+
+<!-- The design system, in the order the kit requires: tokens and the shadcn
+     primitives first, then the Rocketlane product layer on top of them. -->
+<link rel="stylesheet" href="ds/styles.css">
+<link rel="stylesheet" href="ds/rocketlane.css">
+
+<style>
+/* ──────────────────────────────────────────────────────────────
+   Failure notifications — Settings › Advanced › Automations
+
+   The ask: Global automation has no way to tell anyone that an
+   automation broke. The Salesforce integration already solves the
+   same problem (Settings tab → enable toggle → recipients → how
+   often), so this follows that pattern rather than inventing a
+   second shape for the same idea.
+
+   Two things the Salesforce page does NOT have to deal with, which
+   this does:
+     • Salesforce is ONE integration. Global automation is a list of
+       many, with different owners — so the account default needs a
+       per-automation override, and "Automation owner" has to be a
+       recipient you can pick by role rather than by name.
+     • A broken integration fails once. An automation can fail 175
+       times out of 363 runs (see Automation logs) — so there is a
+       throttle AND a mute, or the first noisy automation trains
+       everyone to filter the mail.
+
+   Shell is copied from custom-objects.html, which was matched to the
+   real Settings screen: 56px rail, ~300px settings sidebar, plain
+   white content. Page-local names are --ga-* / .ga-* so they can
+   never shadow a design system token.
+   ────────────────────────────────────────────────────────────── */
+:root{
+  --ga-blue:#0F62FE;             /* the product's accent — toggles, active nav, links */
+  --ga-nav-active:#EDF2F9;
+  --ga-rail-hover:#F1F3F7;
+  --ga-border:#E6E8EC;
+  --ga-border-soft:#EFF1F4;
+  --ga-band:#F8F9FB;
+  --ga-thead:#F1F5FA;
+}
+html, body {
+  margin:0; height:100%; overflow:hidden;
+  background:var(--background); color:var(--foreground);
+  font-family:var(--font-sans); font-size:14px;
+}
+*,*::before,*::after{ box-sizing:border-box; }
+button{ font-family:inherit; border:none; background:transparent; color:inherit; cursor:pointer; padding:0; }
+a{ color:inherit; text-decoration:none; }
+.hidden{ display:none !important; }
+
+/* ══ Shell ══ */
+.ga-shell{ display:flex; height:100vh; overflow:hidden; }
+
+/* ── Rail: 56px, white, dark icons. Active item is a soft grey square. ── */
+.ga-rail{
+  width:56px; flex-shrink:0; background:var(--background);
+  border-right:1px solid var(--ga-border-soft);
+  display:flex; flex-direction:column; align-items:center;
+  padding:10px 0 12px; gap:2px; overflow:visible;
+}
+.ga-rail-logo{
+  width:30px; height:30px; border-radius:8px; background:var(--ga-blue);
+  color:#fff; display:grid; place-items:center; font-size:13px; font-weight:700;
+  flex-shrink:0; margin-bottom:4px;
+}
+.ga-rail-i{
+  width:34px; height:34px; border-radius:8px; display:grid; place-items:center;
+  color:#4A5260; flex-shrink:0; position:relative;
+}
+.ga-rail-i:hover{ background:var(--ga-rail-hover); }
+.ga-rail-i.on{ background:var(--ga-rail-hover); color:#111827; }
+.ga-rail-i svg{ width:19px; height:19px; }
+.ga-rail-sp{ flex:1; }
+.ga-rail-dot{
+  position:absolute; top:6px; right:7px; width:7px; height:7px;
+  border-radius:50%; background:#E5484D; border:1.5px solid var(--background);
+}
+.ga-rail-badge{
+  position:absolute; top:3px; right:3px; min-width:16px; height:16px; padding:0 4px;
+  border-radius:8px; background:#E5484D; color:#fff; font-size:10px; font-weight:600;
+  display:grid; place-items:center; border:1.5px solid var(--background);
+}
+.ga-rail-av{
+  width:30px; height:30px; border-radius:50%; background:var(--ga-blue); color:#fff;
+  font-size:11px; font-weight:600; display:grid; place-items:center; flex-shrink:0;
+}
+
+/* ── Settings sidebar ── */
+.ga-side{
+  width:300px; flex-shrink:0; background:var(--background);
+  border-right:1px solid var(--ga-border); display:flex; flex-direction:column;
+  overflow-y:auto;
+}
+.ga-side-title{ padding:20px 20px 14px; font-size:22px; font-weight:600; letter-spacing:-0.015em; }
+.ga-side-search{ padding:0 20px 12px; }
+.ga-nav{ padding:0 12px; }
+.ga-nav-i{
+  display:flex; align-items:center; gap:10px; width:100%;
+  padding:7px 8px; border-radius:8px; font-size:14px; color:#2B313B;
+  text-align:left; margin-bottom:1px; line-height:1.35;
+}
+.ga-nav-i:hover{ background:var(--ga-rail-hover); }
+.ga-nav-i.on{ background:var(--ga-nav-active); color:#11325E; font-weight:500; }
+.ga-nav-i.on .ga-nav-arrow{ opacity:1; }
+.ga-nav-ico{
+  width:24px; height:24px; border-radius:6px; display:grid; place-items:center;
+  flex-shrink:0; font-size:12px; line-height:1;
+}
+.ga-nav-ico svg{ width:14px; height:14px; }
+.ga-nav-arrow{ margin-left:auto; opacity:0; color:#5B6472; flex-shrink:0; }
+.ga-nav-arrow svg{ width:14px; height:14px; }
+.ga-nav-chev{ margin-left:auto; color:#5B6472; flex-shrink:0; display:grid; place-items:center; }
+.ga-nav-chev svg{ width:15px; height:15px; }
+.ga-nav-label{ padding:16px 20px 6px; font-size:13px; font-weight:600; color:#6B7280; }
+.ga-side-div{ height:1px; background:var(--ga-border-soft); margin:12px 20px; }
+.ga-nav-sub{ padding-left:26px; }
+
+/* ── Content ── */
+.ga-main{ flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden; background:var(--background); }
+.ga-head{ padding:20px 28px 0; flex-shrink:0; border-bottom:1px solid var(--ga-border-soft); }
+.ga-title{ display:flex; align-items:center; gap:10px; font-size:21px; font-weight:600; letter-spacing:-0.015em; min-width:0; }
+.ga-title > svg{ width:19px; height:19px; color:#5B6472; flex-shrink:0; }
+.ga-desc{ font-size:13.5px; color:var(--muted-foreground); line-height:1.5; margin-top:6px; max-width:860px; }
+.ga-desc a{ color:var(--ga-blue); cursor:pointer; }
+.ga-desc a:hover{ text-decoration:underline; text-underline-offset:3px; }
+.ga-scroll{ flex:1; overflow-y:auto; padding:18px 28px 56px; }
+
+/* Tabs — the 2px underline tab from the kit. This row is the new
+   structure on the page: the list stops being the whole page. */
+.ga-tabs{ display:flex; gap:0; margin-top:14px; }
+.ga-tab{
+  position:relative; padding:0 12px; height:40px; font-size:14px;
+  color:var(--muted-foreground); display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
+}
+.ga-tab:hover:not(:disabled){ color:var(--foreground); }
+.ga-tab.on{ color:var(--ga-blue); font-weight:500; }
+.ga-tab.on::after{ content:''; position:absolute; left:10px; right:10px; bottom:0; height:2px; background:var(--ga-blue); }
+.ga-tab:disabled{ opacity:.45; cursor:not-allowed; }
+.ga-tab-dot{ width:6px; height:6px; border-radius:50%; background:var(--ga-blue); }
+
+/* ══ List ══ */
+.ga-toolbar{ display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+.ga-toolbar .ga-searchwrap{ flex:1; min-width:0; position:relative; }
+.ga-searchwrap svg{
+  position:absolute; left:12px; top:50%; transform:translateY(-50%);
+  width:16px; height:16px; color:var(--muted-foreground); pointer-events:none;
+}
+.ga-input{
+  display:block; width:100%; height:32px; padding:0 10px;
+  background:var(--card); color:var(--foreground);
+  border:1px solid var(--border); border-radius:var(--radius-md);
+  font-family:inherit; font-size:14px; line-height:1; outline:none;
+  transition:border-color 120ms ease, box-shadow 120ms ease;
+}
+.ga-input::placeholder{ color:var(--muted-foreground); }
+.ga-input:hover:not(:disabled):not(:focus){ border-color:color-mix(in oklab, var(--primary) 25%, var(--border)); }
+.ga-input:focus{ border-color:var(--ga-blue); box-shadow:0 0 0 3px color-mix(in oklab, var(--ga-blue) 15%, transparent); }
+.ga-input:disabled{ opacity:.55; cursor:not-allowed; background:color-mix(in oklab, var(--muted) 40%, var(--card)); }
+select.ga-input{
+  cursor:pointer; appearance:none; padding-right:30px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23717179' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>");
+  background-repeat:no-repeat; background-position:right 9px center; background-size:14px;
+}
+.ga-search{ height:40px; border-radius:9px; font-size:14px; padding-left:36px; }
+.ga-num{ width:72px; text-align:center; font-variant-numeric:tabular-nums; }
+
+.ga-group{ border:1px solid var(--ga-border); border-radius:10px; overflow:hidden; margin-bottom:18px; }
+.ga-band{
+  display:flex; align-items:center; gap:10px; padding:11px 18px; width:100%;
+  background:var(--ga-band); border-bottom:1px solid var(--ga-border);
+  font-size:14px; font-weight:500; text-align:left; cursor:pointer;
+}
+.ga-band:hover{ background:color-mix(in oklab, var(--ga-band) 60%, var(--ga-rail-hover)); }
+.ga-band-n{ font-size:13px; color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
+.ga-band-chev{ margin-left:auto; display:grid; place-items:center; color:var(--muted-foreground); transition:transform 140ms ease; }
+.ga-band-chev svg{ width:16px; height:16px; }
+.ga-band-chev.folded{ transform:rotate(-90deg); }
+
+.ga-table{ width:100%; border-collapse:separate; border-spacing:0; font-size:14px; }
+.ga-table thead th{
+  background:var(--background); border-bottom:1px solid var(--ga-border);
+  padding:0 12px; height:42px; text-align:left;
+  font-size:13.5px; font-weight:600; color:#2B313B; white-space:nowrap;
+}
+.ga-table tbody td{ padding:10px 12px; border-bottom:1px solid var(--ga-border-soft); vertical-align:middle; }
+.ga-table tbody tr:last-child td{ border-bottom:0; }
+.ga-table tbody tr:hover td{ background:#FAFBFC; }
+.ga-table .col-menu{ width:48px; text-align:right; padding-right:14px; }
+.ga-table .col-status{ width:96px; }
+
+.ga-aname{ display:flex; align-items:center; gap:11px; min-width:0; }
+.ga-aico{ width:26px; height:26px; border-radius:7px; display:grid; place-items:center; flex-shrink:0; }
+.ga-aico svg{ width:15px; height:15px; }
+.ga-atext{ min-width:0; }
+.ga-alabel{ display:flex; align-items:center; gap:8px; min-width:0; }
+.ga-alabel > span:first-child{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* "Created by" is an avatar chip in the product, tinted per person. */
+.ga-person{
+  display:inline-flex; align-items:center; gap:7px; padding:3px 9px 3px 3px;
+  border-radius:999px; font-size:13.5px; white-space:nowrap;
+}
+.ga-av{
+  width:22px; height:22px; border-radius:50%; flex-shrink:0;
+  display:grid; place-items:center; font-size:10px; font-weight:600; color:#fff;
+}
+
+.ga-menu-btn{ width:28px; height:28px; border-radius:7px; display:inline-grid; place-items:center; color:#7B818C; }
+.ga-menu-btn:hover{ background:var(--ga-rail-hover); color:var(--foreground); }
+.ga-menu-btn svg{ width:15px; height:15px; }
+.ga-menu{
+  position:fixed; z-index:440; min-width:212px; padding:5px;
+  background:var(--popover); border:1px solid var(--ga-border); border-radius:10px;
+  box-shadow:0 12px 36px rgba(0,0,0,.14), 0 2px 8px rgba(0,0,0,.06);
+}
+.ga-menu-i{ display:flex; align-items:center; gap:10px; width:100%; height:32px; padding:0 10px; border-radius:7px; font-size:14px; text-align:left; white-space:nowrap; }
+.ga-menu-i:hover:not(:disabled){ background:var(--ga-rail-hover); }
+.ga-menu-i.danger{ color:var(--tag-fg-red); }
+.ga-menu-i.danger:hover{ background:var(--tag-bg-red); }
+.ga-menu-i:disabled{ color:var(--muted-foreground); cursor:not-allowed; }
+.ga-menu-sep{ height:1px; background:var(--ga-border); margin:4px 2px; }
+
+/* The product's toggle is blue, where the kit's switch is near-black. */
+.sc-switch--on{ background:var(--ga-blue); }
+
+/* Tags — product settings tags are rounded rectangles, not 999px pills.
+   Colours still come from the kit's tag palette. */
+.ga-tag{
+  display:inline-flex; align-items:center; gap:5px;
+  padding:2px 8px; border-radius:6px; font-size:12px; font-weight:500;
+  line-height:1.4; white-space:nowrap;
+  background:var(--tag-bg-gray); color:var(--tag-fg-gray);
+}
+.ga-tag.c-blue{ background:var(--tag-bg-blue); color:var(--tag-fg-blue); }
+.ga-tag.c-red{ background:var(--tag-bg-red); color:var(--tag-fg-red); }
+.ga-tag.c-gray{ background:var(--tag-bg-gray); color:var(--tag-fg-gray); }
+.ga-tag.c-yellow{ background:var(--tag-bg-yellow); color:var(--tag-fg-yellow); }
+.ga-tag svg{ width:11px; height:11px; }
+button.ga-tag{ cursor:pointer; }
+button.ga-tag:hover{ filter:brightness(0.97); }
+
+/* ══ Settings tab ══
+   The Salesforce page stacks bare labelled controls down the left of a
+   wide white page. At this width that leaves a very long measure, so
+   the settings sit in a bounded column inside bordered sections — the
+   same .ga-group chrome the list uses, so the two tabs read as one page. */
+.ga-col{ max-width:720px; }
+.ga-sec{ border:1px solid var(--ga-border); border-radius:10px; background:var(--background); margin-bottom:18px; overflow:hidden; }
+.ga-sec-head{ padding:15px 20px; border-bottom:1px solid var(--ga-border-soft); display:flex; align-items:flex-start; gap:12px; }
+.ga-sec-head.plain{ border-bottom:0; }
+.ga-sec-t{ font-size:15px; font-weight:600; }
+.ga-sec-d{ font-size:13px; color:var(--muted-foreground); line-height:1.55; margin-top:4px; }
+.ga-sec-body{ padding:16px 20px 18px; }
+.ga-sec-body.off{ opacity:.45; pointer-events:none; user-select:none; }
+.ga-sec-head .sc-switch{ flex-shrink:0; margin-top:2px; }
+
+.ga-f{ margin-bottom:18px; }
+.ga-f:last-child{ margin-bottom:0; }
+.ga-f-lab{ font-size:13px; font-weight:600; color:#2B313B; margin-bottom:7px; display:flex; align-items:center; gap:6px; }
+.ga-f-hint{ font-size:12px; color:var(--muted-foreground); line-height:1.5; margin-top:7px; }
+.ga-f-hint a{ color:var(--ga-blue); cursor:pointer; }
+.ga-f-hint a:hover{ text-decoration:underline; text-underline-offset:3px; }
+
+/* Recipient chips. The Salesforce page shows a flat row of email chips;
+   this adds a second kind — a ROLE chip ("Automation owner"), which
+   resolves per automation at send time. It is drawn differently on
+   purpose: it is not an address, it is a rule. */
+.ga-chips{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:9px; }
+.ga-chip{
+  display:inline-flex; align-items:center; gap:7px;
+  padding:4px 7px 4px 9px; border-radius:7px; font-size:13px; line-height:1.4;
+  background:var(--tag-bg-green); color:var(--tag-fg-green);
+}
+.ga-chip.role{ background:var(--tag-bg-blue); color:var(--tag-fg-blue); font-weight:500; }
+.ga-chip svg{ width:12px; height:12px; }
+.ga-chip-x{ display:grid; place-items:center; opacity:.65; border-radius:4px; width:16px; height:16px; color:inherit; }
+.ga-chip-x:hover{ opacity:1; background:rgba(0,0,0,.07); }
+.ga-chip-ico{ display:grid; place-items:center; flex-shrink:0; }
+.ga-chips-empty{ font-size:13px; color:var(--muted-foreground); margin-bottom:9px; }
+
+.ga-addrow{ display:flex; gap:8px; align-items:center; }
+.ga-addrow .ga-pickwrap{ flex:1; min-width:0; position:relative; }
+
+/* Recipient picker — a text field that filters people and also accepts a
+   raw address, because the product lets you notify someone who is not a
+   team member (the Salesforce page does the same). */
+.ga-pick{
+  position:absolute; z-index:430; left:0; right:0; top:calc(100% + 4px);
+  max-height:260px; overflow-y:auto; padding:4px;
+  background:var(--popover); border:1px solid var(--ga-border); border-radius:10px;
+  box-shadow:0 12px 36px rgba(0,0,0,.14), 0 2px 8px rgba(0,0,0,.06);
+}
+.ga-pick-i{ display:flex; align-items:center; gap:10px; width:100%; padding:7px 9px; border-radius:7px; text-align:left; font-size:14px; }
+.ga-pick-i:hover, .ga-pick-i.cursor{ background:var(--ga-rail-hover); }
+.ga-pick-i:disabled{ opacity:.5; cursor:not-allowed; }
+.ga-pick-l{ flex:1; min-width:0; }
+.ga-pick-sub{ font-size:12px; color:var(--muted-foreground); margin-top:1px; }
+.ga-pick-lab{ padding:7px 9px 4px; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted-foreground); }
+.ga-pick-none{ padding:10px 9px; font-size:13px; color:var(--muted-foreground); }
+
+/* Inline numeric sentence — "at most once every [10] minutes" reads
+   better than a label above a lone number box. */
+.ga-sentence{ display:flex; align-items:center; gap:9px; flex-wrap:wrap; font-size:14px; line-height:1.5; }
+.ga-sentence .ga-input{ width:auto; }
+
+.ga-radio{ display:flex; flex-direction:column; gap:2px; }
+.ga-radio-i{
+  display:flex; align-items:flex-start; gap:10px; padding:10px 11px; border-radius:9px;
+  border:1px solid transparent; text-align:left; width:100%; cursor:pointer;
+}
+.ga-radio-i:hover{ background:var(--ga-band); }
+.ga-radio-i.on{ background:var(--ga-nav-active); border-color:color-mix(in oklab, var(--ga-blue) 22%, transparent); }
+.ga-radio-dot{
+  width:16px; height:16px; border-radius:50%; border:1.5px solid #C6CAD2;
+  flex-shrink:0; margin-top:2px; display:grid; place-items:center; background:var(--background);
+}
+.ga-radio-i.on .ga-radio-dot{ border-color:var(--ga-blue); border-width:5px; }
+.ga-radio-t{ font-size:14px; font-weight:500; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.ga-radio-d{ font-size:12.5px; color:var(--muted-foreground); line-height:1.5; margin-top:3px; }
+
+.ga-note{
+  display:flex; gap:10px; padding:11px 13px; border-radius:8px;
+  font-size:13px; line-height:1.55; border:1px solid var(--ga-border);
+  background:var(--ga-band); color:var(--muted-foreground);
+}
+.ga-note b{ color:var(--foreground); font-weight:600; }
+.ga-note.warn{ background:var(--tag-bg-yellow); border-color:color-mix(in oklab, var(--tag-fg-yellow) 25%, transparent); color:var(--tag-fg-yellow); }
+.ga-note.warn b{ color:var(--tag-fg-yellow); }
+.ga-note a{ color:var(--ga-blue); cursor:pointer; }
+.ga-note a:hover{ text-decoration:underline; text-underline-offset:3px; }
+.ga-note-ico{ flex-shrink:0; width:16px; height:16px; margin-top:1px; }
+.ga-note-ico svg{ width:16px; height:16px; display:block; }
+
+/* Overrides table inside the settings tab — the answer to "what did I
+   change where", which a per-automation override needs or the account
+   default quietly stops being the truth. */
+.ga-ov-row td{ font-size:13.5px; }
+.ga-ov-sub{ font-size:12px; color:var(--muted-foreground); margin-top:2px; }
+
+/* Save bar — settings here include free text, so they commit on Save
+   rather than on change. It only exists while the form is dirty. */
+.ga-savebar{
+  position:sticky; bottom:0; margin:22px -28px -56px; padding:12px 28px;
+  background:color-mix(in oklab, var(--background) 92%, transparent);
+  backdrop-filter:blur(6px);
+  border-top:1px solid var(--ga-border);
+  display:flex; align-items:center; gap:12px; z-index:20;
+}
+.ga-savebar-t{ font-size:13px; color:var(--muted-foreground); }
+.ga-savebar-sp{ flex:1; }
+
+/* Email preview — a small, honest sample of what lands in the inbox.
+   Kept collapsed by default so the settings stay the subject. */
+.ga-mail{ border:1px solid var(--ga-border); border-radius:9px; overflow:hidden; background:var(--ga-band); }
+.ga-mail-head{ padding:10px 13px; border-bottom:1px solid var(--ga-border); background:var(--background); }
+.ga-mail-sub{ font-size:13.5px; font-weight:600; }
+.ga-mail-meta{ font-size:12px; color:var(--muted-foreground); margin-top:3px; }
+.ga-mail-body{ padding:13px; font-size:13px; line-height:1.6; color:#2B313B; }
+.ga-mail-item{ display:flex; gap:9px; padding:7px 0; border-bottom:1px solid var(--ga-border-soft); }
+.ga-mail-item:last-child{ border-bottom:0; }
+.ga-mail-item b{ font-weight:600; }
+
+.ga-toast{
+  position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(10px);
+  background:var(--foreground); color:var(--background); font-size:13.5px;
+  padding:10px 16px; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.25);
+  opacity:0; pointer-events:none; transition:opacity .16s, transform .16s; z-index:500; max-width:460px;
+}
+.ga-toast.on{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* Kit drawers carry a rule under the header; these are title-only, so the
+   divider reads as a seam. Overridden here — ds/rl/drawer.css is a verbatim
+   mirror of the design system and must not be edited. */
+.rl-drawer-header{ border-bottom:0; padding-bottom:6px; }
+/* ds/colors_and_type.css gives every h2 a prose underline, and the kit's
+   .rl-drawer-title does not reset it — so a kit drawer header draws a rule
+   between its title and its description. Fixed here rather than in ds/,
+   which is a verbatim mirror; the real fix belongs upstream. */
+.rl-drawer-title{ border-bottom:0; padding-bottom:0; }
+.ga-drawer-sec{ margin-bottom:20px; }
+.ga-drawer-sec:last-child{ margin-bottom:0; }
+</style>
+</head>
+<body>
+
+<div class="ga-shell">
+
+  <!-- ══ Rail ══ -->
+  <aside class="ga-rail">
+    <div class="ga-rail-logo">A</div>
+    <button class="ga-rail-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
+    <button class="ga-rail-i" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
+    <button class="ga-rail-i" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span class="ga-rail-dot"></span></button>
+    <button class="ga-rail-i on" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg></button>
+    <button class="ga-rail-i" title="Assets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg></button>
+    <button class="ga-rail-i" title="Calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M16 2v5M8 2v5M3 10h18"/></svg></button>
+    <button class="ga-rail-i" title="Projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
+    <button class="ga-rail-i" title="Tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+    <button class="ga-rail-i" title="Resources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></button>
+    <button class="ga-rail-i" title="Apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+    <button class="ga-rail-i" title="Agents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></button>
+    <button class="ga-rail-i" title="Reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></button>
+    <button class="ga-rail-i" title="Financials"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M4 10h16M5 10L12 4l7 6M6 10v11M10 10v11M14 10v11M18 10v11"/></svg></button>
+    <div class="ga-rail-sp"></div>
+    <button class="ga-rail-i" title="What's new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v10H4V12"/><rect x="2" y="7" width="20" height="5" rx="1"/><path d="M12 22V7M12 7H7.5a2.5 2.5 0 110-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 100-5C13 2 12 7 12 7z"/></svg><span class="ga-rail-badge">1</span></button>
+    <button class="ga-rail-i" title="Support"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.5 8.5 0 018 8z"/></svg></button>
+    <div class="ga-rail-av">VS</div>
+  </aside>
+
+  <!-- ══ Settings sidebar ══ -->
+  <nav class="ga-side">
+    <div class="ga-side-title">Settings</div>
+    <div class="ga-side-search"><input class="ga-input" style="height:38px;border-radius:8px" type="text" placeholder="Search"></div>
+    <div class="ga-nav">
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#FCE7F3;color:#DB2777"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></span><span>Invoice &amp; Credit notes custom fields</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 012-2h7a2 2 0 012 2v16"/><path d="M15 9h3a2 2 0 012 2v10M2 21h20M8 7h2M8 11h2M8 15h2"/></svg></span><span>Account fields</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.8 1.8 0 010 3.6h-3a1.8 1.8 0 000 3.6h4"/></svg></span><span>Budget fields</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9.5" cy="7" r="4"/></svg></span><span>Customer team member fields</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#CCFBF1;color:#0D9488"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5.3 5.6.6-4.2 3.9 1.2 5.7L12 15.8 7 18.5l1.2-5.7L4 8.9l5.6-.6z"/></svg></span><span>Skills</span></button>
+    </div>
+    <div class="ga-side-div"></div>
+    <div class="ga-nav-label">Advanced</div>
+    <div class="ga-nav">
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 010 18 15 15 0 010-18"/></svg></span><span>Custom domain</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#E2E8F0;color:#475569"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="M2.5 6.5L12 13l9.5-6.5"/></svg></span><span>Email configuration</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.4 8.3-8 9-4.6-.7-8-4-8-9V6z"/></svg></span><span>Security</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Audit logs</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.4 8.3-8 9-4.6-.7-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span>SCIM</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l2 2M14 9l2 2"/></svg></span><span>API</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#CCFBF1;color:#0D9488"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9a3 3 0 115.2 2L17 16"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M9 17.5h6"/></svg></span><span>Webhooks</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#FEF3C7;color:#D97706"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.5L21 9l-5 4.2 1.6 6.8L12 16.5 6.4 20 8 13.2 3 9l6.6-.5z"/></svg></span><span>Key events &amp; Intervals</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h10M9 3v2M11 5c0 5-3 9-7 10M7 9c0 3 3 6 7 7"/><path d="M13 21l4-10 4 10M14.5 18h5"/></svg></span><span>Language Configurations</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#E2E8F0;color:#475569"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>Custom apps</span></button>
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12z"/></svg></span><span>Automations</span><span class="ga-nav-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg></span></button>
+    </div>
+    <div class="ga-nav ga-nav-sub">
+      <button class="ga-nav-i on" id="nav-global"><span class="ga-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M13 7l-4 5h3l-1 5 4-5h-3z"/></svg></span><span>Global automation</span><span class="ga-nav-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
+      <button class="ga-nav-i" onclick="toast('Automation logs is a real page in the product — out of scope for this prototype.')"><span class="ga-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></svg></span><span>Automation logs</span></button>
+      <button class="ga-nav-i" onclick="toast('Workflow management is a real page in the product — out of scope for this prototype.')"><span class="ga-nav-ico" style="background:#FEF3C7;color:#D97706"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg></span><span>Workflow management</span></button>
+    </div>
+    <div class="ga-side-div"></div>
+    <div class="ga-nav" style="padding-bottom:18px">
+      <button class="ga-nav-i"><span class="ga-nav-ico" style="background:#E2E8F0;color:#475569"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg></span><span>Archived projects</span></button>
+    </div>
+  </nav>
+
+  <main class="ga-main" id="main"></main>
+</div>
+
+<div id="drawer-host"></div>
+<div id="dialog-host"></div>
+<div class="ga-toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════
+   Failure notifications for Global automation
+
+   The model, in one paragraph: the account holds ONE default (on/off,
+   who to tell, how often at most, and how many failures it takes). Any
+   automation may carry an override, which is either a full replacement
+   of that default or a mute. Everything else inherits. That is the
+   whole shape — the UI below is just two places to edit it (the
+   Settings tab for the default, a drawer for one automation) plus one
+   place to see every override at a glance, so the default never
+   quietly stops being the truth.
+
+   What is deliberately NOT here: failure counts in the automations
+   list. Automation logs already carries Total Runs / Number of
+   Failures per automation, and a second, shallower copy of that on
+   this page would be a thing to keep in sync and to disagree. Failure
+   counts appear only where they inform a decision being made right
+   then — in the override drawer, labelled as coming from the logs.
+   ══════════════════════════════════════════════════════════════════════ */
+
+const STORE_KEY = 'rl-automation-alerts-v1';
+
+/* The directory the recipient picker searches. Names and avatar tints
+   are the ones on the real Automations and Automation logs screens. */
+const PEOPLE = [
+  {id:'vivek',    name:'vivek shanmugasundaram', email:'vivek@rocketlane.com',    ini:'VS', bg:'#16A34A'},
+  {id:'advaith',  name:'Advaith R',              email:'advaith@rocketlane.com',  ini:'AR', bg:'#7C3AED'},
+  {id:'richie',   name:'Richie Robert',          email:'richie@rocketlane.com',   ini:'RR', bg:'#D97706'},
+  {id:'saifuddin',name:'Saifuddin Hussain',      email:'saifuddin@rocketlane.com',ini:'SH', bg:'#2563EB'},
+  {id:'shivain',  name:'Shivain sharma',         email:'shivain@rocketlane.com',  ini:'SS', bg:'#64748B'},
+  {id:'kaushik',  name:'Kaushik Shankar',        email:'kaushik@rocketlane.com',  ini:'KS', bg:'#0D9488'},
+  {id:'sachin',   name:'sachin',                 email:'sachin@rocketlane.com',   ini:'S',  bg:'#0D9488'},
+  {id:'shreeda',  name:'shreeda',                email:'shreeda@rocketlane.com',  ini:'S',  bg:'#DB2777'},
+  {id:'auskin',   name:'auskin',                 email:'auskin@rocketlane.com',   ini:'A',  bg:'#E5484D'},
+  {id:'whitney',  name:'whitney',                email:'whitney@rocketlane.com',  ini:'W',  bg:'#D97706'},
+  {id:'symphony', name:'Symphony',               email:'symphony@rocketlane.com', ini:'S',  bg:'#64748B'},
+  {id:'ramnath',  name:'Ramnath Venkatesh',      email:'ramnath@rocketlane.com',  ini:'RV', bg:'#64748B'},
+  {id:'corey',    name:'Corey Engelhart',        email:'corey@rocketlane.com',    ini:'CE', bg:'#7C3AED'},
+];
+
+/* Roles resolve at send time rather than naming a person now. "Automation
+   owner" is the reason this page is not just the Salesforce page again:
+   there are many automations and they do not share one owner. */
+const ROLES = [
+  {id:'owner',  label:'Automation owner', desc:'Whoever owns the automation that failed'},
+  {id:'admins', label:'Account admins',   desc:'Everyone with the Admin role'},
+];
+
+function personBy(id){ return PEOPLE.find(p => p.id === id); }
+function roleBy(id){ return ROLES.find(r => r.id === id); }
+
+/* Icon per automation kind, matching the tinted square on the real list. */
+const AICO = {
+  hist:   {bg:'#DBEAFE', fg:'#2563EB', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 103-6.7L3 8"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg>'},
+  trash:  {bg:'#FEE2E2', fg:'#DC2626', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>'},
+  cal:    {bg:'#DBEAFE', fg:'#2563EB', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M16 2v5M8 2v5M3 10h18"/></svg>'},
+  calg:   {bg:'#DCFCE7', fg:'#16A34A', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M16 2v5M8 2v5M3 10h18"/></svg>'},
+  shuffle:{bg:'#DBEAFE', fg:'#2563EB', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>'},
+  form:   {bg:'#E2E8F0', fg:'#475569', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg>'},
+  purple: {bg:'#EDE9FE', fg:'#7C3AED', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M16 2v5M8 2v5M3 10h18"/></svg>'},
+};
+
+/* The Playbooks group as it stands on the real page, in the real order.
+   `fails` / `runs` are the figures Automation logs reports for the same
+   automation over the last 30 days — read-only context here, never a
+   second source of truth. */
+function seed(){
+  return {
+    defaults: {
+      enabled: true,
+      recipients: [{kind:'role', id:'owner'}, {kind:'person', id:'vivek'}],
+      throttleMinutes: 10,
+      threshold: 1,
+    },
+    overrides: {
+      /* Seeded from the real numbers: 175 failures out of 363 runs is not
+         an alert, it is a weather report. Someone muted it. */
+      a11: {mode:'mute', note:'Known failing — being rewritten'},
+      /* 76 of 174 runs fail, but this one matters to finance, so it is
+         turned down rather than off. */
+      a15: {mode:'custom', recipients:[{kind:'person', id:'whitney'}], throttleMinutes:60, threshold:5},
+    },
+    automations: [
+      {id:'a1',  name:"When Status is changed to 'In Progress'", on:'All Projects', by:'auskin',    date:'12 Nov 26', active:true,  ico:'hist',  fails:0,  runs:48},
+      {id:'a2',  name:'Closed Won: Turn Allocations Hard',       on:'All Projects', by:'advaith',   date:'05 Nov 26', active:false, ico:'hist',  fails:0,  runs:0},
+      {id:'a3',  name:'Untitled',                                on:'All Tasks',    by:'sachin',    date:'04 Nov 26', active:true,  ico:'trash', fails:0,  runs:12},
+      {id:'a4',  name:'Aravo Customer Portal Automation',        on:'All Projects', by:'kaushik',   date:'24 Oct 26', active:true,  ico:'hist',  fails:0,  runs:72},
+      {id:'a5',  name:'shivain shifted allocatoins',             on:'All Projects', by:'shivain',   date:'15 Oct 26', active:true,  ico:'hist',  fails:0,  runs:5},
+      {id:'a6',  name:'Resource request',                        on:'Resource request', by:'shreeda', date:'29 Sep 26', active:true, ico:'form', fails:0, runs:9},
+      {id:'a7',  name:'Untitled',                                on:'All Projects', by:'richie',    date:'18 Sep 26', active:true,  ico:'form',  fails:0,  runs:3},
+      {id:'a8',  name:'Escalation matrix',                       on:'All Tasks',    by:'vivek',     date:'10 Sep 26', active:true,  ico:'purple',fails:0,  runs:705},
+      {id:'a9',  name:'Escalation matrix',                       on:'All Tasks',    by:'vivek',     date:'10 Sep 26', active:true,  ico:'calg',  fails:0,  runs:705},
+      {id:'a10', name:'When task becomes In progress',           on:'All Tasks',    by:'richie',    date:'09 Sep 26', active:false, ico:'shuffle',fails:0, runs:0},
+      {id:'a11', name:'Task Blocked',                            on:'All Tasks',    by:'richie',    date:'09 Sep 26', active:true,  ico:'shuffle',fails:175,runs:363},
+      {id:'a12', name:'Gamification',                            on:'All Tasks',    by:'saifuddin', date:'08 Sep 26', active:true,  ico:'shuffle',fails:0,  runs:364},
+      {id:'a13', name:'Gamification (in-progress)',              on:'All Tasks',    by:'saifuddin', date:'08 Sep 26', active:true,  ico:'shuffle',fails:0,  runs:46},
+      {id:'a14', name:'triage-1ca29a98 Update Project Start Date on Phase Start …', on:'All Phases', by:'symphony', date:'29 Aug 26', active:false, ico:'cal', fails:0, runs:0},
+      {id:'a15', name:'Project Below Margin Threshold',          on:'All Projects', by:'whitney',   date:'21 Aug 26', active:true,  ico:'hist',  fails:76, runs:174},
+    ],
+  };
+}
+
+let state = load();
+let route = {tab:'automations'};
+/* The Settings tab edits a draft and commits on Save — it holds free text
+   (addresses, a number), and a field that writes through on every
+   keystroke would send mail to half-typed addresses. */
+let draft = null;
+let search = '';
+let folded = false;
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw){ const s = JSON.parse(raw); if(s && s.automations) return s; }
+  }catch(e){}
+  return seed();
+}
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
+function resetData(){
+  state = seed(); save(); draft = null; route = {tab:'automations'}; render();
+  toast('Sample data restored.');
+}
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+let toastT = null;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600);
+}
+function auto(id){ return state.automations.find(a => a.id === id); }
+function ovr(id){ return state.overrides[id] || null; }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+
+const ICO = {
+  plus:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
+  x:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+  dots:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>',
+  chevDown:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>',
+  warn:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  info:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>',
+  bell:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>',
+  bellOff:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.7 21a2 2 0 01-3.4 0"/><path d="M18 8a6 6 0 00-9.3-5"/><path d="M6 8c0 7-3 9-3 9h15"/><path d="M2 2l20 20"/></svg>',
+  mail:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="M2.5 6.5L12 13l9.5-6.5"/></svg>',
+  users:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.9"/></svg>',
+  bolt:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12z"/></svg>',
+};
+
+/* ══ Render ═══════════════════════════════════════════════════════════ */
+function render(){
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="ga-head">
+      <div class="ga-title">${ICO.bolt.replace('<svg','<svg style="color:#5B6472"')}<span>Automations</span></div>
+      <div class="ga-desc">Set up account-wide automations on tasks, phases, projects, forms. <a onclick="toast('Help centre — out of scope for this prototype.')">Learn more</a></div>
+      <div class="ga-tabs">
+        <button class="ga-tab${route.tab==='automations'?' on':''}" onclick="goTab('automations')">Automations</button>
+        <button class="ga-tab${route.tab==='settings'?' on':''}" onclick="goTab('settings')">Notifications</button>
+      </div>
+    </div>
+    <div class="ga-scroll">${route.tab === 'settings' ? viewSettings() : viewList()}</div>`;
+  const sc = main.querySelector('.ga-scroll');
+  if(sc) sc.scrollTop = 0;
+}
+function goTab(t){
+  if(t === 'settings' && !draft) draft = clone(state.defaults);
+  if(t === 'automations' && draft && dirty()){
+    /* Leaving with unsaved edits silently is the one thing a settings
+       page must not do. Keep the draft, say so, and let them come back. */
+    toast('Your notification changes are still unsaved — they are waiting on the Settings tab.');
+  }
+  route.tab = t; render();
+}
+function overrideCount(){ return Object.keys(state.overrides).length; }
+
+/* ══ Automations tab ══════════════════════════════════════════════════ */
+function viewList(){
+  const q = search.trim().toLowerCase();
+  const rows = state.automations.filter(a => !q || a.name.toLowerCase().includes(q) || a.on.toLowerCase().includes(q));
+  return `
+    <div class="ga-toolbar">
+      <div class="ga-searchwrap">
+        ${ICO.search}
+        <input class="ga-input ga-search" type="text" placeholder="Search" value="${esc(search)}"
+               oninput="search=this.value; rerenderList()">
+      </div>
+      <button class="rl-btn v-primary sz-lg" onclick="toast('The automation builder is out of scope for this prototype.')">${ICO.plus}<span class="rl-btn-label">New automation</span></button>
+    </div>
+    <div id="listbody">${listBody(rows)}</div>`;
+}
+function rerenderList(){
+  const q = search.trim().toLowerCase();
+  const rows = state.automations.filter(a => !q || a.name.toLowerCase().includes(q) || a.on.toLowerCase().includes(q));
+  document.getElementById('listbody').innerHTML = listBody(rows);
+}
+function listBody(rows){
+  if(!rows.length) return `<div class="ga-note">${ICO.info ? `<span class="ga-note-ico">${ICO.info}</span>` : ''}<div>No automations match “${esc(search)}”.</div></div>`;
+  return `
+    <div class="ga-group">
+      <button class="ga-band" onclick="folded=!folded; rerenderList()">
+        <span>Playbooks</span><span class="ga-band-n">${rows.length}</span>
+        <span class="ga-band-chev${folded?' folded':''}">${ICO.chevDown}</span>
+      </button>
+      ${folded ? '' : `
+      <table class="ga-table">
+        <thead><tr>
+          <th>Name</th><th style="width:190px">Running on</th><th style="width:230px">Created by</th>
+          <th style="width:130px">Created on</th><th class="col-status">Status</th><th class="col-menu"></th>
+        </tr></thead>
+        <tbody>${rows.map(automationRow).join('')}</tbody>
+      </table>`}
+    </div>`;
+}
+function automationRow(a){
+  const p = personBy(a.by) || {name:a.by, ini:'?', bg:'#64748B'};
+  const ic = AICO[a.ico] || AICO.hist;
+  const o = ovr(a.id);
+  return `<tr>
+    <td>
+      <div class="ga-aname">
+        <span class="ga-aico" style="background:${ic.bg};color:${ic.fg}">${ic.svg}</span>
+        <span class="ga-atext"><span class="ga-alabel"><span>${esc(a.name)}</span>${alertTag(a.id)}</span></span>
+      </div>
+    </td>
+    <td>${esc(a.on)}</td>
+    <td><span class="ga-person" style="background:${hexA(p.bg,0.10)}"><span class="ga-av" style="background:${p.bg}">${esc(p.ini)}</span>${esc(p.name)}</span></td>
+    <td>${esc(a.date)}</td>
+    <td class="col-status">
+      <button class="sc-switch${a.active?' sc-switch--on':''}" role="switch" aria-checked="${!!a.active}"
+              onclick="toggleActive('${a.id}')"><span class="sc-switch-thumb"></span></button>
+    </td>
+    <td class="col-menu"><button class="ga-menu-btn" onclick="rowMenu(event,'${a.id}')">${ICO.dots}</button></td>
+  </tr>`;
+}
+
+/* An override is invisible unless the list says so — otherwise the only
+   way to find out an automation is muted is to stop getting mail about
+   it. Muted gets the louder treatment of the two, because silence is
+   the state people forget they chose. */
+function alertTag(id){
+  const o = ovr(id);
+  if(!o) return '';
+  if(o.mode === 'mute') return `<button class="ga-tag c-gray" title="Failure notifications are muted for this automation" onclick="openOverride('${id}')">${ICO.bellOff}Muted</button>`;
+  return `<button class="ga-tag c-blue" title="This automation has its own failure notification settings" onclick="openOverride('${id}')">${ICO.bell}Custom alerts</button>`;
+}
+function hexA(hex, a){
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+}
+function toggleActive(id){
+  const a = auto(id); a.active = !a.active; save(); rerenderList();
+  toast(`${a.name} ${a.active ? 'enabled' : 'disabled'}.`);
+}
+
+/* ══ Settings tab ═════════════════════════════════════════════════════
+   One section for the account default, one for every automation that
+   has stepped out of it, and a sample of the mail itself. The order is
+   deliberate: the rule, then the exceptions to the rule, then what the
+   rule produces. */
+let showMail = false;
+let pick = {key:null, q:''};
+
+function dirty(){ return draft && JSON.stringify(draft) !== JSON.stringify(state.defaults); }
+
+function viewSettings(){
+  return `<div class="ga-col" id="settingsbody">${settingsBody()}</div>`;
+}
+function rerenderSettings(){
+  const el = document.getElementById('settingsbody');
+  if(!el){ render(); return; }
+  const focused = document.activeElement;
+  const wasPick = focused && focused.id && focused.id.startsWith('pick-');
+  const pid = wasPick ? focused.id : null;
+  el.innerHTML = settingsBody();
+  restoreFocus(pid);
+}
+/* Putting the caret back fires focus again. Without this guard the
+   handler re-renders, which restores focus, which re-renders… and the
+   page dies on a stack overflow the moment anyone clicks the field. */
+let restoringFocus = false;
+function restoreFocus(pid){
+  if(!pid) return;
+  const n = document.getElementById(pid);
+  if(!n) return;
+  restoringFocus = true;
+  n.focus();
+  n.setSelectionRange(n.value.length, n.value.length);
+  restoringFocus = false;
+}
+function pickFocus(key, val){
+  if(restoringFocus) return;
+  pick = {key, q:val};
+  refreshFor(key);
+}
+function pickInput(key, val){
+  pick = {key, q:val};
+  refreshFor(key);
+}
+/* The save bar is the only thing most edits change, and re-rendering the
+   whole form to show it would throw away the caret mid-address. */
+function syncSaveBar(){
+  const bar = document.getElementById('savebar');
+  if(!!dirty() !== !!bar){ rerenderSettings(); return; }
+  /* The bar is already up — refresh only its wording, or it keeps
+     claiming that less is unsaved than really is. */
+  if(bar){
+    const t = bar.querySelector('.ga-savebar-t');
+    if(t) t.textContent = 'Unsaved: ' + changeList().join(', ');
+  }
+}
+function changeList(){
+  const d = draft, c = [];
+  if(d.enabled !== state.defaults.enabled) c.push(d.enabled ? 'turned on' : 'turned off');
+  if(JSON.stringify(d.recipients) !== JSON.stringify(state.defaults.recipients)) c.push('recipients');
+  if(d.throttleMinutes !== state.defaults.throttleMinutes) c.push('frequency');
+  if(d.threshold !== state.defaults.threshold) c.push('threshold');
+  return c;
+}
+
+function toggleEnabled(){
+  draft.enabled = !draft.enabled;
+  if(!draft.enabled){
+    pick = {key:null, q:''};
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  rerenderSettings();
+}
+function settingsBody(){
+  const d = draft || (draft = clone(state.defaults));
+  const off = !d.enabled;
+  const ovrs = Object.keys(state.overrides);
+  return `
+    <div class="ga-sec">
+      <div class="ga-sec-head">
+        <button class="sc-switch${d.enabled?' sc-switch--on':''}" role="switch" aria-checked="${!!d.enabled}"
+                onclick="toggleEnabled()"><span class="sc-switch-thumb"></span></button>
+        <div style="flex:1;min-width:0">
+          <div class="ga-sec-t">Notify when an automation fails</div>
+          <div class="ga-sec-d">Send an email when a global automation errors during a run. Applies to every automation on this account unless that automation has its own settings.</div>
+        </div>
+      </div>
+      <div class="ga-sec-body${off?' off':''}" aria-hidden="${off}">
+        ${recipientsField(d, 'def')}
+
+        <div class="ga-f">
+          <div class="ga-f-lab">How often</div>
+          <div class="ga-sentence">
+            <span>Group failures and send at most once every</span>
+            <input class="ga-input ga-num" type="number" min="1" max="1440" value="${d.throttleMinutes}"
+                   oninput="draft.throttleMinutes=Math.max(1,Math.min(1440,+this.value||1)); syncSaveBar()">
+            <span>minutes</span>
+          </div>
+          <div class="ga-f-hint">One email per window listing every automation that failed in it — not one email per failure. ${d.throttleMinutes >= 60 ? `That is ${fmtWindow(d.throttleMinutes)}.` : ''}</div>
+        </div>
+
+        <div class="ga-f">
+          <div class="ga-f-lab">How many failures it takes</div>
+          <div class="ga-sentence">
+            <span>Notify after</span>
+            <input class="ga-input ga-num" type="number" min="1" max="100" value="${d.threshold}"
+                   oninput="draft.threshold=Math.max(1,Math.min(100,+this.value||1)); syncSaveBar()">
+            <span>failure${d.threshold>1?'s':''} in that window</span>
+          </div>
+          <div class="ga-f-hint">${d.threshold === 1
+            ? 'Every failure is worth an email. Raise this for automations that run constantly and fail in bursts.'
+            : `A run that fails ${d.threshold > 2 ? 'once or twice' : 'once'} is ignored; the ${ordinal(d.threshold)} failure in the window sends the email.`}</div>
+        </div>
+
+        <div class="ga-note">
+          <span class="ga-note-ico">${ICO.info}</span>
+          <div>Every failure is recorded in <a onclick="toast('Automation logs is a real page in the product — out of scope for this prototype.')">Automation logs</a> whether or not it is emailed. These settings control the email, not the record.</div>
+        </div>
+      </div>
+    </div>
+
+    ${ovrs.length ? overridesSection(ovrs) : `
+    <div class="ga-sec">
+      <div class="ga-sec-head plain">
+        <div style="flex:1;min-width:0">
+          <div class="ga-sec-t">Automations with their own settings</div>
+          <div class="ga-sec-d">None yet. Open any automation's <b>⋮</b> menu on the Automations tab and choose <b>Failure notifications</b> to give it different recipients, or to mute it.</div>
+        </div>
+      </div>
+    </div>`}
+
+    ${mailSection(d)}
+    ${dirty() ? saveBar() : ''}
+    <div style="margin-top:22px;font-size:12px;color:var(--muted-foreground)">
+      Prototype — changes are stored in this browser only.
+      <a onclick="resetData()" style="color:var(--ga-blue);cursor:pointer;margin-left:6px">Reset sample data</a>
+    </div>`;
+}
+
+function fmtWindow(m){
+  if(m % 60 === 0) return `${m/60} hour${m/60>1?'s':''}`;
+  return `${Math.floor(m/60)}h ${m%60}m`;
+}
+function ordinal(n){
+  const s = ['th','st','nd','rd'], v = n % 100;
+  return n + (s[(v-20)%10] || s[v] || s[0]);
+}
+
+/* ── Recipients ───────────────────────────────────────────────────────
+   Shared by the account default and by a per-automation override, so
+   the two never drift into different pickers. `key` namespaces the
+   open-picker state and the input id. */
+function recipientsField(target, key){
+  const list = target.recipients || [];
+  return `
+    <div class="ga-f">
+      <div class="ga-f-lab">Recipients</div>
+      ${list.length
+        ? `<div class="ga-chips">${list.map((r,i) => chip(r, i, key)).join('')}</div>`
+        : `<div class="ga-chips-empty">No one is being notified${key==='def'?' — failures will be recorded but nobody will hear about them.':'.'}</div>`}
+      <div class="ga-addrow">
+        <div class="ga-pickwrap">
+          <input class="ga-input" id="pick-${key}" type="text" autocomplete="off"
+                 placeholder="Select team members, roles, or type an email"
+                 value="${esc(pick.key===key ? pick.q : '')}"
+                 onfocus="pickFocus('${key}',this.value)"
+                 oninput="pickInput('${key}',this.value)"
+                 onkeydown="pickKey(event,'${key}')">
+          ${pick.key === key ? pickList(target, key) : ''}
+        </div>
+        <button class="rl-btn v-outline sz-md" onclick="addTyped('${key}')"><span class="rl-btn-label">Add</span></button>
+      </div>
+      ${list.some(r => r.kind === 'role' && r.id === 'owner') ? `
+        <div class="ga-f-hint"><b>Automation owner</b> resolves per automation when it fails — the owner shown in Automation logs. Nobody has to be named twice.</div>` : ''}
+    </div>`;
+}
+
+function chip(r, i, key){
+  if(r.kind === 'role'){
+    const ro = roleBy(r.id) || {label:r.id};
+    return `<span class="ga-chip role" title="${esc(ro.desc||'')}"><span class="ga-chip-ico">${ICO.users}</span>${esc(ro.label)}<button class="ga-chip-x" onclick="rmRecipient('${key}',${i})" aria-label="Remove">${ICO.x}</button></span>`;
+  }
+  if(r.kind === 'person'){
+    const p = personBy(r.id) || {name:r.id, email:''};
+    return `<span class="ga-chip" title="${esc(p.email)}">${esc(p.name)}<button class="ga-chip-x" onclick="rmRecipient('${key}',${i})" aria-label="Remove">${ICO.x}</button></span>`;
+  }
+  return `<span class="ga-chip">${esc(r.id)}<button class="ga-chip-x" onclick="rmRecipient('${key}',${i})" aria-label="Remove">${ICO.x}</button></span>`;
+}
+
+function targetFor(key){ return key === 'def' ? draft : odraft; }
+function refreshFor(key){ key === 'def' ? rerenderSettings() : rerenderDrawer(); }
+
+function rmRecipient(key, i){
+  const t = targetFor(key); t.recipients.splice(i, 1);
+  refreshFor(key); if(key === 'def') syncSaveBar();
+}
+/* A team member and their own email address are one inbox. Collapsing the
+   two is what stops the same person being added twice — once from the list
+   and once by typing their address. */
+function hasRecipient(t, kind, id){
+  const list = t.recipients || [];
+  if(list.some(r => r.kind === kind && r.id === id)) return true;
+  if(kind === 'person'){
+    const p = personBy(id);
+    return !!p && list.some(r => r.kind === 'email' && r.id.toLowerCase() === p.email.toLowerCase());
+  }
+  if(kind === 'email'){
+    const p = PEOPLE.find(x => x.email.toLowerCase() === String(id).toLowerCase());
+    return !!p && list.some(r => r.kind === 'person' && r.id === p.id);
+  }
+  return false;
+}
+/* Typing a team member's address adds the team member, not a loose string:
+   the chip then says who it is, and the dedupe above keeps working. */
+function resolveEmail(raw){
+  const p = PEOPLE.find(x => x.email.toLowerCase() === raw.toLowerCase());
+  return p ? {kind:'person', id:p.id} : {kind:'email', id:raw};
+}
+
+function pickOptions(t, q){
+  q = (q||'').trim().toLowerCase();
+  const roles = ROLES.filter(r => !q || r.label.toLowerCase().includes(q))
+    .map(r => ({kind:'role', id:r.id, label:r.label, sub:r.desc, used:hasRecipient(t,'role',r.id)}));
+  const people = PEOPLE.filter(p => !q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q))
+    .map(p => ({kind:'person', id:p.id, label:p.name, sub:p.email, av:p, used:hasRecipient(t,'person',p.id)}));
+  return {roles, people};
+}
+function isEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((s||'').trim()); }
+
+function pickList(t, key){
+  const q = pick.q;
+  const {roles, people} = pickOptions(t, q);
+  const raw = q.trim();
+  const canRaw = isEmail(raw) && !hasRecipient(t, 'email', raw);
+  if(!roles.length && !people.length && !canRaw){
+    return `<div class="ga-pick"><div class="ga-pick-none">${raw ? `No team member matches “${esc(raw)}”. Type a full email address to notify someone outside the account.` : 'No one left to add.'}</div></div>`;
+  }
+  return `<div class="ga-pick">
+    ${canRaw ? `<button class="ga-pick-i" onmousedown="event.preventDefault()" onclick="addTypedRaw('${key}','${esc(raw)}')">
+        <span class="ga-pick-l"><div>Notify <b>${esc(raw)}</b></div><div class="ga-pick-sub">Not a team member — they get the email only</div></span></button>` : ''}
+    ${roles.length ? `<div class="ga-pick-lab">Roles</div>` : ''}
+    ${roles.map(o => `<button class="ga-pick-i" ${o.used?'disabled':''} onmousedown="event.preventDefault()" onclick="addRecipient('${key}','role','${o.id}')">
+        <span class="ga-pick-l"><div>${esc(o.label)}${o.used?' <span style="color:var(--muted-foreground);font-size:12px">· added</span>':''}</div><div class="ga-pick-sub">${esc(o.sub)}</div></span></button>`).join('')}
+    ${people.length ? `<div class="ga-pick-lab">Team members</div>` : ''}
+    ${people.map(o => `<button class="ga-pick-i" ${o.used?'disabled':''} onmousedown="event.preventDefault()" onclick="addRecipient('${key}','person','${o.id}')">
+        <span class="ga-av" style="background:${o.av.bg}">${esc(o.av.ini)}</span>
+        <span class="ga-pick-l"><div>${esc(o.label)}${o.used?' <span style="color:var(--muted-foreground);font-size:12px">· added</span>':''}</div><div class="ga-pick-sub">${esc(o.sub)}</div></span></button>`).join('')}
+  </div>`;
+}
+function addTypedRaw(key, raw){
+  const r = resolveEmail(raw);
+  addRecipient(key, r.kind, r.id);
+}
+function addRecipient(key, kind, id){
+  const t = targetFor(key);
+  if(!hasRecipient(t, kind, id)) t.recipients.push({kind, id});
+  pick = {key:null, q:''};
+  refreshFor(key); if(key === 'def') syncSaveBar();
+}
+function addTyped(key){
+  const raw = (pick.key === key ? pick.q : '').trim();
+  if(!raw){ const n = document.getElementById('pick-'+key); if(n) n.focus(); return; }
+  if(!isEmail(raw)){ toast(`“${raw}” is not a full email address — pick a team member from the list instead.`); return; }
+  const r = resolveEmail(raw);
+  if(hasRecipient(targetFor(key), r.kind, r.id)){
+    toast(r.kind === 'person' ? `${personBy(r.id).name} is already a recipient.` : `${raw} is already a recipient.`);
+    pick = {key:null, q:''}; refreshFor(key); return;
+  }
+  addRecipient(key, r.kind, r.id);
+}
+function pickKey(ev, key){
+  if(ev.key === 'Enter'){ ev.preventDefault(); addTyped(key); }
+  if(ev.key === 'Escape'){ pick = {key:null, q:''}; refreshFor(key); }
+}
+document.addEventListener('click', e => {
+  if(pick.key && !e.target.closest('.ga-pickwrap')){ const k = pick.key; pick = {key:null, q:''}; refreshFor(k); }
+}, true);
+
+/* ── Overrides ────────────────────────────────────────────────────────
+   The price of a per-automation override is that the account default
+   stops being the whole answer. This table is what keeps it honest:
+   every automation that stepped out, what it does instead, and one
+   click back to the default. */
+function overridesSection(ids){
+  const muted = ids.filter(id => state.overrides[id].mode === 'mute').length;
+  return `
+    <div class="ga-sec">
+      <div class="ga-sec-head plain" style="padding-bottom:4px">
+        <div style="flex:1;min-width:0">
+          <div class="ga-sec-t">Automations with their own settings</div>
+          <div class="ga-sec-d">${ids.length} automation${ids.length>1?'s':''} ${ids.length>1?'ignore':'ignores'} the account default${muted ? ` — ${muted} ${muted>1?'are':'is'} muted` : ''}.</div>
+        </div>
+      </div>
+      <table class="ga-table" style="border-top:1px solid var(--ga-border-soft)">
+        <tbody>
+          ${ids.map(id => overrideRow(id)).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+function overrideRow(id){
+  const a = auto(id); if(!a) return '';
+  const o = state.overrides[id];
+  const ic = AICO[a.ico] || AICO.hist;
+  return `<tr class="ga-ov-row">
+    <td>
+      <div class="ga-aname">
+        <span class="ga-aico" style="background:${ic.bg};color:${ic.fg}">${ic.svg}</span>
+        <span class="ga-atext">
+          <div>${esc(a.name)}</div>
+          <div class="ga-ov-sub">${o.mode === 'mute'
+            ? `Muted${o.note ? ` · ${esc(o.note)}` : ''}`
+            : `${esc(recipientSummary(o.recipients))} · at most once every ${o.throttleMinutes} min · after ${o.threshold} failure${o.threshold>1?'s':''}`}</div>
+        </span>
+      </div>
+    </td>
+    <td style="width:120px">${o.mode === 'mute'
+      ? `<span class="ga-tag c-gray">${ICO.bellOff}Muted</span>`
+      : `<span class="ga-tag c-blue">${ICO.bell}Custom</span>`}</td>
+    <td style="width:188px;text-align:right;padding-right:16px">
+      <button class="rl-btn v-ghost sz-sm" onclick="openOverride('${id}')"><span class="rl-btn-label">Edit</span></button>
+      <button class="rl-btn v-ghost sz-sm" onclick="resetOverride('${id}')"><span class="rl-btn-label">Use default</span></button>
+    </td>
+  </tr>`;
+}
+function recipientSummary(list){
+  if(!list || !list.length) return 'No recipients';
+  return list.map(r => r.kind === 'role' ? (roleBy(r.id)||{}).label || r.id
+                     : r.kind === 'person' ? (personBy(r.id)||{}).name || r.id
+                     : r.id).join(', ');
+}
+function resetOverride(id){
+  const a = auto(id);
+  delete state.overrides[id]; save();
+  render();
+  toast(`${a.name} now follows the account default.`);
+}
+
+/* ── What actually lands in the inbox ─────────────────────────────────
+   Collapsed by default. A settings page that never shows its output
+   makes people guess at what "group failures" means. */
+function mailSection(d){
+  const sample = sampleFailures();
+  return `
+    <div class="ga-sec">
+      <button class="ga-sec-head plain" style="width:100%;text-align:left;cursor:pointer" onclick="showMail=!showMail; rerenderSettings()">
+        <div style="flex:1;min-width:0">
+          <div class="ga-sec-t">What the email looks like</div>
+          <div class="ga-sec-d">One message per ${d.throttleMinutes}-minute window, listing every automation that failed in it.</div>
+        </div>
+        <span class="ga-band-chev${showMail?'':' folded'}" style="margin-top:4px">${ICO.chevDown}</span>
+      </button>
+      ${showMail ? `<div class="ga-sec-body" style="padding-top:4px">
+        <div class="ga-mail">
+          <div class="ga-mail-head">
+            <div class="ga-mail-sub">${sample.length} automation${sample.length>1?'s':''} failed in the last ${d.throttleMinutes} minutes</div>
+            <div class="ga-mail-meta">To: ${esc(recipientSummary(d.recipients))} &nbsp;·&nbsp; from Rocketlane</div>
+          </div>
+          <div class="ga-mail-body">
+            ${sample.map(s => `<div class="ga-mail-item">
+              <span style="color:var(--tag-fg-red);flex-shrink:0;width:16px;height:16px">${ICO.warn}</span>
+              <div><b>${esc(s.name)}</b> — ${s.n} failure${s.n>1?'s':''}<br>
+              <span style="color:var(--muted-foreground)">${esc(s.err)}</span></div>
+            </div>`).join('')}
+            <div style="margin-top:12px;color:var(--ga-blue)">View in Automation logs →</div>
+          </div>
+        </div>
+        <div class="ga-f-hint" style="margin-top:10px">Recipients only see the automations they are a recipient for${(d.recipients||[]).some(r=>r.kind==='role'&&r.id==='owner') ? ' — an owner gets their own automations, not everyone’s' : ''}.</div>
+      </div>` : ''}
+    </div>`;
+}
+function sampleFailures(){
+  return [
+    {name:'Project Below Margin Threshold', n:3, err:'Field “Margin %” is not available on this project'},
+    {name:'Aravo Customer Portal Automation', n:1, err:'Action failed: the assignee is no longer a member of the project'},
+  ];
+}
+
+function saveBar(){
+  return `<div class="ga-savebar" id="savebar">
+    <span class="ga-savebar-t">Unsaved: ${esc(changeList().join(', '))}</span>
+    <span class="ga-savebar-sp"></span>
+    <button class="rl-btn v-outline sz-md" onclick="cancelDefaults()"><span class="rl-btn-label">Cancel</span></button>
+    <button class="rl-btn v-primary sz-md" onclick="saveDefaults()"><span class="rl-btn-label">Save</span></button>
+  </div>`;
+}
+function cancelDefaults(){ draft = clone(state.defaults); rerenderSettings(); }
+function saveDefaults(){
+  if(draft.enabled && !(draft.recipients||[]).length){
+    toast('Add at least one recipient, or turn failure notifications off.');
+    return;
+  }
+  state.defaults = clone(draft); save(); rerenderSettings();
+  toast(state.defaults.enabled ? 'Failure notifications saved.' : 'Failure notifications turned off.');
+}
+
+/* ══ Row menu ═════════════════════════════════════════════════════════ */
+let menuEl = null;
+function closeMenu(){ if(menuEl){ menuEl.remove(); menuEl = null; } }
+document.addEventListener('click', e => { if(menuEl && !menuEl.contains(e.target)) closeMenu(); }, true);
+function showMenu(ev, items){
+  ev.stopPropagation(); closeMenu();
+  const el = document.createElement('div');
+  el.className = 'ga-menu';
+  el.innerHTML = items.map(i => i === '-' ? '<div class="ga-menu-sep"></div>'
+    : `<button class="ga-menu-i${i.danger?' danger':''}" ${i.disabled?'disabled':''}>${esc(i.label)}</button>`).join('');
+  document.body.appendChild(el);
+  const r = ev.currentTarget.getBoundingClientRect();
+  el.style.top = Math.min(r.bottom + 4, window.innerHeight - el.offsetHeight - 10) + 'px';
+  el.style.left = Math.max(10, r.right - el.offsetWidth) + 'px';
+  let n = 0;
+  items.forEach(i => { if(i === '-') return;
+    const btn = el.querySelectorAll('.ga-menu-i')[n++];
+    if(!i.disabled) btn.onclick = () => { closeMenu(); i.fn(); };
+  });
+  menuEl = el;
+}
+function rowMenu(ev, id){
+  const o = ovr(id);
+  const items = [
+    {label:'Edit automation', fn:()=>toast('The automation builder is out of scope for this prototype.')},
+    {label:'Duplicate',       fn:()=>toast('Out of scope for this prototype.')},
+    '-',
+    {label: o ? 'Failure notifications — custom' : 'Failure notifications', fn:()=>openOverride(id)},
+  ];
+  if(o) items.push({label:'Use account default', fn:()=>resetOverride(id)});
+  items.push('-', {label:'Delete', danger:true, fn:()=>toast('Out of scope for this prototype.')});
+  showMenu(ev, items);
+}
+
+/* ══ Per-automation override ══════════════════════════════════════════
+   Three states, not a pile of switches: follow the account, replace it,
+   or go quiet. "Mute" is a first-class choice rather than "custom with
+   no recipients", because the two mean different things to the next
+   person who reads the list — and because an empty recipient list is a
+   mistake we should be able to warn about. */
+let odraft = null;
+
+function openOverride(id){
+  const a = auto(id); if(!a) return;
+  const o = ovr(id);
+  odraft = {
+    id,
+    mode: o ? o.mode : 'default',
+    note: (o && o.note) || '',
+    recipients: o && o.recipients ? clone(o.recipients) : clone(state.defaults.recipients),
+    throttleMinutes: o && o.throttleMinutes ? o.throttleMinutes : state.defaults.throttleMinutes,
+    threshold: o && o.threshold ? o.threshold : state.defaults.threshold,
+  };
+  pick = {key:null, q:''};
+  drawer(drawerInner(), 620);
+}
+function rerenderDrawer(){
+  const panel = document.querySelector('#drawer-host .rl-drawer-panel');
+  if(!panel) return;
+  const body = panel.querySelector('.rl-drawer-body');
+  const top = body ? body.scrollTop : 0;
+  const focused = document.activeElement;
+  const pid = focused && focused.id && focused.id.startsWith('pick-') ? focused.id : null;
+  panel.innerHTML = drawerInner();
+  const b2 = panel.querySelector('.rl-drawer-body');
+  if(b2) b2.scrollTop = top;
+  restoreFocus(pid);
+}
+function setMode(m){
+  odraft.mode = m;
+  if(m === 'custom' && !odraft.recipients.length) odraft.recipients = clone(state.defaults.recipients);
+  rerenderDrawer();
+}
+
+function drawerInner(){
+  const a = auto(odraft.id);
+  const p = personBy(a.by) || {name:a.by, ini:'?', bg:'#64748B'};
+  const d = state.defaults;
+  const m = odraft.mode;
+  const rate = a.runs ? Math.round(a.fails / a.runs * 100) : 0;
+  return `
+    <div class="rl-drawer-header">
+      <div class="rl-drawer-titles">
+        <h2 class="rl-drawer-title">Failure notifications</h2>
+        <p class="rl-drawer-description">${esc(a.name)}</p>
+      </div>
+      <button class="rl-drawer-close" onclick="closeDrawer()" aria-label="Close">${ICO.x}</button>
+    </div>
+    <div class="rl-drawer-body">
+      <!-- Context, not a second failures dashboard: the figure that
+           decides whether to mute, read from Automation logs. -->
+      <div class="ga-note${a.fails && rate >= 20 ? ' warn' : ''}" style="margin-bottom:20px">
+        <span class="ga-note-ico">${a.fails && rate >= 20 ? ICO.warn : ICO.info}</span>
+        <div>
+          Owned by <b>${esc(p.name)}</b>.
+          ${a.fails
+            ? `Automation logs reports <b>${a.fails} failure${a.fails>1?'s':''} in ${a.runs} runs</b> this month${rate >= 20 ? ` — ${rate}% of runs. At the account default that is a lot of email.` : '.'}`
+            : `Automation logs reports <b>no failures</b> in ${a.runs} run${a.runs===1?'':'s'} this month.`}
+        </div>
+      </div>
+
+      <div class="ga-drawer-sec">
+        <div class="ga-radio">
+          <button class="ga-radio-i${m==='default'?' on':''}" onclick="setMode('default')">
+            <span class="ga-radio-dot"></span>
+            <span style="flex:1;min-width:0">
+              <span class="ga-radio-t">Use the account default</span>
+              <span class="ga-radio-d">${d.enabled
+                ? `${esc(recipientSummary(d.recipients))} · at most once every ${d.throttleMinutes} min · after ${d.threshold} failure${d.threshold>1?'s':''}`
+                : 'Failure notifications are turned off for the whole account, so nobody is notified.'}</span>
+            </span>
+          </button>
+          <button class="ga-radio-i${m==='custom'?' on':''}" onclick="setMode('custom')">
+            <span class="ga-radio-dot"></span>
+            <span style="flex:1;min-width:0">
+              <span class="ga-radio-t">Notify someone else for this automation</span>
+              <span class="ga-radio-d">Replaces the account default here only. Everything else keeps following it.</span>
+            </span>
+          </button>
+          <button class="ga-radio-i${m==='mute'?' on':''}" onclick="setMode('mute')">
+            <span class="ga-radio-dot"></span>
+            <span style="flex:1;min-width:0">
+              <span class="ga-radio-t">Mute failure notifications</span>
+              <span class="ga-radio-d">No email, ever, for this automation. Failures are still recorded in Automation logs.</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      ${m === 'custom' ? `
+      <div class="ga-drawer-sec" style="border-top:1px solid var(--ga-border-soft);padding-top:18px">
+        ${recipientsField(odraft, 'ovr')}
+        <div class="ga-f">
+          <div class="ga-f-lab">How often</div>
+          <div class="ga-sentence">
+            <span>At most once every</span>
+            <input class="ga-input ga-num" type="number" min="1" max="1440" value="${odraft.throttleMinutes}"
+                   oninput="odraft.throttleMinutes=Math.max(1,Math.min(1440,+this.value||1))">
+            <span>minutes</span>
+          </div>
+        </div>
+        <div class="ga-f">
+          <div class="ga-f-lab">How many failures it takes</div>
+          <div class="ga-sentence">
+            <span>Notify after</span>
+            <input class="ga-input ga-num" type="number" min="1" max="100" value="${odraft.threshold}"
+                   oninput="odraft.threshold=Math.max(1,Math.min(100,+this.value||1))">
+            <span>failures in that window</span>
+          </div>
+          ${a.fails && rate >= 20 ? `<div class="ga-f-hint">This automation failed ${a.fails} times this month. A threshold of 1 would have sent email on most of them.</div>` : ''}
+        </div>
+      </div>` : ''}
+
+      ${m === 'mute' ? `
+      <div class="ga-drawer-sec" style="border-top:1px solid var(--ga-border-soft);padding-top:18px">
+        <div class="ga-f">
+          <div class="ga-f-lab">Why it is muted <span style="font-weight:400;color:var(--muted-foreground)">(optional)</span></div>
+          <input class="ga-input" type="text" value="${esc(odraft.note)}" placeholder="e.g. Known failing — being rewritten"
+                 oninput="odraft.note=this.value">
+          <div class="ga-f-hint">Shown beside the automation on the Notifications tab, so the next person knows the silence was a decision.</div>
+        </div>
+      </div>` : ''}
+    </div>
+    <div class="rl-drawer-footer">
+      <span class="rl-drawer-footer-spacer"></span>
+      <button class="rl-btn v-outline sz-md" onclick="closeDrawer()"><span class="rl-btn-label">Cancel</span></button>
+      <button class="rl-btn v-primary sz-md" onclick="saveOverride()"><span class="rl-btn-label">Save</span></button>
+    </div>`;
+}
+function saveOverride(){
+  const a = auto(odraft.id);
+  if(odraft.mode === 'custom' && !odraft.recipients.length){
+    toast('Add at least one recipient, or choose Mute.');
+    return;
+  }
+  if(odraft.mode === 'default'){
+    const had = !!ovr(odraft.id);
+    delete state.overrides[odraft.id];
+    save(); closeDrawer(); render();
+    toast(had ? `${a.name} now follows the account default.` : 'No change.');
+    return;
+  }
+  const mode = odraft.mode;
+  state.overrides[odraft.id] = mode === 'mute'
+    ? {mode:'mute', note:odraft.note}
+    : {mode:'custom', recipients:clone(odraft.recipients), throttleMinutes:odraft.throttleMinutes, threshold:odraft.threshold};
+  /* closeDrawer() clears odraft, so read everything off it first. */
+  save(); closeDrawer(); render();
+  toast(mode === 'mute'
+    ? `Failure notifications muted for ${a.name}.`
+    : `Failure notifications saved for ${a.name}.`);
+}
+
+/* ══ Drawer host ══════════════════════════════════════════════════════ */
+function drawer(inner, width){
+  document.getElementById('drawer-host').innerHTML = `
+    <div class="rl-drawer-root side-right" role="dialog" aria-modal="true">
+      <div class="rl-drawer-scrim" onclick="closeDrawer()"></div>
+      <div class="rl-drawer-panel" style="width:${width||560}px">${inner}</div>
+    </div>`;
+}
+function closeDrawer(){
+  document.getElementById('drawer-host').innerHTML = '';
+  odraft = null; pick = {key:null, q:''};
+}
+document.addEventListener('keydown', e => { if(e.key === 'Escape'){ closeMenu(); closeDrawer(); } });
+
+render();
+</script>
+</body>
+</html>
