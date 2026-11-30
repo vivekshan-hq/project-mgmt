@@ -389,7 +389,9 @@ const ROWS = [
 /* Hours follow from the percentage and the period's capacity, so the two
    can never drift apart. */
 ROWS.forEach(r => r.cells.forEach(c => {
-  if(c) c.mins = Math.round(c.pct / 100 * r.capHrs * 60);
+  if(!c) return;
+  c.mins = Math.round(c.pct / 100 * r.capHrs * 60);
+  c.targetMins = c.target == null ? null : Math.round(c.target / 100 * r.capHrs * 60);
 }));
 
 /* 73, not 73.00 — trailing zeros are noise. 62.5 keeps the half it needs. */
@@ -408,22 +410,29 @@ function fmtMins(m){
    and its actual are shares of the capacity actually in play that period. */
 function totalsFor(i){
   let capWithTarget = 0, targetWeighted = 0, cap = 0, actualWeighted = 0, any = false;
+  let mins = 0, targetMins = 0;
   ROWS.forEach(r => {
     const c = r.cells[i];
     if(!c) return;
     any = true;
     cap += r.capHrs;
     actualWeighted += r.capHrs * c.pct;
-    if(c.target != null){ capWithTarget += r.capHrs; targetWeighted += r.capHrs * c.target; }
+    mins += c.mins;
+    if(c.target != null){
+      capWithTarget += r.capHrs;
+      targetWeighted += r.capHrs * c.target;
+      targetMins += c.targetMins;
+    }
   });
   return {
     any,
     target: capWithTarget ? Math.round(targetWeighted / capWithTarget) : null,
     pct: cap ? actualWeighted / cap : 0,
+    mins, targetMins,
   };
 }
 
-function actualCell(c, isTotal){
+function actualCell(c){
   if(!c || c.pct === null) return '<td class="num"><span class="dash">&mdash;</span></td>';
 
   // Target carries no colour — it is the value that was set, not a result.
@@ -436,7 +445,7 @@ function actualCell(c, isTotal){
     : `${fmtPct(c.pct)} of ${c.target}% target = ${att}% attained`;
   return `<td class="num${band ? '' : ' has-val'}"${tint} title="${tip}">
             <div class="num">${fmtPct(c.pct)}</div>
-            ${isTotal ? '' : `<div class="hrs">(${fmtMins(c.mins)})</div>`}
+            <div class="hrs">(${fmtMins(c.mins)})</div>
           </td>`;
 }
 
@@ -445,7 +454,8 @@ function targetCell(c){
   if(c.target === null) return '<td class="num tu-col"><span class="target-none">&mdash;</span></td>';
   const tip = c.blend ? `Weighted across the period — ${c.blend}` : '';
   return `<td class="num tu-col"${tip ? ` title="${tip}"` : ''}>
-            <span class="target">${fmtPct(c.target)}</span>${c.blend ? '<span class="blend">~</span>' : ''}
+            <div class="num"><span class="target">${fmtPct(c.target)}</span>${c.blend ? '<span class="blend">~</span>' : ''}</div>
+            <div class="hrs">(${fmtMins(c.targetMins)})</div>
           </td>`;
 }
 
@@ -491,7 +501,7 @@ function render(){
   let html = `
     <tr class="row-total">
       <td>Total</td>
-      ${totals.map(t => targetCell(t.any ? t : null) + actualCell(t.any ? t : null, true)).join('')}
+      ${totals.map(t => targetCell(t.any ? t : null) + actualCell(t.any ? t : null)).join('')}
       <td></td>
     </tr>`;
 
@@ -504,7 +514,7 @@ function render(){
             <span class="member-name">${r.name}</span>
           </div>
         </td>
-        ${r.cells.map(c => targetCell(c) + actualCell(c, false)).join('')}
+        ${r.cells.map(c => targetCell(c) + actualCell(c)).join('')}
         <td></td>
       </tr>`;
   });
