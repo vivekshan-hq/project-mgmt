@@ -1,6 +1,6 @@
 <!--
 CONTEXT FILE: Certifications in resourcing
-Claude Code reads this file with the prototype code and docs/certification_skills.md.
+Claude Code reads this file with the prototype code and docs/spec_certification_skills.md.
 
 How to use this file
 - The prototype is the source for UI labels, screens and flows.
@@ -16,7 +16,7 @@ How to use this file
 **Sources**
 
 - Prototype: `certification-flow.html` (hub) and the four screens it tabs between
-- Product spec: `docs/certification_skills.md`, written from the built prototype
+- Product spec: `docs/spec_certification_skills.md`, written from the built prototype
 - Real product screens used as the visual reference: Settings › Skills,
   Settings › Team members, the New team member request modal, the resource
   approval split view
