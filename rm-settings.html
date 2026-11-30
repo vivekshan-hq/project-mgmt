@@ -294,7 +294,7 @@ body{font-family:var(--font-sans);font-size:13.5px;color:var(--text-primary);bac
           </label>
 
           <div id="tu-body" class="hidden" style="margin-top:22px">
-            <div class="sdesc">Set the target utilization ranges and colours used for legends in Utilisation reports. Reaching target counts as 100%, so the bands run to there.</div>
+            <div class="sdesc">Set the target utilization ranges and colours used for legends in Utilisation reports. Actual is read as a share of target, so working past it reads above 100%.</div>
 
             <div class="bands" id="tu-bands"></div>
             <div class="band-foot">
@@ -328,13 +328,14 @@ const MIN_BANDS = 2;
 const MAX_BANDS = 8;
 
 /* Edges are each band's last value: "up to 30", then "from 31". */
-/* Attainment is clamped at 100% — hitting target is the ceiling — so the
-   bands stop there and none can be set that could never fire. */
+/* Actual as a share of target, which can exceed 100% — 90% worked against
+   an 80% target is 112.5%. So the bands run past 100 and the top one carries
+   the people who went well beyond it. */
 const TU_DEFAULTS = {
   enabled: true,        // prototype default; the product would ship this off
-  max: 100,
-  edges: [40, 70, 90],
-  colours: ['#FEE2E2', '#FFEDD5', null, '#DCFCE7'],
+  max: 200,
+  edges: [40, 70, 90, 110],
+  colours: ['#FFEDD5', '#FEF3C7', null, '#DCFCE7', '#FEE2E2'],
 };
 
 /* The product's current utilisation bands. */
@@ -392,10 +393,20 @@ function canSplit(c, i){
   return c.colours.length < MAX_BANDS && (b.hi - b.lo) >= MIN_GAP * 2;
 }
 /* Anchored on whichever band holds 100%, so it survives any band count. */
-/* Clamped, so the top band is simply the one that reached target. */
+function indexFor(c, v){
+  for(let i = 0; i < c.edges.length; i++) if(v <= c.edges[i]) return i;
+  return c.edges.length;
+}
+
+/* Anchored on whichever band actually contains 100% of target, so it stays
+   right however the admin moves the edges. */
 function bandNote(c, i){
-  if(i === c.edges.length) return 'Target achieved';
-  if(i === 0) return 'Well under';
+  const n = c.edges.length, at = indexFor(c, 100);
+  if(i === n && i === at) return 'At target and above';
+  if(i === n)  return 'Well over target';
+  if(i === at) return 'At target';
+  if(i > at)   return 'Over target';
+  if(i === 0)  return 'Well under';
   return 'Under target';
 }
 

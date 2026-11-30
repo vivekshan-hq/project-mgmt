@@ -21,9 +21,9 @@ body{padding-top:36px;box-sizing:border-box;}
 (function(){
   // Prototype default: on, so the feature is visible without first
   // finding the setting. The product would ship this off.
-  var DEF = { enabled:true, max:100,
-              edges:[40,70,90],
-              colours:['#FEE2E2','#FFEDD5',null,'#DCFCE7'] };
+  var DEF = { enabled:true, max:200,
+              edges:[40,70,90,110],
+              colours:['#FFEDD5','#FEF3C7',null,'#DCFCE7','#FEE2E2'] };
   function read(){
     try{
       var raw = localStorage.getItem('rl.targetUtilisation');
@@ -48,12 +48,12 @@ body{padding-top:36px;box-sizing:border-box;}
     });
     return (0.2126*p[0] + 0.7152*p[1] + 0.0722*p[2]) > 0.45 ? '#111827' : '#FFFFFF';
   }
-  /* Always measured against the person's own target, and clamped at 100:
-     reaching target is the ceiling, so beating it still reads as achieved
-     rather than becoming a separate, louder thing. */
+  /* Actual as a share of the person's own target. It can pass 100% — 90%
+     worked against an 80% target is 113% — and the top band is what catches
+     those weeks. */
   window.TU.attainment = function(actual, target){
     if(!target) return null;
-    return Math.min(100, Math.round(actual / target * 100));
+    return Math.round(actual / target * 100);
   };
   window.TU.bandFor = function(planned, target){
     var c = window.TU;
@@ -336,7 +336,7 @@ const ROWS = [
 
   { name:'vivek1', initials:'V', capHrs:520, cells:[
       null,
-      {target:75, pct:71},
+      {target:75, pct:85},
       {target:75, pct:54},
       {target:75, pct:38} ] },
 
@@ -350,7 +350,7 @@ const ROWS = [
       null,
       {target:75, pct:58},
       {target:75, pct:62},
-      {target:75, pct:75} ] },
+      {target:75, pct:90} ] },
 
   // No target at either level — no attainment, so no band and no colour.
   { name:'vivekshan', initials:'V', capHrs:260, cells:[
@@ -358,7 +358,8 @@ const ROWS = [
       {target:null, pct:44},
       {target:null, pct:51} ] },
 
-  // Beat the target; clamping reports it as achieved, not as 104%.
+  // Beat the target by a little — reads 104%, so it lands in the at-target
+  // band rather than the one above it.
   { name:'viveksundaram S', initials:'VS', capHrs:320, cells:[
       null, null,
       {target:80, pct:83},
@@ -475,7 +476,7 @@ function renderLegend(){
     : (i === 0 ? `Under ${c.edges[0]}%` : `${c.edges[i-1] + 1}–${c.edges[i]}%`);
 
   el.innerHTML =
-    '<span class="lg-note">Beating target still counts as 100%.</span>' +
+    '<span class="lg-note">Working past target reads above 100%.</span>' +
     '<span class="lg-title">Actual as a % of target</span>' +
     c.colours.map((col, i) =>
       `<span class="lg-item"><span class="lg-sw${col ? '' : ' none'}"${col ? ` style="background:${col}"` : ''}></span>${label(i)}</span>`
