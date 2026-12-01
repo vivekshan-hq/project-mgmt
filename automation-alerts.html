@@ -169,7 +169,7 @@ select.ga-input{
   background-repeat:no-repeat; background-position:right 9px center; background-size:14px;
 }
 .ga-search{ height:40px; border-radius:9px; font-size:14px; padding-left:36px; }
-.ga-num{ width:72px; text-align:center; font-variant-numeric:tabular-nums; }
+.ga-period{ width:auto; min-width:136px; }
 
 .ga-group{ border:1px solid var(--ga-border); border-radius:10px; overflow:hidden; margin-bottom:18px; }
 .ga-band{
@@ -526,7 +526,6 @@ function seed(){
       enabled: true,
       recipients: [{kind:'role', id:'owner'}, {kind:'person', id:'vivek'}],
       throttleMinutes: 10,
-      threshold: 1,
     },
     overrides: {
       /* Seeded from the real numbers: 175 failures out of 363 runs is not
@@ -534,7 +533,7 @@ function seed(){
       a11: {mode:'mute', note:'Known failing — being rewritten'},
       /* 76 of 174 runs fail, but this one matters to finance, so it is
          turned down rather than off. */
-      a15: {mode:'custom', recipients:[{kind:'person', id:'whitney'}], throttleMinutes:60, threshold:5},
+      a15: {mode:'custom', recipients:[{kind:'person', id:'whitney'}], throttleMinutes:720},
     },
     automations: [
       {id:'a1',  name:"When Status is changed to 'In Progress'", on:'All Projects', by:'auskin',    date:'12 Nov 26', active:true,  ico:'hist',  fails:0,  runs:48},
@@ -703,7 +702,7 @@ function alertTag(id){
     const why = o.note ? `Muted — ${o.note}` : 'Failure notifications are muted for this automation';
     return `<button class="ga-tag c-gray" title="${esc(why)}" onclick="openOverride('${id}')">${ICO.bellOff}Muted</button>`;
   }
-  const t = `Failure notifications for this automation go to ${recipientSummary(o.recipients)} — at most once every ${o.throttleMinutes} min, after ${o.threshold} failure${o.threshold>1?'s':''}`;
+  const t = `Failure notifications for this automation go to ${recipientSummary(o.recipients)} — at most once every ${fmtPeriod(o.throttleMinutes)}`;
   return `<button class="ga-tag c-blue" title="${esc(t)}" onclick="openOverride('${id}')">${ICO.bell}Custom alerts</button>`;
 }
 function hexA(hex, a){
@@ -775,8 +774,7 @@ function changeList(){
   const d = draft, c = [];
   if(d.enabled !== state.defaults.enabled) c.push(d.enabled ? 'turned on' : 'turned off');
   if(JSON.stringify(d.recipients) !== JSON.stringify(state.defaults.recipients)) c.push('recipients');
-  if(d.throttleMinutes !== state.defaults.throttleMinutes) c.push('frequency');
-  if(d.threshold !== state.defaults.threshold) c.push('threshold');
+  if(d.throttleMinutes !== state.defaults.throttleMinutes) c.push('digest period');
   return c;
 }
 
@@ -805,27 +803,12 @@ function settingsBody(){
         ${recipientsField(d, 'def')}
 
         <div class="ga-f">
-          <div class="ga-f-lab">How often</div>
+          <div class="ga-f-lab">Digest period</div>
           <div class="ga-sentence">
             <span>Group failures and send at most once every</span>
-            <input class="ga-input ga-num" type="number" min="1" max="1440" value="${d.throttleMinutes}"
-                   oninput="draft.throttleMinutes=Math.max(1,Math.min(1440,+this.value||1)); syncSaveBar()">
-            <span>minutes</span>
+            ${periodSelect("draft.throttleMinutes=+this.value; rerenderSettings()", d.throttleMinutes)}
           </div>
-          <div class="ga-f-hint">One email per window listing every automation that failed in it — not one email per failure. ${d.throttleMinutes >= 60 ? `That is ${fmtWindow(d.throttleMinutes)}.` : ''}</div>
-        </div>
-
-        <div class="ga-f">
-          <div class="ga-f-lab">How many failures it takes</div>
-          <div class="ga-sentence">
-            <span>Notify after</span>
-            <input class="ga-input ga-num" type="number" min="1" max="100" value="${d.threshold}"
-                   oninput="draft.threshold=Math.max(1,Math.min(100,+this.value||1)); syncSaveBar()">
-            <span>failure${d.threshold>1?'s':''} in that window</span>
-          </div>
-          <div class="ga-f-hint">${d.threshold === 1
-            ? 'Every failure is worth an email. Raise this for automations that run constantly and fail in bursts.'
-            : `A run that fails ${d.threshold > 2 ? 'once or twice' : 'once'} is ignored; the ${ordinal(d.threshold)} failure in the window sends the email.`}</div>
+          <div class="ga-f-hint">One email per period listing every automation that failed in it — never one per failure. A noisy automation is turned down by widening this, not by muting it${d.throttleMinutes < 60 ? ' — the list runs up to 24 hours' : ''}.</div>
         </div>
 
         <div class="ga-note">
@@ -843,13 +826,19 @@ function settingsBody(){
     </div>`;
 }
 
-function fmtWindow(m){
-  if(m % 60 === 0) return `${m/60} hour${m/60>1?'s':''}`;
-  return `${Math.floor(m/60)}h ${m%60}m`;
+/* The digest period is the only volume control there is, so the range has
+   to reach the far end — "turn it down to a day" should be one choice, not
+   a sum the reader does in their head to type 1440 into a minutes box. */
+const PERIODS = [5, 10, 15, 30, 60, 120, 240, 480, 720, 1440];
+function fmtPeriod(m){
+  if(m < 60) return `${m} minutes`;
+  const h = m / 60;
+  return Number.isInteger(h) ? `${h} hour${h>1?'s':''}` : `${Math.floor(h)}h ${m%60}m`;
 }
-function ordinal(n){
-  const s = ['th','st','nd','rd'], v = n % 100;
-  return n + (s[(v-20)%10] || s[v] || s[0]);
+function periodSelect(onchange, value){
+  return `<select class="ga-input ga-period" onchange="${onchange}">
+    ${PERIODS.map(m => `<option value="${m}"${m===value?' selected':''}>${fmtPeriod(m)}</option>`).join('')}
+  </select>`;
 }
 
 /* ── Recipients ───────────────────────────────────────────────────────
@@ -1009,14 +998,14 @@ function mailSection(d){
       <button class="ga-sec-head plain" style="width:100%;text-align:left;cursor:pointer" onclick="showMail=!showMail; rerenderSettings()">
         <div style="flex:1;min-width:0">
           <div class="ga-sec-t">What the email looks like</div>
-          <div class="ga-sec-d">One message per ${d.throttleMinutes}-minute window, listing every automation that failed in it.</div>
+          <div class="ga-sec-d">One message per ${fmtPeriod(d.throttleMinutes)}, listing every automation that failed in it.</div>
         </div>
         <span class="ga-band-chev${showMail?'':' folded'}" style="margin-top:4px">${ICO.chevDown}</span>
       </button>
       ${showMail ? `<div class="ga-sec-body" style="padding-top:4px">
         <div class="ga-mail">
           <div class="ga-mail-head">
-            <div class="ga-mail-sub">${sample.length} automation${sample.length>1?'s':''} failed in the last ${d.throttleMinutes} minutes</div>
+            <div class="ga-mail-sub">${sample.length} automation${sample.length>1?'s':''} failed in the last ${fmtPeriod(d.throttleMinutes)}</div>
             <div class="ga-mail-meta">To: ${esc(recipientSummary(d.recipients))} &nbsp;·&nbsp; from Rocketlane</div>
           </div>
           <div class="ga-mail-body">
@@ -1108,7 +1097,6 @@ function openOverride(id){
     note: (o && o.note) || '',
     recipients: o && o.recipients ? clone(o.recipients) : clone(state.defaults.recipients),
     throttleMinutes: o && o.throttleMinutes ? o.throttleMinutes : state.defaults.throttleMinutes,
-    threshold: o && o.threshold ? o.threshold : state.defaults.threshold,
   };
   pick = {key:null, q:''};
   drawer(drawerInner(), 620);
@@ -1165,7 +1153,7 @@ function drawerInner(){
             <span style="flex:1;min-width:0">
               <span class="ga-radio-t">Use the account default</span>
               <span class="ga-radio-d">${d.enabled
-                ? `${esc(recipientSummary(d.recipients))} · at most once every ${d.throttleMinutes} min · after ${d.threshold} failure${d.threshold>1?'s':''}`
+                ? `${esc(recipientSummary(d.recipients))} · at most once every ${fmtPeriod(d.throttleMinutes)}`
                 : 'Failure notifications are turned off for the whole account, so nobody is notified.'}</span>
             </span>
           </button>
@@ -1190,23 +1178,12 @@ function drawerInner(){
       <div class="ga-drawer-sec" style="border-top:1px solid var(--ga-border-soft);padding-top:18px">
         ${recipientsField(odraft, 'ovr')}
         <div class="ga-f">
-          <div class="ga-f-lab">How often</div>
+          <div class="ga-f-lab">Digest period</div>
           <div class="ga-sentence">
             <span>At most once every</span>
-            <input class="ga-input ga-num" type="number" min="1" max="1440" value="${odraft.throttleMinutes}"
-                   oninput="odraft.throttleMinutes=Math.max(1,Math.min(1440,+this.value||1))">
-            <span>minutes</span>
+            ${periodSelect("odraft.throttleMinutes=+this.value; rerenderDrawer()", odraft.throttleMinutes)}
           </div>
-        </div>
-        <div class="ga-f">
-          <div class="ga-f-lab">How many failures it takes</div>
-          <div class="ga-sentence">
-            <span>Notify after</span>
-            <input class="ga-input ga-num" type="number" min="1" max="100" value="${odraft.threshold}"
-                   oninput="odraft.threshold=Math.max(1,Math.min(100,+this.value||1))">
-            <span>failures in that window</span>
-          </div>
-          ${a.fails && rate >= 20 ? `<div class="ga-f-hint">This automation failed ${a.fails} times this month. A threshold of 1 would have sent email on most of them.</div>` : ''}
+          ${a.fails && rate >= 20 ? `<div class="ga-f-hint">This automation failed ${a.fails} times in ${a.runs} runs this month. Widen the period here and it stays subscribed without flooding ${recipientSummary(odraft.recipients)}.</div>` : ''}
         </div>
       </div>` : ''}
 
@@ -1242,7 +1219,7 @@ function saveOverride(){
   const mode = odraft.mode;
   state.overrides[odraft.id] = mode === 'mute'
     ? {mode:'mute', note:odraft.note}
-    : {mode:'custom', recipients:clone(odraft.recipients), throttleMinutes:odraft.throttleMinutes, threshold:odraft.threshold};
+    : {mode:'custom', recipients:clone(odraft.recipients), throttleMinutes:odraft.throttleMinutes};
   /* closeDrawer() clears odraft, so read everything off it first. */
   save(); closeDrawer(); render();
   toast(mode === 'mute'
