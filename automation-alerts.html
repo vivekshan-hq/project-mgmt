@@ -840,7 +840,6 @@ function settingsBody(){
           <div class="ga-f-lab">Digest period</div>
           <div style="font-size:14px;line-height:1.5;margin-bottom:8px">Group failures and send at most once every</div>
           ${minutesField("setPeriod('def', this.value)", d.throttleMinutes)}
-          <div class="ga-f-hint">One email per period listing every automation that failed in it — never one per failure. A noisy automation is turned down by widening this, not by muting it${d.throttleMinutes >= 60 ? ` — ${d.throttleMinutes} minutes is ${fmtPeriod(d.throttleMinutes)}` : '; the maximum is 1440 minutes (24 hours)'}.</div>
         </div>
 
         <div class="ga-note">
