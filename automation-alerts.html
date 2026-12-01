@@ -169,7 +169,22 @@ select.ga-input{
   background-repeat:no-repeat; background-position:right 9px center; background-size:14px;
 }
 .ga-search{ height:40px; border-radius:9px; font-size:14px; padding-left:36px; }
-.ga-period{ width:auto; min-width:136px; }
+/* Number + static unit in one shell, as the Salesforce integration's
+   "send every [10] minutes" field is drawn. The unit is a label, not a
+   choice — mirrors .ga-input's chrome so the two read as one control. */
+.ga-mins{
+  display:flex; align-items:center; gap:8px;
+  width:100%; max-width:420px; height:32px; padding:0 12px;
+  background:var(--card); border:1px solid var(--border); border-radius:var(--radius-md);
+  transition:border-color 120ms ease, box-shadow 120ms ease;
+}
+.ga-mins:hover:not(:focus-within){ border-color:color-mix(in oklab, var(--primary) 25%, var(--border)); }
+.ga-mins:focus-within{ border-color:var(--ga-blue); box-shadow:0 0 0 3px color-mix(in oklab, var(--ga-blue) 15%, transparent); }
+.ga-mins input{
+  flex:1; min-width:0; height:100%; border:none; outline:none; background:transparent;
+  font-family:inherit; font-size:14px; color:var(--foreground); font-variant-numeric:tabular-nums;
+}
+.ga-mins .ga-mins-unit{ color:var(--muted-foreground); font-size:14px; flex-shrink:0; }
 
 .ga-group{ border:1px solid var(--ga-border); border-radius:10px; overflow:hidden; margin-bottom:18px; }
 .ga-band{
@@ -254,7 +269,6 @@ button.ga-tag:hover{ filter:brightness(0.97); }
 .ga-col{ max-width:720px; }
 .ga-sec{ border:1px solid var(--ga-border); border-radius:10px; background:var(--background); margin-bottom:18px; overflow:hidden; }
 .ga-sec-head{ padding:15px 20px; border-bottom:1px solid var(--ga-border-soft); display:flex; align-items:flex-start; gap:12px; }
-.ga-sec-head.plain{ border-bottom:0; }
 .ga-sec-t{ font-size:15px; font-weight:600; }
 .ga-sec-d{ font-size:13px; color:var(--muted-foreground); line-height:1.55; margin-top:4px; }
 .ga-sec-body{ padding:16px 20px 18px; }
@@ -305,11 +319,6 @@ button.ga-tag:hover{ filter:brightness(0.97); }
 .ga-pick-lab{ padding:7px 9px 4px; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted-foreground); }
 .ga-pick-none{ padding:10px 9px; font-size:13px; color:var(--muted-foreground); }
 
-/* Inline numeric sentence — "at most once every [10] minutes" reads
-   better than a label above a lone number box. */
-.ga-sentence{ display:flex; align-items:center; gap:9px; flex-wrap:wrap; font-size:14px; line-height:1.5; }
-.ga-sentence .ga-input{ width:auto; }
-
 .ga-radio{ display:flex; flex-direction:column; gap:2px; }
 .ga-radio-i{
   display:flex; align-items:flex-start; gap:10px; padding:10px 11px; border-radius:9px;
@@ -350,17 +359,6 @@ button.ga-tag:hover{ filter:brightness(0.97); }
 }
 .ga-savebar-t{ font-size:13px; color:var(--muted-foreground); }
 .ga-savebar-sp{ flex:1; }
-
-/* Email preview — a small, honest sample of what lands in the inbox.
-   Kept collapsed by default so the settings stay the subject. */
-.ga-mail{ border:1px solid var(--ga-border); border-radius:9px; overflow:hidden; background:var(--ga-band); }
-.ga-mail-head{ padding:10px 13px; border-bottom:1px solid var(--ga-border); background:var(--background); }
-.ga-mail-sub{ font-size:13.5px; font-weight:600; }
-.ga-mail-meta{ font-size:12px; color:var(--muted-foreground); margin-top:3px; }
-.ga-mail-body{ padding:13px; font-size:13px; line-height:1.6; color:#2B313B; }
-.ga-mail-item{ display:flex; gap:9px; padding:7px 0; border-bottom:1px solid var(--ga-border-soft); }
-.ga-mail-item:last-child{ border-bottom:0; }
-.ga-mail-item b{ font-weight:600; }
 
 .ga-toast{
   position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(10px);
@@ -598,7 +596,6 @@ const ICO = {
   info:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>',
   bell:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>',
   bellOff:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.7 21a2 2 0 01-3.4 0"/><path d="M18 8a6 6 0 00-9.3-5"/><path d="M6 8c0 7-3 9-3 9h15"/><path d="M2 2l20 20"/></svg>',
-  mail:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="M2.5 6.5L12 13l9.5-6.5"/></svg>',
   users:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.9"/></svg>',
   bolt:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12z"/></svg>',
 };
@@ -719,7 +716,6 @@ function toggleActive(id){
    has stepped out of it, and a sample of the mail itself. The order is
    deliberate: the rule, then the exceptions to the rule, then what the
    rule produces. */
-let showMail = false;
 let pick = {key:null, q:''};
 
 function dirty(){ return draft && JSON.stringify(draft) !== JSON.stringify(state.defaults); }
@@ -778,6 +774,14 @@ function changeList(){
   return c;
 }
 
+/* Typing re-renders only what has to change: the settings tab needs the save
+   bar refreshed, the drawer needs nothing. Re-rendering either outright would
+   throw the caret to the end of the field mid-number. */
+function setPeriod(key, raw){
+  const m = Math.max(1, Math.min(1440, parseInt(raw, 10) || 1));
+  if(key === 'def'){ draft.throttleMinutes = m; syncSaveBar(); }
+  else { odraft.throttleMinutes = m; }
+}
 function toggleEnabled(){
   draft.enabled = !draft.enabled;
   if(!draft.enabled){
@@ -804,11 +808,9 @@ function settingsBody(){
 
         <div class="ga-f">
           <div class="ga-f-lab">Digest period</div>
-          <div class="ga-sentence">
-            <span>Group failures and send at most once every</span>
-            ${periodSelect("draft.throttleMinutes=+this.value; rerenderSettings()", d.throttleMinutes)}
-          </div>
-          <div class="ga-f-hint">One email per period listing every automation that failed in it — never one per failure. A noisy automation is turned down by widening this, not by muting it${d.throttleMinutes < 60 ? ' — the list runs up to 24 hours' : ''}.</div>
+          <div style="font-size:14px;line-height:1.5;margin-bottom:8px">Group failures and send at most once every</div>
+          ${minutesField("setPeriod('def', this.value)", d.throttleMinutes)}
+          <div class="ga-f-hint">One email per period listing every automation that failed in it — never one per failure. A noisy automation is turned down by widening this, not by muting it${d.throttleMinutes >= 60 ? ` — ${d.throttleMinutes} minutes is ${fmtPeriod(d.throttleMinutes)}` : '; the maximum is 1440 minutes (24 hours)'}.</div>
         </div>
 
         <div class="ga-note">
@@ -818,7 +820,6 @@ function settingsBody(){
       </div>
     </div>
 
-    ${mailSection(d)}
     ${dirty() ? saveBar() : ''}
     <div style="margin-top:22px;font-size:12px;color:var(--muted-foreground)">
       Prototype — changes are stored in this browser only.
@@ -826,19 +827,21 @@ function settingsBody(){
     </div>`;
 }
 
-/* The digest period is the only volume control there is, so the range has
-   to reach the far end — "turn it down to a day" should be one choice, not
-   a sum the reader does in their head to type 1440 into a minutes box. */
-const PERIODS = [5, 10, 15, 30, 60, 120, 240, 480, 720, 1440];
+/* Summaries read the period back in whole hours where it divides evenly —
+   "every 24 hours" rather than "every 1440 minutes" — while the field itself
+   stays in minutes. */
 function fmtPeriod(m){
   if(m < 60) return `${m} minutes`;
   const h = m / 60;
   return Number.isInteger(h) ? `${h} hour${h>1?'s':''}` : `${Math.floor(h)}h ${m%60}m`;
 }
-function periodSelect(onchange, value){
-  return `<select class="ga-input ga-period" onchange="${onchange}">
-    ${PERIODS.map(m => `<option value="${m}"${m===value?' selected':''}>${fmtPeriod(m)}</option>`).join('')}
-  </select>`;
+/* Clamped on the way in so a pasted 0 or 99999 cannot reach the model. */
+function minutesField(oninput, value){
+  return `<label class="ga-mins">
+    <input type="number" min="1" max="1440" value="${value}"
+           oninput="${oninput}" aria-label="Digest period in minutes">
+    <span class="ga-mins-unit">minutes</span>
+  </label>`;
 }
 
 /* ── Recipients ───────────────────────────────────────────────────────
@@ -986,46 +989,6 @@ function resetOverride(id){
   delete state.overrides[id]; save();
   render();
   toast(`${a.name} now follows the account default.`);
-}
-
-/* ── What actually lands in the inbox ─────────────────────────────────
-   Collapsed by default. A settings page that never shows its output
-   makes people guess at what "group failures" means. */
-function mailSection(d){
-  const sample = sampleFailures();
-  return `
-    <div class="ga-sec">
-      <button class="ga-sec-head plain" style="width:100%;text-align:left;cursor:pointer" onclick="showMail=!showMail; rerenderSettings()">
-        <div style="flex:1;min-width:0">
-          <div class="ga-sec-t">What the email looks like</div>
-          <div class="ga-sec-d">One message per ${fmtPeriod(d.throttleMinutes)}, listing every automation that failed in it.</div>
-        </div>
-        <span class="ga-band-chev${showMail?'':' folded'}" style="margin-top:4px">${ICO.chevDown}</span>
-      </button>
-      ${showMail ? `<div class="ga-sec-body" style="padding-top:4px">
-        <div class="ga-mail">
-          <div class="ga-mail-head">
-            <div class="ga-mail-sub">${sample.length} automation${sample.length>1?'s':''} failed in the last ${fmtPeriod(d.throttleMinutes)}</div>
-            <div class="ga-mail-meta">To: ${esc(recipientSummary(d.recipients))} &nbsp;·&nbsp; from Rocketlane</div>
-          </div>
-          <div class="ga-mail-body">
-            ${sample.map(s => `<div class="ga-mail-item">
-              <span style="color:var(--tag-fg-red);flex-shrink:0;width:16px;height:16px">${ICO.warn}</span>
-              <div><b>${esc(s.name)}</b> — ${s.n} failure${s.n>1?'s':''}<br>
-              <span style="color:var(--muted-foreground)">${esc(s.err)}</span></div>
-            </div>`).join('')}
-            <div style="margin-top:12px;color:var(--ga-blue)">View in Automation logs →</div>
-          </div>
-        </div>
-        <div class="ga-f-hint" style="margin-top:10px">Recipients only see the automations they are a recipient for${(d.recipients||[]).some(r=>r.kind==='role'&&r.id==='owner') ? ' — an owner gets their own automations, not everyone’s' : ''}.</div>
-      </div>` : ''}
-    </div>`;
-}
-function sampleFailures(){
-  return [
-    {name:'Project Below Margin Threshold', n:3, err:'Field “Margin %” is not available on this project'},
-    {name:'Aravo Customer Portal Automation', n:1, err:'Action failed: the assignee is no longer a member of the project'},
-  ];
 }
 
 function saveBar(){
@@ -1179,10 +1142,8 @@ function drawerInner(){
         ${recipientsField(odraft, 'ovr')}
         <div class="ga-f">
           <div class="ga-f-lab">Digest period</div>
-          <div class="ga-sentence">
-            <span>At most once every</span>
-            ${periodSelect("odraft.throttleMinutes=+this.value; rerenderDrawer()", odraft.throttleMinutes)}
-          </div>
+          <div style="font-size:14px;line-height:1.5;margin-bottom:8px">At most once every</div>
+          ${minutesField("setPeriod('ovr', this.value)", odraft.throttleMinutes)}
           ${a.fails && rate >= 20 ? `<div class="ga-f-hint">This automation failed ${a.fails} times in ${a.runs} runs this month. Widen the period here and it stays subscribed without flooding ${recipientSummary(odraft.recipients)}.</div>` : ''}
         </div>
       </div>` : ''}
