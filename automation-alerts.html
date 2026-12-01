@@ -338,11 +338,6 @@ button.ga-tag:hover{ filter:brightness(0.97); }
 .ga-note-ico{ flex-shrink:0; width:16px; height:16px; margin-top:1px; }
 .ga-note-ico svg{ width:16px; height:16px; display:block; }
 
-/* Overrides table inside the settings tab — the answer to "what did I
-   change where", which a per-automation override needs or the account
-   default quietly stops being the truth. */
-.ga-ov-row td{ font-size:13.5px; }
-.ga-ov-sub{ font-size:12px; color:var(--muted-foreground); margin-top:2px; }
 
 /* Save bar — settings here include free text, so they commit on Save
    rather than on change. It only exists while the form is dirty. */
@@ -618,7 +613,7 @@ function render(){
       <div class="ga-desc">Set up account-wide automations on tasks, phases, projects, forms. <a onclick="toast('Help centre — out of scope for this prototype.')">Learn more</a></div>
       <div class="ga-tabs">
         <button class="ga-tab${route.tab==='automations'?' on':''}" onclick="goTab('automations')">Automations</button>
-        <button class="ga-tab${route.tab==='settings'?' on':''}" onclick="goTab('settings')">Notifications</button>
+        <button class="ga-tab${route.tab==='settings'?' on':''}" onclick="goTab('settings')">Notification settings</button>
       </div>
     </div>
     <div class="ga-scroll">${route.tab === 'settings' ? viewSettings() : viewList()}</div>`;
@@ -630,11 +625,10 @@ function goTab(t){
   if(t === 'automations' && draft && dirty()){
     /* Leaving with unsaved edits silently is the one thing a settings
        page must not do. Keep the draft, say so, and let them come back. */
-    toast('Your notification changes are still unsaved — they are waiting on the Settings tab.');
+    toast('Your notification changes are still unsaved — they are waiting on the Notification settings tab.');
   }
   route.tab = t; render();
 }
-function overrideCount(){ return Object.keys(state.overrides).length; }
 
 /* ══ Automations tab ══════════════════════════════════════════════════ */
 function viewList(){
@@ -703,8 +697,14 @@ function automationRow(a){
 function alertTag(id){
   const o = ovr(id);
   if(!o) return '';
-  if(o.mode === 'mute') return `<button class="ga-tag c-gray" title="Failure notifications are muted for this automation" onclick="openOverride('${id}')">${ICO.bellOff}Muted</button>`;
-  return `<button class="ga-tag c-blue" title="This automation has its own failure notification settings" onclick="openOverride('${id}')">${ICO.bell}Custom alerts</button>`;
+  if(o.mode === 'mute'){
+    /* The "why" has nowhere else to show, so it rides on the tag — a mute
+       with no visible reason is just mail that stopped arriving. */
+    const why = o.note ? `Muted — ${o.note}` : 'Failure notifications are muted for this automation';
+    return `<button class="ga-tag c-gray" title="${esc(why)}" onclick="openOverride('${id}')">${ICO.bellOff}Muted</button>`;
+  }
+  const t = `Failure notifications for this automation go to ${recipientSummary(o.recipients)} — at most once every ${o.throttleMinutes} min, after ${o.threshold} failure${o.threshold>1?'s':''}`;
+  return `<button class="ga-tag c-blue" title="${esc(t)}" onclick="openOverride('${id}')">${ICO.bell}Custom alerts</button>`;
 }
 function hexA(hex, a){
   const n = parseInt(hex.slice(1), 16);
@@ -791,7 +791,6 @@ function toggleEnabled(){
 function settingsBody(){
   const d = draft || (draft = clone(state.defaults));
   const off = !d.enabled;
-  const ovrs = Object.keys(state.overrides);
   return `
     <div class="ga-sec">
       <div class="ga-sec-head">
@@ -835,16 +834,6 @@ function settingsBody(){
         </div>
       </div>
     </div>
-
-    ${ovrs.length ? overridesSection(ovrs) : `
-    <div class="ga-sec">
-      <div class="ga-sec-head plain">
-        <div style="flex:1;min-width:0">
-          <div class="ga-sec-t">Automations with their own settings</div>
-          <div class="ga-sec-d">None yet. Open any automation's <b>⋮</b> menu on the Automations tab and choose <b>Failure notifications</b> to give it different recipients, or to mute it.</div>
-        </div>
-      </div>
-    </div>`}
 
     ${mailSection(d)}
     ${dirty() ? saveBar() : ''}
@@ -994,52 +983,9 @@ document.addEventListener('click', e => {
 }, true);
 
 /* ── Overrides ────────────────────────────────────────────────────────
-   The price of a per-automation override is that the account default
-   stops being the whole answer. This table is what keeps it honest:
-   every automation that stepped out, what it does instead, and one
-   click back to the default. */
-function overridesSection(ids){
-  const muted = ids.filter(id => state.overrides[id].mode === 'mute').length;
-  return `
-    <div class="ga-sec">
-      <div class="ga-sec-head plain" style="padding-bottom:4px">
-        <div style="flex:1;min-width:0">
-          <div class="ga-sec-t">Automations with their own settings</div>
-          <div class="ga-sec-d">${ids.length} automation${ids.length>1?'s':''} ${ids.length>1?'ignore':'ignores'} the account default${muted ? ` — ${muted} ${muted>1?'are':'is'} muted` : ''}.</div>
-        </div>
-      </div>
-      <table class="ga-table" style="border-top:1px solid var(--ga-border-soft)">
-        <tbody>
-          ${ids.map(id => overrideRow(id)).join('')}
-        </tbody>
-      </table>
-    </div>`;
-}
-function overrideRow(id){
-  const a = auto(id); if(!a) return '';
-  const o = state.overrides[id];
-  const ic = AICO[a.ico] || AICO.hist;
-  return `<tr class="ga-ov-row">
-    <td>
-      <div class="ga-aname">
-        <span class="ga-aico" style="background:${ic.bg};color:${ic.fg}">${ic.svg}</span>
-        <span class="ga-atext">
-          <div>${esc(a.name)}</div>
-          <div class="ga-ov-sub">${o.mode === 'mute'
-            ? `Muted${o.note ? ` · ${esc(o.note)}` : ''}`
-            : `${esc(recipientSummary(o.recipients))} · at most once every ${o.throttleMinutes} min · after ${o.threshold} failure${o.threshold>1?'s':''}`}</div>
-        </span>
-      </div>
-    </td>
-    <td style="width:120px">${o.mode === 'mute'
-      ? `<span class="ga-tag c-gray">${ICO.bellOff}Muted</span>`
-      : `<span class="ga-tag c-blue">${ICO.bell}Custom</span>`}</td>
-    <td style="width:188px;text-align:right;padding-right:16px">
-      <button class="rl-btn v-ghost sz-sm" onclick="openOverride('${id}')"><span class="rl-btn-label">Edit</span></button>
-      <button class="rl-btn v-ghost sz-sm" onclick="resetOverride('${id}')"><span class="rl-btn-label">Use default</span></button>
-    </td>
-  </tr>`;
-}
+   An override is visible on the automation's own row in the list (the
+   Muted / Custom alerts tag) and in its drawer. There is no roll-up of
+   them on this tab. */
 function recipientSummary(list){
   if(!list || !list.length) return 'No recipients';
   return list.map(r => r.kind === 'role' ? (roleBy(r.id)||{}).label || r.id
@@ -1270,7 +1216,7 @@ function drawerInner(){
           <div class="ga-f-lab">Why it is muted <span style="font-weight:400;color:var(--muted-foreground)">(optional)</span></div>
           <input class="ga-input" type="text" value="${esc(odraft.note)}" placeholder="e.g. Known failing — being rewritten"
                  oninput="odraft.note=this.value">
-          <div class="ga-f-hint">Shown beside the automation on the Notifications tab, so the next person knows the silence was a decision.</div>
+          <div class="ga-f-hint">Shown on the automation&rsquo;s <b>Muted</b> tag in the list, so the next person knows the silence was a decision.</div>
         </div>
       </div>` : ''}
     </div>
