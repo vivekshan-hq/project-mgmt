@@ -1,0 +1,228 @@
+/* =========================================================
+   Projects page styles
+   Reuses: .acc-table, .acc-table-wrap, skeleton, modal, etc.
+   from accounts.css (linked alongside this file).
+
+   Adds project-specific cells:
+     - .pj-status        radio-style status indicator + label
+     - .pj-progress      thin filled progress bar
+     - .pj-phase-tag     small grey pill for "Pre-Kickoff" etc
+     - .pj-phase-bullets ›››› chevron progress, lit by phasesDone
+     - .pj-last-update   tiny unread dot
+   ========================================================= */
+
+/* Tiny outline-circle that sits just before the project name (left of logo).
+   Reads as a row-select checkbox; matches the screenshot. */
+.pj-name-cell {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-width: 0;
+}
+.pj-row-check {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: transparent;
+  transition: border-color 80ms, background 80ms, color 80ms;
+}
+.acc-table tbody tr:hover .pj-row-check {
+  border-color: var(--muted-foreground);
+}
+.pj-row-check.checked {
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+}
+.pj-row-check svg { width: 9px; height: 9px; }
+.pj-row-check.completed {
+  /* Completed projects show a filled green check in place of the empty ring */
+  background: oklch(0.65 0.16 145);
+  border-color: oklch(0.65 0.16 145);
+  color: #fff;
+}
+
+.pj-name-cell .name {
+  color: var(--foreground);
+  font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+/* =========================================================
+   STATUS — radio circle + label, no background.
+   Matches the screenshot: small empty ring, then the status word.
+   Color of the ring shifts with status; "in progress" gets a filled
+   inner dot, "completed" gets a filled green check.
+   ========================================================= */
+.pj-status {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 13px;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+.pj-status-dot {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--background);
+  flex-shrink: 0;
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.pj-status.proposed .pj-status-dot { border-color: oklch(0.75 0.01 250); }
+.pj-status.in_progress .pj-status-dot {
+  border-color: oklch(0.65 0.13 240);
+  background: oklch(0.65 0.13 240);
+}
+.pj-status.in_progress .pj-status-dot::after {
+  /* Tiny inner dot, like a half-filled radio */
+  content: '';
+  position: absolute;
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--background);
+}
+.pj-status.on_hold .pj-status-dot {
+  border-color: oklch(0.70 0.16 70);
+  background: oklch(0.70 0.16 70);
+}
+.pj-status.completed .pj-status-dot {
+  border: none;
+  background: oklch(0.62 0.16 145);
+  color: #fff;
+}
+.pj-status.completed .pj-status-dot svg { width: 9px; height: 9px; }
+.pj-status.cancelled .pj-status-dot {
+  border-color: oklch(0.62 0.16 25);
+  background: oklch(0.62 0.16 25);
+}
+.pj-status.cancelled .pj-status-dot::after {
+  content: '';
+  position: absolute;
+  width: 6px; height: 1.5px;
+  background: #fff;
+  border-radius: 1px;
+}
+
+/* =========================================================
+   CURRENT PHASE — small grey pill, e.g. "Pre-Kickoff".
+   Em-dash if there's no current phase.
+   ========================================================= */
+.pj-phase-tag {
+  display: inline-flex; align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* =========================================================
+   PROGRESS BAR — thin track, green fill.
+   Width is fixed inside the cell so widths align across rows.
+   ========================================================= */
+.pj-progress {
+  display: inline-flex; align-items: center;
+  width: 140px;
+  height: 6px;
+  border-radius: 999px;
+  background: oklch(0.93 0 0);
+  overflow: hidden;
+  vertical-align: middle;
+}
+.pj-progress-fill {
+  height: 100%;
+  background: oklch(0.68 0.18 145);
+  border-radius: 999px;
+  transition: width 200ms ease;
+}
+
+/* =========================================================
+   PHASE BULLETS — ›››› chevron progress.
+   We render N chevrons (one per total phase) and "light" the
+   first phasesDone of them. Active/completed are green; pending
+   are pale grey. The chevrons overlap slightly so they form a
+   continuous progress glyph (matches the screenshot).
+   ========================================================= */
+.pj-phase-bullets {
+  display: inline-flex; align-items: center;
+  height: 16px;
+  color: oklch(0.92 0 0);
+}
+.pj-phase-bullets svg {
+  width: 8px; height: 14px;
+  margin-right: -4px;       /* overlap so chevrons stack */
+  flex-shrink: 0;
+  color: inherit;
+}
+.pj-phase-bullets svg.done {
+  color: oklch(0.68 0.18 145);
+}
+.pj-phase-bullets svg:last-child {
+  margin-right: 0;
+}
+
+/* =========================================================
+   LAST 5 UPDATES — tiny unread dot OR em-dash.
+   In the screenshot: most rows show "—"; one row shows a hollow
+   blue circle ("unread updates"). When updates exist they'd be
+   small avatar dots — placeholder for now.
+   ========================================================= */
+.pj-last-update {
+  display: inline-flex; align-items: center;
+}
+.pj-update-dot {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid oklch(0.65 0.13 240);
+  background: var(--background);
+}
+
+/* =========================================================
+   GROUP-BY pill in the toolbar — "Group by: None"
+   ========================================================= */
+.pj-groupby {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  margin-left: 4px;
+}
+.pj-groupby b {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+/* =========================================================
+   SKELETON cells specific to projects
+   ========================================================= */
+.pj-skel-status {
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.pj-skel-status .ring {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid oklch(0.92 0 0);
+}
+.pj-skel-status .lab { width: 60px; height: 9px; }
+
+.pj-skel-progress {
+  display: inline-block;
+  width: 140px;
+  height: 6px;
+  border-radius: 999px;
+}
+
+.pj-skel-bullets {
+  display: inline-flex; align-items: center; gap: 1px;
+}
+.pj-skel-bullets span {
+  width: 6px; height: 11px;
+  border-radius: 1px;
+}
+
+/* "New project" button uses the global black btn-primary already.
+   Nothing else to override here. */

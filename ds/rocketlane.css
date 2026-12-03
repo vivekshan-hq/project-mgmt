@@ -30,3 +30,11 @@
 @import "rl/drawer.css";            /* .rl-drawer-* */
 @import "rl/field-label-group.css"; /* .rl-field, .rl-field-shell */
 @import "rl/section-card.css";      /* .rl-section */
+
+/* Whole-page kits, mirrored from the same folder. These are pages the
+   design system already draws — the accounts table, the projects table
+   and the project record — so a prototype that needs one links it
+   rather than inventing a second look for a screen that exists. */
+@import "rl/accounts.css";          /* .acc-page, .acc-toolbar, .acc-table, .acc-logo */
+@import "rl/projects.css";          /* .pj-* cells, riding on .acc-table */
+@import "rl/project-details.css";   /* .pd-header, .pd-body, .pd-card, .pd-table */

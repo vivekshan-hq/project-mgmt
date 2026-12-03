@@ -1,0 +1,683 @@
+/* =========================================================
+   Accounts page styles (list + kanban + manage-columns dialog)
+   Builds on top of the existing chrome in index.html.
+   ========================================================= */
+
+/* ---------------- Local border + surface tokens ----------------
+   The global --border (oklch 0.922) reads dark when stacked across
+   table rows and kanban frames. We define a softer ramp here:
+     --acc-border-soft   hairline, used between table rows + cards
+     --acc-border        default surfaces + dividers
+     --acc-border-strong inputs, focus, sticky-shadow start
+   Surfaces step from page bg → panel bg → card bg with ~1.5% deltas
+   so we can use background tone (not lines) to separate regions. */
+:root {
+  --acc-border-soft:   oklch(0.955 0 0);
+  --acc-border:        oklch(0.935 0 0);
+  --acc-border-strong: oklch(0.905 0 0);
+
+  --acc-surface-page:  oklch(0.985 0 0);   /* kanban backdrop */
+  --acc-surface-panel: oklch(0.955 0 0);   /* kanban column body — clearer contrast vs page */
+  --acc-surface-card:  oklch(1 0 0);       /* white cards + table */
+}
+
+.acc-page { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+
+/* The page-header is reused from index.html. The "Accounts" header is shorter
+   (no breadcrumb, no tabs) — we override spacing here. */
+.acc-page .page-header {
+  padding: 0;
+  border-bottom: none;
+}
+.acc-page .page-header-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--acc-border);
+}
+.acc-page .page-title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 16px; font-weight: 600; color: var(--foreground);
+  margin: 0;
+}
+.acc-page .page-title svg { width: 16px; height: 16px; color: var(--muted-foreground); }
+
+/* ---------------- Toolbar ---------------- */
+.acc-toolbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--acc-border);
+  background: var(--background);
+  flex-shrink: 0;
+}
+.acc-toolbar .view-switcher {
+  display: inline-flex; align-items: center;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 2px;
+}
+.acc-toolbar .view-switcher button {
+  width: 30px; height: 26px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: calc(var(--radius-md) - 2px);
+  color: var(--muted-foreground);
+}
+.acc-toolbar .view-switcher button svg { width: 15px; height: 15px; }
+.acc-toolbar .view-switcher button:hover { color: var(--foreground); }
+.acc-toolbar .view-switcher button.active {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.acc-toolbar .seg-divider { width: 1px; height: 18px; background: var(--border); margin: 0 4px; }
+
+/* "All accounts" view selector pill */
+.acc-view-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  font-size: 14px; font-weight: 500;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+.acc-view-pill:hover { background: var(--muted); }
+.acc-view-pill svg { width: 14px; height: 14px; color: var(--muted-foreground); }
+
+.acc-toolbar .acc-group-by {
+  font-size: 14px; color: var(--muted-foreground);
+  margin-left: 4px;
+}
+.acc-toolbar .acc-group-by .field {
+  color: var(--foreground);
+  font-weight: 500;
+  margin-left: 4px;
+}
+
+.acc-toolbar .right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+
+.acc-icon-btn {
+  width: 30px; height: 30px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+}
+.acc-icon-btn:hover { background: var(--muted); color: var(--foreground); }
+.acc-icon-btn svg { width: 15px; height: 15px; }
+
+.acc-new-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 12px;
+  background: var(--foreground);
+  color: var(--background);
+  border-radius: var(--radius-md);
+  font-size: 14px; font-weight: 500;
+  white-space: nowrap;
+}
+.acc-new-btn svg { width: 14px; height: 14px; }
+.acc-new-btn:hover { background: oklch(0.27 0 0); }
+
+/* ---------------- Content area ---------------- */
+.acc-content {
+  flex: 1; min-height: 0; min-width: 0;
+  overflow: hidden;
+  background: var(--background);
+  display: flex; flex-direction: column;
+}
+
+/* =========================================================
+   LIST VIEW — table with sticky header + frozen first column
+   ========================================================= */
+.acc-table-wrap {
+  flex: 1; min-height: 0;
+  overflow: auto;
+  position: relative;
+}
+.acc-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content; /* lets columns size by their fixed widths */
+  min-width: 100%;
+  font-size: 14px;
+}
+
+/* Header */
+.acc-table thead th {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--background);
+  border-bottom: 1px solid var(--acc-border);
+  padding: 0 12px;
+  height: 36px;
+  text-align: left;
+  font-size: 12px; font-weight: 500;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Align the first column with the 24px page gutter used by the
+   header + secondary bar above. The .col-name cell handles the
+   left padding so avatars + the "Account name" header start at 24px. */
+.acc-table thead th.col-name,
+.acc-table tbody td.col-name {
+  padding-left: 24px;
+}
+.acc-table thead th .th-inner {
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.acc-table thead th .th-inner .count {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.acc-table thead th.add-col {
+  width: 44px;
+  color: var(--muted-foreground);
+  text-align: center;
+  cursor: pointer;
+}
+.acc-table thead th.add-col:hover { color: var(--foreground); }
+
+/* Frozen first column — name column sticks while scrolling horizontally.
+   It needs both sticky position AND a higher z-index than other cells. */
+.acc-table thead th.col-name,
+.acc-table tbody td.col-name {
+  position: sticky;
+  left: 0;
+  background: var(--background);
+  z-index: 4;
+}
+.acc-table thead th.col-name { z-index: 6; }
+.acc-table tbody tr:hover td.col-name { background: var(--muted); }
+/* Subtle right-edge shadow when the table has scrolled horizontally */
+.acc-table thead th.col-name::after,
+.acc-table tbody td.col-name::after {
+  content: '';
+  position: absolute;
+  top: 0; right: -8px; bottom: 0; width: 8px;
+  background: linear-gradient(to right, color-mix(in oklab, var(--foreground) 6%, transparent), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+.acc-table-wrap.scrolled-x .acc-table thead th.col-name::after,
+.acc-table-wrap.scrolled-x .acc-table tbody td.col-name::after { opacity: 1; }
+
+/* Body */
+.acc-table tbody td {
+  padding: 0 12px;
+  height: 44px;
+  border-bottom: 1px solid var(--acc-border-soft);
+  color: var(--foreground);
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acc-table tbody tr {
+  transition: background-color 80ms;
+  cursor: pointer;
+}
+.acc-table tbody tr:hover td { background: var(--muted); }
+
+/* Cell internals */
+.acc-empty { color: var(--muted-foreground); opacity: 0.55; }
+
+.acc-name-cell {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-width: 0;
+}
+.acc-name-cell .name {
+  color: var(--foreground);
+  font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Logo bubble — colored circle with first letter (matches screenshot) */
+.acc-logo {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff;
+  font-size: 11px; font-weight: 600;
+  flex-shrink: 0;
+  letter-spacing: -0.01em;
+}
+.acc-logo.violet   { background: oklch(0.55 0.20 290); }
+.acc-logo.amber    { background: oklch(0.70 0.16  70); }
+.acc-logo.sky      { background: oklch(0.60 0.16 235); }
+.acc-logo.lime     { background: oklch(0.65 0.20 130); }
+.acc-logo.teal     { background: oklch(0.58 0.13 195); }
+.acc-logo.cyan     { background: oklch(0.65 0.13 220); }
+.acc-logo.rose     { background: oklch(0.60 0.20  10); }
+.acc-logo.fuchsia  { background: oklch(0.55 0.22 320); }
+.acc-logo.slate    { background: oklch(0.45 0.03 250); }
+.acc-logo.indigo   { background: oklch(0.50 0.20 270); }
+.acc-logo.orange   { background: oklch(0.65 0.18  45); }
+.acc-logo.pink     { background: oklch(0.65 0.20 350); }
+.acc-logo.emerald  { background: oklch(0.55 0.16 160); }
+
+/* Owner / member chip */
+.acc-owner-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 8px 2px 2px;
+  border-radius: 999px;
+  background: var(--muted);
+  font-size: 12.5px;
+  max-width: 100%;
+  overflow: hidden;
+}
+.acc-owner-chip .av {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 9px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.acc-owner-chip .name {
+  color: var(--foreground);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Members avatar stack */
+.acc-stack { display: inline-flex; }
+.acc-stack .av {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid var(--background);
+  color: #fff; font-size: 9px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.acc-stack .av + .av { margin-left: -8px; }
+.acc-stack .av.more { background: var(--muted); color: var(--muted-foreground); border-color: var(--background); }
+
+/* URL link */
+.acc-url {
+  color: oklch(0.55 0.18 250);
+  text-decoration: none;
+  overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  display: inline-block;
+}
+.acc-url:hover { text-decoration: underline; }
+
+/* Stage chip */
+.acc-stage {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px; font-weight: 500;
+  white-space: nowrap;
+}
+.acc-stage::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor;
+}
+.acc-stage.gray   { background: oklch(0.95 0.01 250); color: oklch(0.40 0.02 250); }
+.acc-stage.blue   { background: oklch(0.95 0.04 240); color: oklch(0.45 0.18 240); }
+.acc-stage.amber  { background: oklch(0.95 0.06  85); color: oklch(0.50 0.16  60); }
+.acc-stage.indigo { background: oklch(0.95 0.04 280); color: oklch(0.45 0.18 280); }
+.acc-stage.green  { background: oklch(0.95 0.05 150); color: oklch(0.45 0.16 155); }
+.acc-stage.red    { background: oklch(0.95 0.04  20); color: oklch(0.50 0.18  25); }
+
+/* Rating */
+.acc-rating { display: inline-flex; align-items: center; gap: 2px; color: oklch(0.65 0.16  70); }
+.acc-rating svg { width: 13px; height: 13px; }
+.acc-rating .off { color: var(--border); }
+
+/* Plan dropdown — looks like a select trigger */
+.acc-plan-select {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 26px; padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  font-size: 12.5px;
+  color: var(--foreground);
+  max-width: 100%;
+  cursor: pointer;
+}
+.acc-plan-select:hover { background: var(--muted); }
+.acc-plan-select .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-plan-select svg { width: 12px; height: 12px; color: var(--muted-foreground); flex-shrink: 0; }
+.acc-plan-select.empty { color: var(--muted-foreground); border-style: dashed; }
+
+/* Number tabular */
+.acc-num { font-variant-numeric: tabular-nums; }
+
+/* Lazy-load sentinel row */
+.acc-loader {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 18px;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+}
+.acc-loader .spinner {
+  width: 14px; height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--foreground);
+  border-radius: 50%;
+  animation: acc-spin 700ms linear infinite;
+}
+@keyframes acc-spin { to { transform: rotate(360deg); } }
+
+.acc-end-of-list {
+  padding: 14px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+/* =========================================================
+   SKELETON LOADERS
+   Goal: page paints instantly with table/card structure already
+   in place, then real content swaps in. Pulses are deliberately
+   slow + low-contrast so they read as "settled placeholder",
+   not "frantic loading". Soft fade-in on real rows hides the swap.
+   ========================================================= */
+.acc-skeleton {
+  display: inline-block;
+  border-radius: 6px;
+  background: linear-gradient(90deg,
+    oklch(0.955 0 0) 0%,
+    oklch(0.975 0 0) 50%,
+    oklch(0.955 0 0) 100%);
+  background-size: 200% 100%;
+  animation: acc-shimmer 1.4s ease-in-out infinite;
+  vertical-align: middle;
+}
+.acc-skeleton.text { height: 10px; border-radius: 4px; }
+.acc-skeleton.text-sm { height: 9px; border-radius: 3px; }
+.acc-skeleton.circle { border-radius: 999px; }
+.acc-skeleton.pill { height: 18px; border-radius: 999px; }
+.acc-skeleton.chip { height: 22px; border-radius: 999px; }
+.acc-skeleton.btn { height: 24px; border-radius: 6px; }
+
+/* Stagger rows so the shimmer feels organic, not lockstep */
+.acc-skeleton-row td > .acc-skeleton { animation-delay: var(--sk-delay, 0ms); }
+
+/* Skeleton row hover should NOT highlight (it's not interactive) */
+.acc-table tbody tr.acc-skeleton-row { cursor: default; }
+.acc-table tbody tr.acc-skeleton-row:hover td { background: var(--background); }
+.acc-table tbody tr.acc-skeleton-row td.col-name { background: var(--background); }
+
+/* Name cell skeleton: avatar + label, mirrors the real layout */
+.acc-skel-name { display: inline-flex; align-items: center; gap: 10px; }
+.acc-skel-name .av { width: 22px; height: 22px; }
+
+/* Owner / member chip skeleton */
+.acc-skel-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 22px; padding: 0 8px 0 2px;
+  background: oklch(0.965 0 0);
+  border-radius: 999px;
+}
+.acc-skel-chip .av { width: 18px; height: 18px; }
+.acc-skel-chip .label { width: 70px; height: 8px; }
+
+/* Avatar stack skeleton */
+.acc-skel-stack { display: inline-flex; }
+.acc-skel-stack .av {
+  width: 22px; height: 22px;
+  border: 2px solid var(--background);
+  box-sizing: content-box;
+}
+.acc-skel-stack .av + .av { margin-left: -8px; }
+
+/* Stage tag skeleton */
+.acc-skel-stage {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 22px; padding: 0 10px 0 8px;
+  border-radius: 999px;
+  background: oklch(0.965 0 0);
+}
+.acc-skel-stage .dot { width: 6px; height: 6px; border-radius: 50%; background: oklch(0.92 0 0); }
+.acc-skel-stage .lab { width: 54px; height: 8px; }
+
+/* Star rating skeleton — five tiny circles */
+.acc-skel-rating { display: inline-flex; gap: 2px; }
+.acc-skel-rating .s { width: 11px; height: 11px; border-radius: 2px; }
+
+/* Plan select skeleton */
+.acc-skel-plan {
+  display: inline-flex; align-items: center; justify-content: space-between;
+  height: 26px; padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  width: 100%; max-width: 160px;
+}
+.acc-skel-plan .lab { width: 80px; height: 9px; }
+.acc-skel-plan .car { width: 8px; height: 8px; border-radius: 2px; }
+
+/* Kanban column skeleton */
+.acc-kan-col.skeleton .acc-kan-head { padding: 12px 14px 8px; }
+.acc-kan-col.skeleton .acc-skel-card {
+  background: var(--acc-surface-card);
+  border: 1px solid var(--acc-border-soft);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.acc-kan-col.skeleton .acc-skel-card .row1 { display: flex; align-items: center; gap: 8px; }
+.acc-kan-col.skeleton .acc-skel-card .row1 .av { width: 22px; height: 22px; }
+.acc-kan-col.skeleton .acc-skel-card .row1 .nm { flex: 1; height: 10px; max-width: 140px; }
+.acc-kan-col.skeleton .acc-skel-card .meta { display: flex; flex-direction: column; gap: 4px; }
+.acc-kan-col.skeleton .acc-skel-card .meta .l { height: 8px; }
+
+/* Real content fade-in once data lands */
+@keyframes acc-fade-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to   { opacity: 1; transform: none; }
+}
+.acc-fade-in { animation: acc-fade-in 240ms ease-out both; }
+
+@keyframes acc-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* =========================================================
+   KANBAN VIEW
+   Surfaces, not borders, define the structure here:
+     page   = page surface (lightest grey)
+     column = panel surface (a touch darker grey, no border)
+     card   = white tile with a hairline + soft shadow on hover
+   ========================================================= */
+.acc-kanban {
+  flex: 1; min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 16px 16px 0;
+  background: var(--acc-surface-page);
+}
+.acc-kanban-grid {
+  display: inline-flex; gap: 14px; height: 100%;
+  align-items: stretch;
+  padding-bottom: 16px;
+}
+.acc-kan-col {
+  width: 268px;
+  flex-shrink: 0;
+  display: flex; flex-direction: column;
+  background: var(--acc-surface-panel);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.acc-kan-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px 8px;
+  background: transparent;
+}
+.acc-kan-head .title {
+  font-size: 14px; font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.acc-kan-head .count {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.acc-kan-body {
+  flex: 1; min-height: 0;
+  overflow-y: auto;
+  padding: 4px 8px 8px;
+  display: flex; flex-direction: column; gap: 6px;
+  background: transparent;
+}
+.acc-kan-foot {
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+/* Card — white tile floating on the grey panel */
+.acc-card {
+  background: var(--acc-surface-card);
+  border: 1px solid var(--acc-border-soft);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 1px 0 oklch(0 0 0 / 0.02);
+  transition: box-shadow 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+.acc-card:hover {
+  border-color: var(--acc-border);
+  box-shadow: 0 2px 6px oklch(0 0 0 / 0.05), 0 1px 2px oklch(0 0 0 / 0.04);
+}
+.acc-card .row1 {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 14px; font-weight: 500;
+}
+.acc-card .row1 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.acc-card .meta {
+  display: flex; flex-direction: column; gap: 2px;
+  font-size: 11.5px; color: var(--muted-foreground);
+}
+.acc-card .meta .k { color: var(--muted-foreground); }
+
+/* Owner-name pill in kanban header — colored text matches screenshot */
+.acc-kan-owner {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* =========================================================
+   MANAGE COLUMNS DIALOG
+   ========================================================= */
+.acc-modal-backdrop {
+  position: fixed; inset: 0;
+  background: color-mix(in oklab, var(--foreground) 50%, transparent);
+  z-index: 200;
+  display: none;
+  align-items: center; justify-content: center;
+  padding: 5vh 16px;
+}
+.acc-modal-backdrop.open { display: flex; }
+.acc-modal {
+  width: 720px; max-width: 100%;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-2xl);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  max-height: 80vh;
+}
+.acc-modal-head { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+.acc-modal-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.acc-modal-head p { margin: 4px 0 0; font-size: 14px; color: var(--muted-foreground); }
+.acc-modal-search {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.acc-modal-search .field {
+  display: flex; align-items: center; gap: 8px;
+  height: 34px; padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+}
+.acc-modal-search .field svg { width: 14px; height: 14px; color: var(--muted-foreground); }
+.acc-modal-search input {
+  flex: 1; border: none; outline: none; background: transparent;
+  font-family: inherit; font-size: 14px;
+  color: var(--foreground);
+}
+
+.acc-modal-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  flex: 1; min-height: 0;
+}
+.acc-modal-pane {
+  display: flex; flex-direction: column;
+  min-height: 0;
+}
+.acc-modal-pane + .acc-modal-pane { border-left: 1px solid var(--border); }
+.acc-modal-pane h3 {
+  margin: 0; padding: 14px 18px 8px;
+  font-size: 12px; font-weight: 600;
+  color: var(--muted-foreground);
+}
+.acc-modal-list {
+  flex: 1; min-height: 0; overflow-y: auto;
+  padding: 4px 8px 12px;
+}
+.acc-col-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+}
+.acc-col-row:hover { background: var(--muted); }
+.acc-col-row .grip { color: var(--muted-foreground); cursor: grab; }
+.acc-col-row .grip svg { width: 14px; height: 14px; }
+.acc-col-row .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-col-row .x { color: var(--muted-foreground); cursor: pointer; }
+.acc-col-row .x:hover { color: var(--foreground); }
+.acc-col-row .x svg { width: 14px; height: 14px; }
+.acc-col-row.disabled { opacity: 0.55; cursor: not-allowed; }
+
+.acc-checkbox {
+  width: 16px; height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid var(--border);
+  background: var(--background);
+  display: inline-flex; align-items: center; justify-content: center;
+  color: transparent;
+  flex-shrink: 0;
+}
+.acc-checkbox.checked {
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+}
+.acc-checkbox svg { width: 12px; height: 12px; }
+
+.acc-modal-foot {
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+.acc-modal-foot .reset {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12.5px; color: var(--muted-foreground);
+}
+.acc-modal-foot .reset:hover { color: var(--foreground); }
+.acc-modal-foot .reset svg { width: 13px; height: 13px; }
+.acc-modal-foot .spacer { flex: 1; }
+.acc-modal-foot .done {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 14px;
+  background: var(--foreground); color: var(--background);
+  border-radius: var(--radius-md);
+  font-size: 14px; font-weight: 500;
+}
+.acc-modal-foot .done:hover { background: oklch(0.27 0 0); }

@@ -47,13 +47,24 @@ button{ font-family:inherit; border:none; background:transparent; color:inherit;
 a{ color:inherit; text-decoration:none; }
 .hidden{ display:none !important; }
 
-/* ══ Shell ══ */
-.co-shell{ display:flex; height:100vh; overflow:hidden; }
+/* ══ Shell ══
+   The rail sits on a grey ground and everything else rides in a white
+   card floated off it -- the chrome in ds/rl/*, and what the product
+   screenshot in the design system shows. A flat white rail against
+   flat white content was the tell that this was not Rocketlane. */
+.co-shell{ display:flex; height:100vh; overflow:hidden; background:oklch(0.96 0 0); }
+.co-card-col{
+  flex:1; min-width:0; display:flex; margin:4px 4px 4px 0;
+  background:var(--background); border-radius:10px;
+  border:1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  box-shadow:0 1px 2px oklch(0 0 0 / 0.025), 0 6px 16px -6px oklch(0 0 0 / 0.04);
+  overflow:hidden;
+}
 
-/* ── Rail: 56px, white, dark icons. Active item is a soft grey square. ── */
+/* ── Rail: transparent on the grey ground; the active item is the one
+      square that goes white, so it reads as lifted. ── */
 .co-rail{
-  width:56px; flex-shrink:0; background:var(--background);
-  border-right:1px solid var(--co-border-soft);
+  width:56px; flex-shrink:0; background:transparent;
   display:flex; flex-direction:column; align-items:center;
   padding:10px 0 12px; gap:2px; overflow:visible;
 }
@@ -67,17 +78,20 @@ a{ color:inherit; text-decoration:none; }
   color:#4A5260; flex-shrink:0; position:relative;
 }
 .co-rail-i:hover{ background:var(--co-rail-hover); }
-.co-rail-i.on{ background:var(--co-rail-hover); color:#111827; }
+.co-rail-i.on{
+  background:var(--background); color:var(--foreground);
+  border:1px solid var(--border); box-shadow:var(--shadow-sm);
+}
 .co-rail-i svg{ width:19px; height:19px; }
 .co-rail-sp{ flex:1; }
 .co-rail-dot{
   position:absolute; top:6px; right:7px; width:7px; height:7px;
-  border-radius:50%; background:#E5484D; border:1.5px solid var(--background);
+  border-radius:50%; background:#E5484D; border:1.5px solid oklch(0.96 0 0);
 }
 .co-rail-badge{
   position:absolute; top:3px; right:3px; min-width:16px; height:16px; padding:0 4px;
   border-radius:8px; background:#E5484D; color:#fff; font-size:10px; font-weight:600;
-  display:grid; place-items:center; border:1.5px solid var(--background);
+  display:grid; place-items:center; border:1.5px solid oklch(0.96 0 0);
 }
 .co-rail-av{
   width:30px; height:30px; border-radius:50%; background:var(--co-blue); color:#fff;
@@ -130,8 +144,11 @@ a{ color:inherit; text-decoration:none; }
   color:var(--muted-foreground); display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
 }
 .co-tab:hover:not(:disabled){ color:var(--foreground); }
-.co-tab.on{ color:var(--co-blue); font-weight:500; }
-.co-tab.on::after{ content:''; position:absolute; left:10px; right:10px; bottom:0; height:2px; background:var(--co-blue); }
+/* Active tabs are near-black, the design system's --primary. The blue
+   they used to be is nowhere in the product -- see the timesheet
+   screenshot shipped with the design system. */
+.co-tab.on{ color:var(--primary); font-weight:500; }
+.co-tab.on::after{ content:''; position:absolute; left:10px; right:10px; bottom:0; height:2px; background:var(--primary); }
 .co-tab:disabled{ opacity:.45; cursor:not-allowed; }
 
 /* ══ Card + table — the "Time entry fields" pattern ══ */
@@ -446,6 +463,29 @@ select.co-input{
 .co-mod-i.has-n{ display:flex; align-items:center; gap:10px; }
 .co-mod-n{ margin-left:auto; font-size:13px; color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
 .co-mod-i.on .co-mod-n{ color:#11325E; }
+
+/* ── Hosting the kit's page styles ───────────────────────────────
+   ds/rl/accounts.css, projects.css and project-details.css are
+   verbatim mirrors, so the few things they expect from page-chrome.css
+   -- which this prototype does not mirror, its shell being the
+   Settings one -- are supplied here instead of edited into them. */
+.page-header{ border-bottom:1px solid var(--border); flex-shrink:0; background:var(--background); }
+.acc-page{ flex:1; min-height:0; }
+/* The reset at the top of this file already neutralises the bare `a{}`
+   project-details.css opens with, so the links that should be blue say
+   so here. */
+.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
+.pd-table tbody tr.is-click:hover a{ text-decoration:underline; text-underline-offset:3px; }
+.pd-body .co-split{ gap:16px; }
+.co-objnav{ width:232px; flex-shrink:0; padding:6px; }
+.co-objnav .co-mod-i{ border-radius:6px; }
+/* A status reads faster as a dot plus a word than as a tag, which is
+   how the kit's own projects table shows it. */
+.co-dotstat{ display:inline-flex; align-items:center; gap:8px; }
+.co-dotstat i{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+/* The record logo borrows .acc-logo only for its hue, so an account is
+   the same colour in the list and on its own page. */
+.pd-logo.acc-logo{ width:40px; height:40px; border-radius:var(--radius-md); font-size:16px; }
 .co-mod-i:hover{ background:var(--co-rail-hover); }
 .co-mod-i.on{ background:var(--co-nav-active); color:#11325E; font-weight:500; }
 /* Modules this prototype does not cover keep the normal text colour —
@@ -574,9 +614,10 @@ select.co-input{
   <!-- ══ Settings sidebar ══
        The shipping product keeps Settings in a ~300px sidebar with
        colour-chipped icons, not in a rail flyout. -->
-  <nav class="co-side" id="side"></nav>
-
-  <main class="co-main" id="main"></main>
+  <div class="co-card-col">
+    <nav class="co-side" id="side"></nav>
+    <main class="co-main" id="main"></main>
+  </div>
 </div>
 
 <div id="drawer-host"></div>
@@ -1129,10 +1170,11 @@ function seedRecords(state){
   const soStatus = opts(so, 'Status'), soType = opts(so, 'Order Type');
   so.rows = Array.from({length: 12}, (_, i) => {
     const start = 40 + i * 18;
+    const proj = r() > 0.45 ? pick(r, PROJECT_ROWS) : null;
     return {
       id: 'rec_s' + i, name: 'SO-' + String(1031 + i).padStart(7, '0'),
       values: {
-        so_acct: pick(r, ACCOUNTS),
+        so_acct: proj ? proj.account : pick(r, ACCOUNTS),
         so_sfid: '0065g00000' + (41200 + i * 7),
         /* Cycled rather than drawn at random: a random draw left Draft
            with no records, so filtering by it demonstrated nothing. */
@@ -1145,7 +1187,7 @@ function seedRecords(state){
         so_owner: pick(r, PEOPLE),
         so_regions: [pick(r, ['EMEA','Americas','APAC'])],
         so_exc: r() > 0.8,
-        so_proj: r() > 0.45 ? pick(r, PROJECTS) : '',
+        so_proj: proj ? proj.name : '',
       },
       createdAt: dateStr(r, start, 4), createdBy: pick(r, PEOPLE),
     };
@@ -1259,54 +1301,104 @@ const rowsHere = (o, target, name) => {
   return lk ? (o.rows || []).filter(r => r.values[lk.id] === name) : [];
 };
 
-/* ── Lists ───────────────────────────────────────────────────────── */
-function viewAccounts(){
-  return `
-    <div class="co-head"><div class="co-title">${ICO.building} Accounts</div></div>
-    <div class="co-scroll" style="padding-top:14px">
-      <div class="co-card">
-        <table class="co-table">
-          <thead><tr><th style="padding-left:20px">Account name (${ACCOUNT_ROWS.length})</th>
-            <th>Owner</th><th>Region</th><th>Industry</th><th>Customer since</th></tr></thead>
-          <tbody>
-            ${ACCOUNT_ROWS.map(a => `
-              <tr class="is-clickable" onclick="go('account','${a.id}','objects')">
-                <td style="padding-left:20px"><div class="co-fname" style="color:var(--co-blue)">${esc(a.name)}</div></td>
-                <td style="color:var(--muted-foreground)">${esc(a.owner)}</td>
-                <td style="color:var(--muted-foreground)">${esc(a.region)}</td>
-                <td style="color:var(--muted-foreground)">${esc(a.industry)}</td>
-                <td style="color:var(--muted-foreground)">${esc(a.since)}</td>
-              </tr>`).join('')}
-          </tbody>
-        </table>
+/* ── Lists ───────────────────────────────────────────────────────
+   Accounts and Projects are screens the design system already draws,
+   so these use its markup: ds/rl/accounts.css and ds/rl/projects.css
+   are the kit's own page styles, mirrored in verbatim. A prototype
+   that reinvents a screen the kit ships is the reason the first pass
+   read as generic. */
+const HUES = ['violet','amber','sky','lime','teal','cyan','rose','fuchsia','slate','indigo','orange','pink','emerald'];
+const hueOf = name => HUES[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % HUES.length];
+const initials = name => name.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const AV_HUE = [265, 45, 235, 130, 195, 10, 320, 160];
+const avBg = name => `oklch(0.58 0.16 ${AV_HUE[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % AV_HUE.length]})`;
+
+const ownerChip = name => `<span class="acc-owner-chip">
+  <span class="av" style="background:${avBg(name)}">${esc(initials(name))}</span>
+  <span class="name">${esc(name)}</span></span>`;
+const emDash = '<span class="acc-empty">—</span>';
+
+/* The toolbar is the kit's: view pill on the left, icon actions right.
+   These are chrome, not controls -- this prototype creates objects and
+   records, not accounts. */
+function placeToolbar(label){
+  return `<div class="acc-toolbar">
+      <button class="acc-view-pill">${label} ${ICO.chevDown}</button>
+      <div class="right">
+        <button class="acc-icon-btn" title="Search">${ICO.search}</button>
+        <button class="acc-icon-btn" title="Filter">${ICO.filter}</button>
+        <button class="acc-icon-btn" title="Columns">${ICO.columns}</button>
       </div>
     </div>`;
+}
+
+function viewAccounts(){
+  const cols = ['Owner', 'Region', 'Industry', 'Customer since'];
+  return `<div class="acc-page">
+    <div class="page-header"><div class="page-header-row">
+      <h1 class="page-title">${ICO.building} Accounts</h1>
+    </div></div>
+    ${placeToolbar('All accounts')}
+    <div class="acc-table-wrap">
+      <table class="acc-table">
+        <thead><tr>
+          <th class="col-name" style="width:260px"><span class="th-inner">Account name <span class="count">(${ACCOUNT_ROWS.length})</span></span></th>
+          ${cols.map(c => `<th style="width:200px"><span class="th-inner">${c}</span></th>`).join('')}
+          <th class="add-col" title="Add column">+</th>
+        </tr></thead>
+        <tbody>
+          ${ACCOUNT_ROWS.map(a => `<tr onclick="go('account','${a.id}','objects')">
+            <td class="col-name"><span class="acc-name-cell">
+              <span class="acc-logo ${hueOf(a.name)}">${esc(a.name[0])}</span>
+              <span class="name">${esc(a.name)}</span></span></td>
+            <td>${ownerChip(a.owner)}</td>
+            <td>${esc(a.region)}</td>
+            <td>${esc(a.industry)}</td>
+            <td>${esc(a.since)}</td>
+            <td class="add-col"></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
 }
 
 function viewProjects(){
-  return `
-    <div class="co-head"><div class="co-title">${ICO.folder} Projects</div></div>
-    <div class="co-scroll" style="padding-top:14px">
-      <div class="co-card">
-        <table class="co-table">
-          <thead><tr><th style="padding-left:20px">Project name (${PROJECT_ROWS.length})</th>
-            <th>Account</th><th>Owner</th><th>Status</th><th>Start date</th></tr></thead>
-          <tbody>
-            ${PROJECT_ROWS.map(pr => `
-              <tr class="is-clickable" onclick="go('project','${pr.id}','objects')">
-                <td style="padding-left:20px"><div class="co-fname" style="color:var(--co-blue)">${esc(pr.name)}</div></td>
-                <td style="color:var(--muted-foreground)">${esc(pr.account)}</td>
-                <td style="color:var(--muted-foreground)">${esc(pr.owner)}</td>
-                <td>${tag(esc(pr.status), pr.status === 'In progress' ? 'green' : pr.status === 'On hold' ? 'orange' : 'blue')}</td>
-                <td style="color:var(--muted-foreground)">${esc(pr.start)}</td>
-              </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>`;
+  const dot = st => st === 'In progress' ? 'var(--tag-fg-blue)'
+    : st === 'On hold' ? 'var(--tag-fg-orange)' : 'var(--muted-foreground)';
+  return `<div class="acc-page">
+    <div class="page-header"><div class="page-header-row">
+      <h1 class="page-title">${ICO.folder} Projects</h1>
+    </div></div>
+    ${placeToolbar('All projects')}
+    <div class="acc-table-wrap">
+      <table class="acc-table">
+        <thead><tr>
+          <th class="col-name" style="width:280px"><span class="th-inner">Project name <span class="count">(${PROJECT_ROWS.length})</span></span></th>
+          ${['Account','Owner','Status','Start date'].map(c => `<th style="width:200px"><span class="th-inner">${c}</span></th>`).join('')}
+          <th class="add-col" title="Add column">+</th>
+        </tr></thead>
+        <tbody>
+          ${PROJECT_ROWS.map(pr => `<tr onclick="go('project','${pr.id}','objects')">
+            <td class="col-name"><span class="pj-name-cell">
+              <span class="pj-row-check"></span>
+              <span class="acc-logo ${hueOf(pr.name)}">${esc(pr.name[0])}</span>
+              <span class="name">${esc(pr.name)}</span></span></td>
+            <td>${esc(pr.account)}</td>
+            <td>${ownerChip(pr.owner)}</td>
+            <td><span class="co-dotstat"><i style="background:${dot(pr.status)}"></i>${esc(pr.status)}</span></td>
+            <td>${esc(pr.start)}</td>
+            <td class="add-col"></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
 }
 
-/* ── A place page ────────────────────────────────────────────────── */
+/* ── A place page ────────────────────────────────────────────────
+   The kit's project record: logo, the account above the name, then
+   the tab rail, then a grey body carrying white cards. */
 let placeObj = null;   // which object the Objects tab is showing
 
 function viewPlace(kind){
@@ -1315,83 +1407,86 @@ function viewPlace(kind){
   if(!place){ route.view = isAcct ? 'accounts' : 'projects'; return isAcct ? viewAccounts() : viewProjects(); }
 
   const objects = objectsFor(kind);
-  /* The tab appears only when something can link here — the spec's
-     condition, and the reason Products never produces one. */
-  const tabs = [['overview','Overview'], ...(objects.length ? [['objects','Objects']] : [])];
+  /* The tab appears only when something can link here -- the spec's
+     condition, and the reason a workspace with no such object never
+     grows one. */
+  const tabs = [['overview', 'Overview'], ...(objects.length ? [['objects', 'Objects']] : [])];
   const later = ['Team', 'Tasks', 'Documents', 'Billing'];
   const tab = route.tab === 'objects' && objects.length ? 'objects' : 'overview';
+  const goTab = k => `go('${isAcct ? 'account' : 'project'}','${place.id}','${k}')`;
 
-  const head = `
-    <div class="co-head">
-      <div class="co-crumb"><a onclick="go('${isAcct ? 'accounts' : 'projects'}')">${isAcct ? 'Accounts' : 'Projects'}</a>
-        <span>›</span><span>${esc(place.name)}</span></div>
-      <div class="co-title">${isAcct ? ICO.building : ICO.folder} ${esc(place.name)}</div>
-      <div class="co-desc">${isAcct
-        ? `${esc(place.industry)} · ${esc(place.region)} · owned by ${esc(place.owner)}`
-        : `${esc(place.account)} · ${esc(place.status)} · owned by ${esc(place.owner)}`}</div>
-      <div class="co-tabs">
-        ${tabs.map(([k, label]) => `<button class="co-tab${tab === k ? ' on' : ''}"
-          onclick="go('${isAcct ? 'account' : 'project'}','${place.id}','${k}')">${label}</button>`).join('')}
-        ${later.map(l => `<button class="co-tab" disabled title="Not in this prototype yet">${l}</button>`).join('')}
+  const head = `<header class="page-header pd-header">
+      <div class="pd-title-row">
+        <div class="pd-logo acc-logo ${hueOf(place.name)}">${esc(place.name[0])}</div>
+        <div class="pd-title-text">
+          ${isAcct
+            ? `<div class="pd-acct pd-muted">${esc(place.industry)} · ${esc(place.region)}</div>`
+            : `<a class="pd-acct" onclick="go('account','${(findAccount(place.account) || {}).id}','objects')">${esc(place.account)}</a>`}
+          <h1>${esc(place.name)}</h1>
+        </div>
+        <div class="pd-title-actions">
+          ${ownerChip(place.owner)}
+          <button class="pd-icon-btn" title="Settings">${ICO.columns}</button>
+          <button class="pd-icon-btn" title="More">${ICO.dots}</button>
+        </div>
       </div>
-    </div>`;
+      <div class="pd-tabs-row"><div class="pd-tabs-scroll"><div class="rl-tabs">
+        ${tabs.map(([k, label]) => `<button class="rl-tab${tab === k ? ' active' : ''}" onclick="${goTab(k)}">${label}</button>`).join('')}
+        ${later.map(l => `<button class="rl-tab" disabled title="Not in this prototype">${l}</button>`).join('')}
+      </div></div></div>
+    </header>`;
 
-  if(tab !== 'objects') return head + `<div class="co-scroll">
-    <div class="co-card"><div style="padding:26px 20px;color:var(--muted-foreground)">
-      The ${isAcct ? 'account' : 'project'} overview is not part of this prototype. The Objects tab is.
-    </div></div></div>`;
+  if(tab !== 'objects') return head + `<main class="pd-body">
+    <div class="pd-card pd-pad pd-muted">The ${isAcct ? 'account' : 'project'} overview is not part of this prototype. The Objects tab is.</div>
+  </main>`;
 
-  /* Left panel: only the objects that can link here, each with how many
-     records are on this record. Zero is shown on purpose, so the first
-     one can be created from here. */
+  /* Left panel: only the objects that can reach this record, each with
+     how many sit on it. Zero is shown on purpose -- an empty object is
+     the one you most need to find in order to fill it. */
   const sel = objects.find(o => o.id === placeObj) || objects[0];
   const rows = rowsHere(sel, kind, place.name);
   const lk = placeLookup(sel, kind);
   const cols = listColumns(sel).filter(f => f.id !== lk.id);
 
-  return head + `
-    <div class="co-scroll">
+  return head + `<main class="pd-body">
       <div class="co-split">
-        <div class="co-mod">
-          ${objects.map(o => `
-            <button class="co-mod-i has-n${o.id === sel.id ? ' on' : ''}" onclick="setPlaceObj('${o.id}')">
+        <div class="pd-card co-objnav">
+          ${objects.map(o => `<button class="co-mod-i has-n${o.id === sel.id ? ' on' : ''}" onclick="setPlaceObj('${o.id}')">
               <span>${esc(o.plural)}</span>
               <span class="co-mod-n">${rowsHere(o, kind, place.name).length}</span>
             </button>`).join('')}
         </div>
 
         <div class="co-pbody">
-          <div class="co-listbar">
-            <span style="flex:1"></span>
-            <button class="rl-btn v-primary sz-md"
-              onclick="openRecordDrawer('${sel.id}', null, '${lk.id}', '${esc(place.name)}')">
-              <span class="rl-btn-label">New ${esc(sel.label.toLowerCase())}</span>${ICO.plus}</button>
-          </div>
-
-          <div class="co-card">
-            <div class="co-band"><span class="co-band-t">${esc(sel.plural)}</span>
-              <span class="co-band-n">(${rows.length})</span></div>
-            <table class="co-table">
-              <thead><tr><th style="padding-left:20px">${esc(sel.recordNameLabel)}</th>
-                ${cols.map(f => `<th>${esc(f.label)}</th>`).join('')}
-                <th class="col-menu"></th></tr></thead>
-              <tbody>
-                ${rows.length ? rows.map(rec => `
-                  <tr class="is-clickable" onclick="go('record','${sel.id}','${rec.id}')">
-                    <td style="padding-left:20px"><div class="co-fname" style="color:var(--co-blue)">${esc(rec.name)}</div></td>
-                    ${cols.map(f => `<td style="color:var(--muted-foreground)">${esc(cellText(sel, f, rec))}</td>`).join('')}
-                    <td class="col-menu"><button class="co-menu-btn"
-                      onclick="event.stopPropagation();recordMenu(event,'${sel.id}','${rec.id}')">${ICO.dots}</button></td>
-                  </tr>`).join('')
-                : `<tr><td colspan="${cols.length + 2}" style="padding:26px 20px;color:var(--muted-foreground)">
-                    No ${esc(sel.plural.toLowerCase())} on ${esc(place.name)} yet.
-                    “New ${esc(sel.label.toLowerCase())}” fills the ${isAcct ? 'Account' : 'Project'} in for you.</td></tr>`}
-              </tbody>
-            </table>
+          <div class="pd-card">
+            <div class="pd-card-head">
+              <div><div class="pd-card-title">${esc(sel.plural)}</div>
+                <div class="pd-card-sub">${rows.length} on this ${isAcct ? 'account' : 'project'}</div></div>
+              <button class="rl-btn v-primary sz-sm"
+                onclick="openRecordDrawer('${sel.id}', null, '${lk.id}', '${esc(place.name)}')">
+                <span class="rl-btn-label">New ${esc(sel.label.toLowerCase())}</span>${ICO.plus}</button>
+            </div>
+            <div class="pd-table-wrap">
+              <table class="pd-table">
+                <thead><tr><th>${esc(sel.recordNameLabel)}</th>
+                  ${cols.map(f => `<th>${esc(f.label)}</th>`).join('')}
+                  <th style="width:44px"></th></tr></thead>
+                <tbody>
+                  ${rows.length ? rows.map(rec => `<tr class="is-click" onclick="go('record','${sel.id}','${rec.id}')">
+                      <td><a>${esc(rec.name)}</a></td>
+                      ${cols.map(f => `<td>${cellText(sel, f, rec) ? esc(cellText(sel, f, rec)) : emDash}</td>`).join('')}
+                      <td><button class="co-menu-btn" onclick="event.stopPropagation();recordMenu(event,'${sel.id}','${rec.id}')">${ICO.dots}</button></td>
+                    </tr>`).join('')
+                  : `<tr><td colspan="${cols.length + 2}" class="pd-muted" style="padding:24px 16px;white-space:normal">
+                      No ${esc(sel.plural.toLowerCase())} on ${esc(place.name)} yet.
+                      “New ${esc(sel.label.toLowerCase())}” fills the ${isAcct ? 'Account' : 'Project'} in for you.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
-    </div>`;
+    </main>`;
 }
 function setPlaceObj(id){ placeObj = id; render(); }
 
