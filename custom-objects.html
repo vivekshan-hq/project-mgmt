@@ -514,11 +514,10 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 /* Capped and scrolled, so a hundred fields take the same room as six. */
 .co-pickf-list{ max-height:176px; overflow-y:auto; padding:5px; }
 .co-pickf-i{
-  display:flex; align-items:center; gap:9px; width:100%; padding:7px 9px;
+  display:block; width:100%; padding:7px 9px;
   border-radius:7px; font-size:14px; text-align:left; color:#2B313B;
 }
 .co-pickf-i:hover{ background:var(--co-rail-hover); }
-.co-pickf-i svg{ width:13px; height:13px; color:var(--muted-foreground); flex-shrink:0; }
 .co-pickf-none{ padding:14px 10px; font-size:13px; color:var(--muted-foreground); }
 /* A description is a sentence, not a value -- give it room, cap it, and
    let the title attribute carry the rest. */
@@ -5031,7 +5030,7 @@ function fdPickerFields(o, s, picks, chosen){
           <div class="co-pickf-list">
             ${shown.length ? shown.map(p => `
               <button class="co-pickf-i" onclick="fdTogglePicker('${esc(p).replace(/'/g, "\\'")}')">
-                ${ICO.plus}<span>${esc(p)}</span></button>`).join('')
+                <span>${esc(p)}</span></button>`).join('')
               : `<div class="co-pickf-none">No field matches “${esc(fdPickQ)}”.</div>`}
           </div>
         </div>`}
