@@ -567,6 +567,36 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-map-empty-ico svg{ width:19px; height:19px; }
 .co-map-empty-t{ font-size:15px; font-weight:500; }
 .co-map-empty-d{ font-size:13.5px; color:var(--muted-foreground); max-width:420px; line-height:1.55; margin-bottom:9px; }
+
+/* ── Adding one ──────────────────────────────────────────────────── */
+.sc-dialog.co-add{ max-width:560px; width:min(560px, 94vw); padding:0; gap:0; }
+.co-add-body{ padding:16px 22px 20px; border-top:1px solid var(--co-border); }
+.co-add-q{ font-size:13.5px; font-weight:500; margin:18px 0 9px; }
+.co-add-modes{ display:flex; gap:8px; }
+.co-add-mode{
+  flex:1; display:flex; align-items:center; gap:9px; padding:10px 13px;
+  border:1px solid var(--border); border-radius:var(--radius-md);
+  font-size:14px; text-align:left; background:var(--card);
+}
+.co-add-mode:hover:not(:disabled){ border-color:color-mix(in oklab, var(--co-blue) 35%, var(--border)); }
+.co-add-mode.on{
+  border-color:var(--co-blue);
+  background:color-mix(in oklab, var(--co-blue) 6%, transparent);
+}
+.co-add-mode:disabled{ opacity:.5; cursor:not-allowed; }
+.co-add-mode .co-radio{ margin-left:0; }
+/* The panel belongs to the option above it, so it points at the one
+   that is selected. */
+.co-add-panel{
+  position:relative; margin-top:10px; padding:14px 16px 4px;
+  background:var(--co-band); border-radius:var(--radius-md);
+}
+.co-add-panel::before{
+  content:''; position:absolute; top:-5px; left:52px; width:10px; height:10px;
+  background:var(--co-band); transform:rotate(45deg);
+}
+.co-add-panel.right::before{ left:auto; right:38%; }
+.co-add-panel .co-field:last-child{ margin-bottom:0; }
 /* The record logo borrows .acc-logo only for its hue, so an account is
    the same colour in the list and on its own page. */
 .pd-logo.acc-logo{ width:40px; height:40px; border-radius:var(--radius-md); font-size:16px; }
@@ -1301,11 +1331,7 @@ function mirrorValue(o, f, rec){
   if(!via) return '';
   const name = rec.values ? rec.values[via.id] : '';
   if(!name) return '';
-  const t = obj(via.settings.target);
-  if(!t) return mirrorPlaceValue(via.settings.target, name, f.settings.src);
-  const row = (t.rows || []).find(r => r.name === name);
-  const sf = t.fields.find(x => x.label === f.settings.src);
-  return row && sf ? cellText(t, sf, row) : '';
+  return mapSrcValue(via.settings.target, name, f.settings.src);
 }
 /* Accounts and projects are not custom objects, so their columns come
    from the same place the lookup picker reads them. */
@@ -2021,18 +2047,12 @@ function rdSet(fieldId, value){
    needs no copying: it is a mirror and reads through every time. */
 function applyMappings(o, lookupField, d){
   const name = d.values[lookupField.id];
-  const t = obj(lookupField.settings.target);
   (lookupField.settings.mappings || []).filter(m => m.mode === 'MAPPED').forEach(m => {
     const dest = o.fields.find(x => x.id === m.dest);
     if(!dest) return;
-    if(!name){ d.values[dest.id] = ''; return; }
-    if(t){
-      const row = (t.rows || []).find(r => r.name === name);
-      const sf = t.fields.find(x => x.label === m.src);
-      d.values[dest.id] = row && sf ? row.values[sf.id] : '';
-    }else{
-      d.values[dest.id] = mirrorPlaceValue(lookupField.settings.target, name, m.src);
-    }
+    d.values[dest.id] = name
+      ? mapSrcValue(lookupField.settings.target, name, m.src, true)
+      : '';
   });
 }
 
@@ -4844,7 +4864,7 @@ function fieldMenu(ev, objId, fieldId){
   showMenu(ev, [
     {label:'Edit field', fn:()=>openFieldDrawer(objId, fieldId)},
     ...(f && f.type === 'LOOKUP'
-      ? [{label:`Fields from ${targetLabel(f.settings.target)}`, fn:()=>openMap(objId, fieldId)}]
+      ? [{label:`${mapVerb(f)} fields from ${targetLabel(f.settings.target)}`, fn:()=>openMap(objId, fieldId)}]
       : []),
     '-',
     {label:'Delete field', danger:true, fn:()=>confirmDeleteField(objId, fieldId)},
@@ -4863,50 +4883,169 @@ function fieldMenu(ev, objId, fieldId){
      Mapped to — copied into a field of this object when the record is
                  chosen, and editable after. A line's unit price starts
                  at the catalogue price and can then be discounted. */
-let map = null;   // {objId, fieldId, rows:[{src, mode, dest}]}
+let map = null;    // {objId, fieldId, rows:[{src, mode, label, dest}]}
+let madd = null;   // the one being added, while the add step is open
+
+const mapVerb = f => (f.settings.mappings || []).length ? 'Edit' : 'Add';
+
+/* What can be fetched. The record name belongs here -- Product Name is
+   the field you most want on a line item, and leaving it out of the
+   source list was why the obvious choice was missing. */
+function mapSources(target){
+  const t = obj(target);
+  if(!t) return targetFieldLabels(target);
+  return [t.recordNameLabel, ...t.fields.filter(f => !['ROLLUP','MIRROR'].includes(f.type)).map(f => f.label), 'Created at'];
+}
+/* Accounts and projects are not custom objects, so their columns need
+   types spelled out before anything can be matched against them. */
+const PLACE_FIELD_TYPES = {
+  ACCOUNT:{'Account Owner':'USER', 'Region':'TEXT', 'Industry':'TEXT', 'Created at':'DATE'},
+  PROJECT:{'Customer':'TEXT', 'Project Owner':'USER', 'Status':'SELECT', 'Start date':'DATE', 'Created at':'DATE'},
+};
+function mapSrcType(target, label){
+  const t = obj(target);
+  if(!t) return (PLACE_FIELD_TYPES[target] || {})[label] || 'TEXT';
+  if(label === t.recordNameLabel) return t.recordNameType === 'AUTONUMBER' ? 'TEXT' : t.recordNameType;
+  if(label === 'Created at') return 'DATE';
+  const f = t.fields.find(x => x.label === label);
+  return f ? f.type : 'TEXT';
+}
+/* One field's value on the other side, however that side is shaped. */
+function mapSrcValue(target, name, src, raw){
+  const t = obj(target);
+  if(!t) return mirrorPlaceValue(target, name, src);
+  const row = (t.rows || []).find(r => r.name === name);
+  if(!row) return '';
+  if(src === t.recordNameLabel) return row.name;
+  if(src === 'Created at') return row.createdAt || '';
+  const sf = t.fields.find(x => x.label === src);
+  if(!sf) return '';
+  return raw ? row.values[sf.id] : cellText(t, sf, row);
+}
+
+/* Somewhere a fetched value can land: a field of this object that holds
+   the same kind of value. Mapping Product Name, which is text, onto a
+   date would silently store nonsense, so only text fields are offered. */
+function mapDests(objId, fieldId, srcType){
+  return obj(objId).fields.filter(x =>
+    x.id !== fieldId
+    && !['FORMULA','ROLLUP','MIRROR','LOOKUP'].includes(x.type)
+    && x.type === srcType);
+}
+/* Zoho's "Product Name 7": the suggested name steps aside rather than
+   colliding with a field that is already there. */
+function mapFreeLabel(objId, base){
+  const taken = obj(objId).fields.map(f => f.label);
+  if(!taken.includes(base)) return base;
+  let n = 2; while(taken.includes(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
 
 function openMap(objId, fieldId){
   const f = obj(objId).fields.find(x => x.id === fieldId);
   map = {objId, fieldId, rows:JSON.parse(JSON.stringify(f.settings.mappings || []))};
+  madd = null;
   mapRender();
 }
-function closeMap(){ map = null; closeDialog(); }
-function mapAdd(){
-  const src = mapFreeSources()[0];
-  if(!src) return;
-  map.rows.push({src, mode:'ADDED', dest:''});
-  mapRender();
-}
+function closeMap(){ map = null; madd = null; closeDialog(); }
 function mapDel(i){ map.rows.splice(i, 1); mapRender(); }
-function mapSet(i, k, v){
-  map.rows[i][k] = v;
-  if(k === 'mode' && v === 'ADDED') map.rows[i].dest = '';
+
+/* ── Adding one ──────────────────────────────────────────────────── */
+function mapAdd(){ madd = {src:'', mode:'ADDED', label:'', dest:''}; maddRender(); }
+function maddCancel(){ madd = null; mapRender(); }
+function maddSet(k, v){
+  madd[k] = v;
+  if(k === 'src'){ madd.label = v ? mapFreeLabel(map.objId, v) : ''; madd.dest = ''; }
+  if(k === 'mode') madd.dest = '';
+  maddRender();
+}
+function maddDone(){
+  map.rows.push(madd.mode === 'ADDED'
+    ? {src:madd.src, mode:'ADDED', label:madd.label.trim()}
+    : {src:madd.src, mode:'MAPPED', dest:madd.dest});
+  madd = null;
   mapRender();
-}
-/* Source fields not already spoken for by another row. */
-function mapFreeSources(skip){
-  const f = obj(map.objId).fields.find(x => x.id === map.fieldId);
-  const taken = map.rows.filter((_, i) => i !== skip).map(r => r.src);
-  return targetFieldLabels(f.settings.target)
-    .filter(l => l !== 'Created at' && !taken.includes(l));
-}
-/* Somewhere to put a copied value: a plain field of this object that is
-   not computed and is not the lookup doing the fetching. */
-function mapDests(objId, fieldId){
-  return obj(objId).fields.filter(x =>
-    x.id !== fieldId && !['FORMULA','ROLLUP','MIRROR','LOOKUP'].includes(x.type));
 }
 
+function maddRender(){
+  const o = obj(map.objId), f = o.fields.find(x => x.id === map.fieldId);
+  const name = targetLabel(f.settings.target);
+  const taken = map.rows.map(r => r.src);
+  const sources = mapSources(f.settings.target).filter(l => !taken.includes(l));
+  const srcType = madd.src ? mapSrcType(f.settings.target, madd.src) : null;
+  const dests = madd.src ? mapDests(map.objId, map.fieldId, srcType) : [];
+  const ready = madd.src && (madd.mode === 'ADDED' ? madd.label.trim() : madd.dest);
+
+  document.getElementById('dialog-host').innerHTML = `
+    <div class="sc-dialog-overlay" onclick="if(event.target===this) maddCancel()">
+      <div class="sc-dialog co-add" role="dialog" aria-modal="true">
+        <div class="co-pick-head">
+          <div class="sc-dialog-title">Add a field from ${esc(name)}</div>
+          <button class="rl-drawer-close" onclick="maddCancel()" aria-label="Close">${ICO.x}</button>
+        </div>
+
+        <div class="co-add-body">
+          ${field(`Field in ${esc(name)}`, true,
+            `<select class="co-input" onchange="maddSet('src', this.value)">
+              <option value="">None</option>
+              ${sources.map(l => `<option ${l === madd.src ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+            </select>`,
+            madd.src ? `${esc(TYPES[srcType] ? TYPES[srcType].label : srcType)} field.` : '')}
+
+          <div class="co-add-q">How should the value relate to ${esc(o.plural.toLowerCase())}?</div>
+          <div class="co-add-modes">
+            ${[['ADDED','Add as new field'], ['MAPPED','Map with existing fields']].map(([k, l]) => `
+              <button class="co-add-mode${madd.mode === k ? ' on' : ''}" onclick="maddSet('mode','${k}')" ${madd.src ? '' : 'disabled'}>
+                <span class="co-radio${madd.mode === k ? ' on' : ''}"></span>${l}</button>`).join('')}
+          </div>
+
+          <div class="co-add-panel${madd.mode === 'MAPPED' ? ' right' : ''}">
+            ${madd.mode === 'ADDED'
+              ? field('Name the new field', true,
+                  `<input class="co-input" value="${esc(madd.label)}" placeholder="Field name"
+                    ${madd.src ? '' : 'disabled'} oninput="madd.label = this.value; maddReady()">`,
+                  'It shows the live value and cannot be typed into.')
+              : field('Field it maps to', true,
+                  `<select class="co-input" onchange="maddSet('dest', this.value)" ${dests.length ? '' : 'disabled'}>
+                    <option value="">None</option>
+                    ${dests.map(x => `<option value="${x.id}" ${x.id === madd.dest ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
+                  </select>`,
+                  !madd.src ? 'Choose a field first.'
+                    : dests.length ? `Filled in when a ${esc(name.toLowerCase())} is chosen, and editable after.`
+                    : `${esc(o.label)} has no ${esc((TYPES[srcType] || {}).label || srcType).toLowerCase()} field to map onto.`)}
+          </div>
+        </div>
+
+        <div class="co-pick-foot">
+          <span class="co-pick-sel"></span>
+          <button class="rl-btn v-outline sz-md" onclick="maddCancel()"><span class="rl-btn-label">Cancel</span></button>
+          <button class="rl-btn v-primary sz-md" id="madd-ok" onclick="maddDone()" ${ready ? '' : 'disabled'}>
+            <span class="rl-btn-label">Done</span></button>
+        </div>
+      </div>
+    </div>`;
+}
+/* Typing a name should enable Done without re-rendering the input and
+   throwing the caret to the end. */
+function maddReady(){
+  const ok = document.getElementById('madd-ok');
+  if(ok) ok.disabled = !(madd.src && (madd.mode === 'ADDED' ? madd.label.trim() : madd.dest));
+}
+
+/* ── The list ────────────────────────────────────────────────────── */
 function mapRender(){
   const o = obj(map.objId), f = o.fields.find(x => x.id === map.fieldId);
   const name = targetLabel(f.settings.target);
-  const more = mapFreeSources().length > 0;
+  const more = mapSources(f.settings.target).some(l => !map.rows.map(r => r.src).includes(l));
+  const destLabel = m => m.mode === 'ADDED'
+    ? `${esc(m.label || m.src)} <span class="co-ro-tag">New</span>`
+    : esc(((o.fields.find(x => x.id === m.dest)) || {}).label || '—');
 
   document.getElementById('dialog-host').innerHTML = `
     <div class="sc-dialog-overlay" onclick="if(event.target===this) closeMap()">
       <div class="sc-dialog co-pick" role="dialog" aria-modal="true">
         <div class="co-pick-head">
-          <div class="sc-dialog-title">Fields from ${esc(name)}</div>
+          <div class="sc-dialog-title">${mapVerb(f)} fields from ${esc(name)}</div>
           <button class="rl-drawer-close" onclick="closeMap()" aria-label="Close">${ICO.x}</button>
         </div>
         <div class="co-pick-bar">
@@ -4921,29 +5060,15 @@ function mapRender(){
           <table class="co-table co-map-table">
             <thead><tr>
               <th style="padding-left:22px">Field in ${esc(name)}</th>
-              <th style="width:150px">Relation</th>
+              <th style="width:170px">Relation</th>
               <th>Field in ${esc(o.label)}</th>
               <th class="col-menu"></th>
             </tr></thead>
             <tbody>
               ${map.rows.map((m, i) => `<tr>
-                <td style="padding-left:22px">
-                  <select class="co-input" onchange="mapSet(${i},'src',this.value)">
-                    ${mapFreeSources(i).concat(m.src).sort().filter((x, j, a) => a.indexOf(x) === j)
-                      .map(l => `<option ${l === m.src ? 'selected' : ''}>${esc(l)}</option>`).join('')}
-                  </select></td>
-                <td>
-                  <select class="co-input" onchange="mapSet(${i},'mode',this.value)">
-                    <option value="ADDED" ${m.mode === 'ADDED' ? 'selected' : ''}>Added as</option>
-                    <option value="MAPPED" ${m.mode === 'MAPPED' ? 'selected' : ''}>Mapped to</option>
-                  </select></td>
-                <td>${m.mode === 'ADDED'
-                  ? `<span class="co-map-new">${esc(m.src)} <span class="co-ro-tag">New</span></span>`
-                  : `<select class="co-input" onchange="mapSet(${i},'dest',this.value)">
-                      <option value="">Choose a field…</option>
-                      ${mapDests(map.objId, map.fieldId).map(x =>
-                        `<option value="${x.id}" ${x.id === m.dest ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
-                    </select>`}</td>
+                <td style="padding-left:22px">${esc(m.src)}</td>
+                <td style="color:var(--muted-foreground)">${m.mode === 'ADDED' ? 'Added as' : 'Mapped to'}</td>
+                <td>${destLabel(m)}</td>
                 <td class="col-menu"><button class="co-icon-btn" onclick="mapDel(${i})" title="Remove">${ICO.trash}</button></td>
               </tr>`).join('')}
             </tbody>
@@ -4970,8 +5095,6 @@ function mapRender(){
 
 function mapSave(){
   const o = obj(map.objId), f = o.fields.find(x => x.id === map.fieldId);
-  const bad = map.rows.find(m => m.mode === 'MAPPED' && !m.dest);
-  if(bad){ toast(`Choose where “${bad.src}” should go.`); return; }
 
   /* "Added as" owns a mirror field on this object. Rows that went away
      take their mirror with them; rows that arrived create one. */
@@ -4980,9 +5103,11 @@ function mapSave(){
     let mir = o.fields.find(x => x.type === 'MIRROR'
       && x.settings.via === f.id && x.settings.src === m.src);
     if(!mir){
-      mir = {id:uid('f'), label:m.src, type:'MIRROR', description:'', help:'',
+      mir = {id:uid('f'), label:m.label || m.src, type:'MIRROR', description:'', help:'',
              required:false, showInReports:true, settings:{via:f.id, src:m.src}};
       o.fields.push(mir);
+    }else{
+      mir.label = m.label || m.src;
     }
     m.dest = mir.id;
     keep.add(mir.id);
@@ -4997,6 +5122,7 @@ function mapSave(){
   save(); closeMap(); render();
   toast(`${o.label} now brings ${n} field${n === 1 ? '' : 's'} from ${targetLabel(f.settings.target)}.`);
 }
+
 function objectMenu(ev, id){
   const blockers = incoming(id);
   showMenu(ev, [
