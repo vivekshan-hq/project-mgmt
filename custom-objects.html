@@ -440,6 +440,12 @@ select.co-input{
   font-size:14px; line-height:1.45; color:#2B313B; text-align:left;
 }
 .co-mod-i + .co-mod-i{ margin-top:1px; }
+/* A count sits at the right edge, so the eye can run down the numbers
+   without the labels pushing them around. Zero is shown, not hidden —
+   an empty object is the one you most need to find to fill it. */
+.co-mod-i.has-n{ display:flex; align-items:center; gap:10px; }
+.co-mod-n{ margin-left:auto; font-size:13px; color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
+.co-mod-i.on .co-mod-n{ color:#11325E; }
 .co-mod-i:hover{ background:var(--co-rail-hover); }
 .co-mod-i.on{ background:var(--co-nav-active); color:#11325E; font-weight:500; }
 /* Modules this prototype does not cover keep the normal text colour —
@@ -550,7 +556,8 @@ select.co-input{
     <button class="co-rail-i" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg></button>
     <button class="co-rail-i" title="Assets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg></button>
     <button class="co-rail-i" title="Calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M16 2v5M8 2v5M3 10h18"/></svg></button>
-    <button class="co-rail-i" title="Projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
+    <button class="co-rail-i" id="rail-accounts" title="Accounts" onclick="go('accounts')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 012-2h7a2 2 0 012 2v16"/><path d="M15 9h3a2 2 0 012 2v10M2 21h20M8 7h2M8 11h2M8 15h2"/></svg></button>
+    <button class="co-rail-i" id="rail-projects" title="Projects" onclick="go('projects')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
     <button class="co-rail-i" title="Tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
     <button class="co-rail-i" id="rail-objects" title="Objects" onclick="go('objects')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/></svg></button>
     <button class="co-rail-i" title="Resources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></button>
@@ -1034,6 +1041,8 @@ const ICO = {
   pencil:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>',
   trash:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
   search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+  building:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 012-2h7a2 2 0 012 2v16"/><path d="M15 9h3a2 2 0 012 2v10M2 21h20M8 7h2M8 11h2M8 15h2"/></svg>',
+  folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
   filter:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg>',
   columns:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>',
   dash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 12h12"/></svg>',
@@ -1052,8 +1061,32 @@ const ICO = {
 
    Seeded deterministically — no Math.random — so a screenshot taken
    twice looks the same and a demo reads the same every time. ─────── */
-const ACCOUNTS = ['H&M', 'Zara', 'Uniqlo', 'Mango', 'COS'];
-const PROJECTS = ['Europe Rollout', 'APAC Phase 2', 'Store Ops Refresh', 'DC Migration'];
+/* ── Accounts and projects ────────────────────────────────────────
+   The two places a custom object can hang off. Each gets one Objects
+   tab — never one tab per object, which is the spec's decision and the
+   reason the tab bar stays readable however many objects exist.
+
+   What shows there is only the objects that can actually link here: an
+   object reaches an account through a lookup to Account, and a project
+   through a lookup to Project. Line Item has neither, so it appears on
+   neither — its link to an account runs through Sales Order, and
+   lookups to other custom objects are not followed in release 1. */
+const ACCOUNT_ROWS = [
+  {id:'acc_hm', name:'H&M',    owner:'Priya Raghavan', region:'EMEA',     industry:'Fashion retail', since:'2024-04-11'},
+  {id:'acc_za', name:'Zara',   owner:'Arjun Mehta',    region:'EMEA',     industry:'Fashion retail', since:'2025-01-23'},
+  {id:'acc_uq', name:'Uniqlo', owner:'Lena Fischer',   region:'APAC',     industry:'Fashion retail', since:'2025-06-02'},
+  {id:'acc_mg', name:'Mango',  owner:'Dan Whitfield',  region:'EMEA',     industry:'Fashion retail', since:'2026-02-09'},
+  {id:'acc_cos',name:'COS',    owner:'Sam Okafor',     region:'Americas', industry:'Fashion retail', since:'2026-05-30'},
+];
+const PROJECT_ROWS = [
+  {id:'prj_eu', name:'Europe Rollout',    account:'H&M',    owner:'Dan Whitfield',  status:'In progress', start:'2026-03-02'},
+  {id:'prj_ap', name:'APAC Phase 2',      account:'Uniqlo', owner:'Lena Fischer',   status:'In progress', start:'2026-05-18'},
+  {id:'prj_so', name:'Store Ops Refresh', account:'Zara',   owner:'Priya Raghavan', status:'Planning',    start:'2026-09-07'},
+  {id:'prj_dc', name:'DC Migration',      account:'H&M',    owner:'Sam Okafor',     status:'On hold',     start:'2026-07-20'},
+];
+
+const ACCOUNTS = ACCOUNT_ROWS.map(a => a.name);
+const PROJECTS = PROJECT_ROWS.map(p => p.name);
 const PEOPLE   = ['Priya Raghavan', 'Arjun Mehta', 'Dan Whitfield', 'Lena Fischer', 'Sam Okafor'];
 
 /* A tiny deterministic generator: same seed, same data, every load. */
@@ -1215,6 +1248,153 @@ function rollupValue(o, f, rec){
   return '$' + (nums.length ? total : 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
 }
 
+const findAccount = id => ACCOUNT_ROWS.find(a => a.id === id || a.name === id);
+const findProject = id => PROJECT_ROWS.find(p => p.id === id || p.name === id);
+
+/* The lookup an object uses to reach a place, if it has one. */
+const placeLookup = (o, target) => o.fields.find(f => f.type === 'LOOKUP' && f.settings.target === target);
+const objectsFor = target => state.objects.filter(o => placeLookup(o, target));
+const rowsHere = (o, target, name) => {
+  const lk = placeLookup(o, target);
+  return lk ? (o.rows || []).filter(r => r.values[lk.id] === name) : [];
+};
+
+/* ── Lists ───────────────────────────────────────────────────────── */
+function viewAccounts(){
+  return `
+    <div class="co-head"><div class="co-title">${ICO.building} Accounts</div></div>
+    <div class="co-scroll" style="padding-top:14px">
+      <div class="co-card">
+        <table class="co-table">
+          <thead><tr><th style="padding-left:20px">Account name (${ACCOUNT_ROWS.length})</th>
+            <th>Owner</th><th>Region</th><th>Industry</th><th>Customer since</th></tr></thead>
+          <tbody>
+            ${ACCOUNT_ROWS.map(a => `
+              <tr class="is-clickable" onclick="go('account','${a.id}','objects')">
+                <td style="padding-left:20px"><div class="co-fname" style="color:var(--co-blue)">${esc(a.name)}</div></td>
+                <td style="color:var(--muted-foreground)">${esc(a.owner)}</td>
+                <td style="color:var(--muted-foreground)">${esc(a.region)}</td>
+                <td style="color:var(--muted-foreground)">${esc(a.industry)}</td>
+                <td style="color:var(--muted-foreground)">${esc(a.since)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function viewProjects(){
+  return `
+    <div class="co-head"><div class="co-title">${ICO.folder} Projects</div></div>
+    <div class="co-scroll" style="padding-top:14px">
+      <div class="co-card">
+        <table class="co-table">
+          <thead><tr><th style="padding-left:20px">Project name (${PROJECT_ROWS.length})</th>
+            <th>Account</th><th>Owner</th><th>Status</th><th>Start date</th></tr></thead>
+          <tbody>
+            ${PROJECT_ROWS.map(pr => `
+              <tr class="is-clickable" onclick="go('project','${pr.id}','objects')">
+                <td style="padding-left:20px"><div class="co-fname" style="color:var(--co-blue)">${esc(pr.name)}</div></td>
+                <td style="color:var(--muted-foreground)">${esc(pr.account)}</td>
+                <td style="color:var(--muted-foreground)">${esc(pr.owner)}</td>
+                <td>${tag(esc(pr.status), pr.status === 'In progress' ? 'green' : pr.status === 'On hold' ? 'orange' : 'blue')}</td>
+                <td style="color:var(--muted-foreground)">${esc(pr.start)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+/* ── A place page ────────────────────────────────────────────────── */
+let placeObj = null;   // which object the Objects tab is showing
+
+function viewPlace(kind){
+  const isAcct = kind === 'ACCOUNT';
+  const place = isAcct ? findAccount(route.id) : findProject(route.id);
+  if(!place){ route.view = isAcct ? 'accounts' : 'projects'; return isAcct ? viewAccounts() : viewProjects(); }
+
+  const objects = objectsFor(kind);
+  /* The tab appears only when something can link here — the spec's
+     condition, and the reason Products never produces one. */
+  const tabs = [['overview','Overview'], ...(objects.length ? [['objects','Objects']] : [])];
+  const later = ['Team', 'Tasks', 'Documents', 'Billing'];
+  const tab = route.tab === 'objects' && objects.length ? 'objects' : 'overview';
+
+  const head = `
+    <div class="co-head">
+      <div class="co-crumb"><a onclick="go('${isAcct ? 'accounts' : 'projects'}')">${isAcct ? 'Accounts' : 'Projects'}</a>
+        <span>›</span><span>${esc(place.name)}</span></div>
+      <div class="co-title">${isAcct ? ICO.building : ICO.folder} ${esc(place.name)}</div>
+      <div class="co-desc">${isAcct
+        ? `${esc(place.industry)} · ${esc(place.region)} · owned by ${esc(place.owner)}`
+        : `${esc(place.account)} · ${esc(place.status)} · owned by ${esc(place.owner)}`}</div>
+      <div class="co-tabs">
+        ${tabs.map(([k, label]) => `<button class="co-tab${tab === k ? ' on' : ''}"
+          onclick="go('${isAcct ? 'account' : 'project'}','${place.id}','${k}')">${label}</button>`).join('')}
+        ${later.map(l => `<button class="co-tab" disabled title="Not in this prototype yet">${l}</button>`).join('')}
+      </div>
+    </div>`;
+
+  if(tab !== 'objects') return head + `<div class="co-scroll">
+    <div class="co-card"><div style="padding:26px 20px;color:var(--muted-foreground)">
+      The ${isAcct ? 'account' : 'project'} overview is not part of this prototype. The Objects tab is.
+    </div></div></div>`;
+
+  /* Left panel: only the objects that can link here, each with how many
+     records are on this record. Zero is shown on purpose, so the first
+     one can be created from here. */
+  const sel = objects.find(o => o.id === placeObj) || objects[0];
+  const rows = rowsHere(sel, kind, place.name);
+  const lk = placeLookup(sel, kind);
+  const cols = listColumns(sel).filter(f => f.id !== lk.id);
+
+  return head + `
+    <div class="co-scroll">
+      <div class="co-split">
+        <div class="co-mod">
+          ${objects.map(o => `
+            <button class="co-mod-i has-n${o.id === sel.id ? ' on' : ''}" onclick="setPlaceObj('${o.id}')">
+              <span>${esc(o.plural)}</span>
+              <span class="co-mod-n">${rowsHere(o, kind, place.name).length}</span>
+            </button>`).join('')}
+        </div>
+
+        <div class="co-pbody">
+          <div class="co-listbar">
+            <span style="flex:1"></span>
+            <button class="rl-btn v-primary sz-md"
+              onclick="openRecordDrawer('${sel.id}', null, '${lk.id}', '${esc(place.name)}')">
+              <span class="rl-btn-label">New ${esc(sel.label.toLowerCase())}</span>${ICO.plus}</button>
+          </div>
+
+          <div class="co-card">
+            <div class="co-band"><span class="co-band-t">${esc(sel.plural)}</span>
+              <span class="co-band-n">(${rows.length})</span></div>
+            <table class="co-table">
+              <thead><tr><th style="padding-left:20px">${esc(sel.recordNameLabel)}</th>
+                ${cols.map(f => `<th>${esc(f.label)}</th>`).join('')}
+                <th class="col-menu"></th></tr></thead>
+              <tbody>
+                ${rows.length ? rows.map(rec => `
+                  <tr class="is-clickable" onclick="go('record','${sel.id}','${rec.id}')">
+                    <td style="padding-left:20px"><div class="co-fname" style="color:var(--co-blue)">${esc(rec.name)}</div></td>
+                    ${cols.map(f => `<td style="color:var(--muted-foreground)">${esc(cellText(sel, f, rec))}</td>`).join('')}
+                    <td class="col-menu"><button class="co-menu-btn"
+                      onclick="event.stopPropagation();recordMenu(event,'${sel.id}','${rec.id}')">${ICO.dots}</button></td>
+                  </tr>`).join('')
+                : `<tr><td colspan="${cols.length + 2}" style="padding:26px 20px;color:var(--muted-foreground)">
+                    No ${esc(sel.plural.toLowerCase())} on ${esc(place.name)} yet.
+                    “New ${esc(sel.label.toLowerCase())}” fills the ${isAcct ? 'Account' : 'Project'} in for you.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+function setPlaceObj(id){ placeObj = id; render(); }
+
 /* ══ Objects — the product side ═════════════════════════════════════
    One Objects entry in the rail, never one per object. The page is the
    project List tab: objects down the left with search, the selected
@@ -1305,6 +1485,18 @@ const activeFilterCount = o => {
   return st.view === 'all' ? st.filter.rows.length : 0;
 };
 
+/* The spec's default columns: key lookups and the choice fields that
+   say where a record stands, not whichever fields happen to be first.
+   A sync key like Salesforce Opportunity ID is not a column anyone
+   scans. */
+function listColumns(o){
+  const rank = f => ['LOOKUP','SELECT','USER'].includes(f.type) ? 0
+    : ['CURRENCY','DATE','ROLLUP','NUMBER','PERCENT'].includes(f.type) ? 1 : 2;
+  return o.fields.filter(f => !['MULTILINE','FORMULA'].includes(f.type))
+    .map((f, i) => ({f, i})).sort((a, b) => rank(a.f) - rank(b.f) || a.i - b.i)
+    .slice(0, 5).sort((a, b) => a.i - b.i).map(x => x.f);
+}
+
 /* ── The Objects page ────────────────────────────────────────────── */
 function viewObjects(){
   const list = state.objects;
@@ -1315,15 +1507,7 @@ function viewObjects(){
   const rows = visibleRows(o);
   const nFilters = activeFilterCount(o);
 
-  /* The spec's default columns: key lookups and the choice fields that
-     say where a record stands, not whichever fields happen to be first.
-     A sync key like Salesforce Opportunity ID is not a column anyone
-     scans. */
-  const rank = f => ['LOOKUP','SELECT','USER'].includes(f.type) ? 0
-    : ['CURRENCY','DATE','ROLLUP','NUMBER','PERCENT'].includes(f.type) ? 1 : 2;
-  const cols = o.fields.filter(f => !['MULTILINE','FORMULA'].includes(f.type))
-    .map((f, i) => ({f, i})).sort((a, b) => rank(a.f) - rank(b.f) || a.i - b.i)
-    .slice(0, 5).sort((a, b) => a.i - b.i).map(x => x.f);
+  const cols = listColumns(o);
 
   const grouped = () => {
     if(!st.group) return [{label:null, rows}];
@@ -1681,9 +1865,14 @@ function rdSave(){
    whichever one the route is in. The rail decides. ───────────────── */
 function renderSidebar(){
   const el = document.getElementById('side');
-  if(el) el.innerHTML = inObjects() ? sidebarObjects() : sidebarSettings();
-  const rail = document.getElementById('rail-objects');
-  if(rail) rail.classList.toggle('on', inObjects());
+  if(el) el.innerHTML = inPlaces() ? '' : inObjects() ? sidebarObjects() : sidebarSettings();
+  const side = document.querySelector('.co-side');
+  if(side) side.style.display = inPlaces() ? 'none' : '';
+  [['rail-objects', inObjects()], ['rail-accounts', ['accounts','account'].includes(route.view)],
+   ['rail-projects', ['projects','project'].includes(route.view)]].forEach(([id, on]) => {
+    const el2 = document.getElementById(id);
+    if(el2) el2.classList.toggle('on', on);
+  });
 }
 
 /* Every object the user can view, alphabetical, with a search box, and
@@ -1756,7 +1945,11 @@ function sidebarSettings(){ return `
 function render(){
   const main = document.getElementById('main');
   main.innerHTML =
-      route.view === 'objects' ? viewObjects()
+      route.view === 'accounts' ? viewAccounts()
+    : route.view === 'projects' ? viewProjects()
+    : route.view === 'account'  ? viewPlace('ACCOUNT')
+    : route.view === 'project'  ? viewPlace('PROJECT')
+    : route.view === 'objects' ? viewObjects()
     : route.view === 'record'  ? viewRecord()
     : route.view === 'perms'   ? viewPerms()
     : route.view === 'permset' ? viewPermSet()
@@ -1778,6 +1971,7 @@ function go(view, id, tab){
 /* Objects is a product surface, Settings a configuration one, so the
    left panel is whichever the route is in. */
 const inObjects = () => route.view === 'objects' || route.view === 'record';
+const inPlaces = () => ['accounts','account','projects','project'].includes(route.view);
 
 const ICO_GRIP = '<span class="co-grip">⠿</span>';
 const ICO_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M9 18l6-6-6-6"/></svg>';
