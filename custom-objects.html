@@ -488,6 +488,66 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    how the kit's own projects table shows it. */
 .co-dotstat{ display:inline-flex; align-items:center; gap:8px; }
 .co-dotstat i{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+/* ══ Lookup field ════════════════════════════════════════════════════
+   One control, two parts: the value, and the mark that says this field
+   points at a record elsewhere. The mark is the same glyph the type
+   picker shows for Lookup, so it is recognisable from the moment the
+   field is created. */
+.co-lk{
+  display:flex; align-items:stretch; width:100%;
+  border:1px solid var(--border); border-radius:var(--radius-md);
+  background:var(--card); overflow:hidden; transition:border-color 120ms, box-shadow 120ms;
+}
+.co-lk:focus-within, .co-lk:hover{ border-color:color-mix(in oklab, var(--co-blue) 35%, var(--border)); }
+.co-lk-val{
+  flex:1; min-width:0; text-align:left; padding:0 12px; height:34px;
+  font-size:14px; color:var(--foreground); cursor:pointer;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.co-lk-ph{ color:var(--muted-foreground); }
+.co-lk-x{
+  width:28px; display:grid; place-items:center; color:var(--muted-foreground); flex-shrink:0;
+}
+.co-lk-x:hover{ color:var(--foreground); }
+.co-lk-x svg{ width:13px; height:13px; }
+/* The indicator. Tinted, with its own left edge, so it reads as a way
+   in rather than as part of the text box. */
+.co-lk-btn{
+  width:36px; flex-shrink:0; display:grid; place-items:center;
+  border-left:1px solid var(--border);
+  background:color-mix(in oklab, var(--co-blue) 7%, transparent);
+  color:var(--co-blue);
+}
+.co-lk-btn:hover{ background:color-mix(in oklab, var(--co-blue) 14%, transparent); }
+.co-lk-btn svg{ width:15px; height:15px; }
+
+/* ══ Record picker ══════════════════════════════════════════════════ */
+.sc-dialog.co-pick{ max-width:880px; width:min(880px, 94vw); padding:0; gap:0; }
+.co-pick-head{ display:flex; align-items:flex-start; gap:12px; padding:20px 22px 0; }
+.co-pick-head .sc-dialog-title{ flex:1; font-size:18px; }
+.co-pick-bar{ display:flex; align-items:center; gap:12px; padding:14px 22px 16px; }
+.co-pick-search{ position:relative; flex:1; max-width:420px; }
+.co-pick-search svg{
+  position:absolute; left:11px; top:50%; transform:translateY(-50%);
+  width:15px; height:15px; color:var(--muted-foreground); pointer-events:none;
+}
+.co-pick-search .co-input{ padding-left:34px; }
+.co-pick-wrap{ max-height:46vh; overflow-y:auto; border-top:1px solid var(--co-border); }
+.co-pick-table thead th{ position:sticky; top:0; z-index:2; white-space:nowrap; }
+.co-pick-table td{ white-space:nowrap; }
+.co-pick-table tbody tr.on td{ background:color-mix(in oklab, var(--co-blue) 7%, transparent); }
+.co-pick-name{ color:var(--co-blue); }
+.co-radio{
+  width:15px; height:15px; border-radius:50%; border:1.5px solid var(--border);
+  display:inline-grid; place-items:center; margin-left:8px;
+}
+.co-radio.on{ border-color:var(--co-blue); border-width:4.5px; }
+.co-pick-foot{
+  display:flex; align-items:center; gap:10px;
+  padding:14px 22px; border-top:1px solid var(--co-border);
+}
+.co-pick-sel{ flex:1; font-size:13px; color:var(--muted-foreground); }
 /* The record logo borrows .acc-logo only for its hue, so an account is
    the same colour in the list and on its own page. */
 .pd-logo.acc-logo{ width:40px; height:40px; border-radius:var(--radius-md); font-size:16px; }
@@ -604,7 +664,7 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
     <button class="co-rail-i" id="rail-accounts" title="Accounts" onclick="go('accounts')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 012-2h7a2 2 0 012 2v16"/><path d="M15 9h3a2 2 0 012 2v10M2 21h20M8 7h2M8 11h2M8 15h2"/></svg></button>
     <button class="co-rail-i" id="rail-projects" title="Projects" onclick="go('projects')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
     <button class="co-rail-i" title="Tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
-    <button class="co-rail-i" id="rail-objects" title="Objects" onclick="go('objects')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/></svg></button>
+    <button class="co-rail-i" id="rail-objects" title="Custom objects" onclick="go('objects')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/></svg></button>
     <button class="co-rail-i" title="Resources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></button>
     <button class="co-rail-i" title="Apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
     <button class="co-rail-i" title="Agents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></button>
@@ -734,7 +794,7 @@ function seed(){
         {id:'so_proj', label:'Project', type:'LOOKUP',
          description:'Set when delivery creates the project.', help:'', required:false, showInReports:true,
          settings:{target:'PROJECT', relatedListLabel:'Sales Orders', onDelete:'CLEAR',
-           pickerFields:['Account','Created at']}},
+           pickerFields:['Customer','Status']}},
         {id:'so_total', label:'Total Sales Value', type:'ROLLUP',
          description:'Sum of every live line on this order.', help:'', showInReports:true,
          settings:{child:'li', childLookup:'li_so', fn:'SUM', aggField:'li_net',
@@ -1415,7 +1475,7 @@ function viewPlace(kind){
   /* The tab appears only when something can link here -- the spec's
      condition, and the reason a workspace with no such object never
      grows one. */
-  const tabs = [['overview', 'Overview'], ...(objects.length ? [['objects', 'Objects']] : [])];
+  const tabs = [['overview', 'Overview'], ...(objects.length ? [['objects', 'Custom Objects']] : [])];
   const later = ['Team', 'Tasks', 'Documents', 'Billing'];
   const tab = route.tab === 'objects' && objects.length ? 'objects' : 'overview';
   const goTab = k => `go('${isAcct ? 'account' : 'project'}','${place.id}','${k}')`;
@@ -1876,14 +1936,21 @@ function rdInput(o, f){
         <option value="">—</option>
         ${PEOPLE.map(p => `<option ${v === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
       </select>`;
+  /* A lookup is not a dropdown. A dropdown says "here are the values";
+     a lookup points at a record on another object, and the thing it
+     points at has its own columns you need to see to pick the right
+     one. So the field carries the lookup mark, and the mark opens the
+     target's records -- which is also how Zoho and Salesforce draw it. */
   if(f.type === 'LOOKUP'){
-    const t = f.settings.target;
-    const options = t === 'ACCOUNT' ? ACCOUNTS : t === 'PROJECT' ? PROJECTS
-      : ((obj(t) || {}).rows || []).map(x => x.name);
-    return `<select class="co-input" onchange="${set}">
-        <option value="">—</option>
-        ${options.map(x => `<option ${v === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
-      </select>`;
+    const name = targetLabel(f.settings.target);
+    return `<div class="co-lk">
+        <button class="co-lk-val" onclick="openPicker('${f.id}')">
+          ${v ? esc(v) : `<span class="co-lk-ph">Search ${esc(name.toLowerCase())}…</span>`}
+        </button>
+        ${v ? `<button class="co-lk-x" onclick="rdSet('${f.id}','')" title="Clear">${ICO.x}</button>` : ''}
+        <button class="co-lk-btn" onclick="openPicker('${f.id}')"
+          title="Choose a ${esc(name.toLowerCase())}">${TYPE_ICON.LOOKUP}</button>
+      </div>`;
   }
   if(f.type === 'MULTILINE')
     return `<textarea class="co-input" rows="2" oninput="${set}">${esc(v || '')}</textarea>`;
@@ -1918,6 +1985,111 @@ function rdRender(){
 }
 
 function rdSet(fieldId, value){ rd.d.values[fieldId] = value; rd.ruleErrors = []; rdRender(); }
+
+/* ══ Lookup picker ═══════════════════════════════════════════════════
+   The list of records on the other side of a lookup, with the columns
+   that lookup was configured to show -- settings.pickerFields, which
+   exists precisely so the chooser shows what tells two records apart.
+   Record Name alone rarely does: three rows called "Product 1/2/3" are
+   only distinguishable by their code and price. */
+function pickRows(target){
+  if(target === 'ACCOUNT') return ACCOUNT_ROWS.map(a => ({name:a.name, cells:{
+    'Account Owner':a.owner, 'Region':a.region, 'Industry':a.industry, 'Created at':a.since}}));
+  if(target === 'PROJECT') return PROJECT_ROWS.map(x => ({name:x.name, cells:{
+    'Customer':x.account, 'Project Owner':x.owner, 'Status':x.status,
+    'Start date':x.start, 'Created at':x.start}}));
+  const t = obj(target); if(!t) return [];
+  return (t.rows || []).map(r => ({name:r.name, cells:Object.assign(
+    {'Created at':r.createdAt}, ...t.fields.map(f => ({[f.label]:cellText(t, f, r)})))}));
+}
+
+let pk = null;   // {fieldId, q, sel}
+function openPicker(fieldId){
+  const o = obj(rd.objId), f = o.fields.find(x => x.id === fieldId);
+  pk = {fieldId, target:f.settings.target, q:'', sel:rd.d.values[fieldId] || ''};
+  pickRender();
+}
+function closePicker(){ pk = null; closeDialog(); }
+function pickSet(name){ pk.sel = name; pickRender(); }
+function pickQ(q){ pk.q = q; pickRender(); }
+function pickApply(){
+  const id = pk.fieldId, v = pk.sel;
+  closePicker();
+  rdSet(id, v);
+}
+
+function pickRender(){
+  const o = obj(rd.objId), f = o.fields.find(x => x.id === pk.fieldId);
+  const name = targetLabel(pk.target);
+  const known = targetFieldLabels(pk.target);
+  const cols = (f.settings.pickerFields || []).filter(c => known.includes(c)).slice(0, 3);
+  const all = pickRows(pk.target);
+  const q = pk.q.trim().toLowerCase();
+  const rows = q ? all.filter(r => r.name.toLowerCase().includes(q)
+    || cols.some(c => String(r.cells[c] || '').toLowerCase().includes(q))) : all;
+  /* Only custom objects can be created from here -- this prototype has
+     no flow for making an account or a project. */
+  const canAdd = !['ACCOUNT','PROJECT'].includes(pk.target);
+
+  document.getElementById('dialog-host').innerHTML = `
+    <div class="sc-dialog-overlay" onclick="if(event.target===this) closePicker()">
+      <div class="sc-dialog co-pick" role="dialog" aria-modal="true" aria-label="Choose ${esc(name)}">
+        <div class="co-pick-head">
+          <div class="sc-dialog-title">Choose ${esc(name)}</div>
+          <button class="rl-drawer-close" onclick="closePicker()" aria-label="Close">${ICO.x}</button>
+        </div>
+        <div class="co-pick-bar">
+          <div class="co-pick-search">${ICO.search}
+            <input class="co-input" placeholder="Search by ${esc(f.settings.recordNameHint || (obj(pk.target) || {}).recordNameLabel || name + ' name')}"
+              value="${esc(pk.q)}" oninput="pickQ(this.value)" autofocus></div>
+          ${canAdd ? `<button class="rl-btn v-outline sz-md" onclick="pickNew()">
+            ${ICO.plus}<span class="rl-btn-label">New ${esc(name.toLowerCase())}</span></button>` : ''}
+        </div>
+        <div class="co-pick-wrap">
+          <table class="co-table co-pick-table">
+            <thead><tr><th style="width:44px"></th>
+              <th>${esc((obj(pk.target) || {}).recordNameLabel || name + ' name')}</th>
+              ${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${rows.length ? rows.map(r => `
+                <tr class="is-clickable${pk.sel === r.name ? ' on' : ''}" onclick="pickSet('${esc(r.name).replace(/'/g, "\\'")}')">
+                  <td><span class="co-radio${pk.sel === r.name ? ' on' : ''}"></span></td>
+                  <td><span class="co-pick-name">${esc(r.name)}</span></td>
+                  ${cols.map(c => `<td style="color:var(--muted-foreground)">${esc(r.cells[c] || '') || '—'}</td>`).join('')}
+                </tr>`).join('')
+              : `<tr><td colspan="${cols.length + 2}" style="padding:26px 16px;color:var(--muted-foreground)">
+                  No ${esc(name.toLowerCase())} matches “${esc(pk.q)}”.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        <div class="co-pick-foot">
+          <span class="co-pick-sel">${pk.sel ? `Selected ${esc(name.toLowerCase())}: <b>${esc(pk.sel)}</b>` : 'Nothing selected yet'}</span>
+          <button class="rl-btn v-outline sz-md" onclick="closePicker()"><span class="rl-btn-label">Cancel</span></button>
+          <button class="rl-btn v-primary sz-md" onclick="pickApply()" ${pk.sel ? '' : 'disabled'}>
+            <span class="rl-btn-label">Select</span></button>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* Creating the record you meant to pick, without losing the one you
+   were already filling in: the half-finished record is set aside, the
+   target's drawer opens, and on create we come back with it chosen. */
+let rdStack = [];
+function pickNew(){
+  const target = pk.target, fieldId = pk.fieldId;
+  rdStack.push({rd:JSON.parse(JSON.stringify(rd)), fieldId});
+  closePicker();
+  openRecordDrawer(target);
+}
+function rdResume(createdName){
+  const prev = rdStack.pop();
+  rd = prev.rd;
+  rd.d.values[prev.fieldId] = createdName;
+  rd.ruleErrors = [];
+  drawerKey = null;
+  rdRender();
+}
 function rdToggle(fieldId, label){
   const cur = Array.isArray(rd.d.values[fieldId]) ? rd.d.values[fieldId] : [];
   rd.d.values[fieldId] = cur.includes(label) ? cur.filter(x => x !== label) : [...cur, label];
@@ -1956,6 +2128,7 @@ function rdSave(){
     d.id = uid('rec');
     (o.rows || (o.rows = [])).push(d);
     toast(`${d.name} created.`);
+    if(rdStack.length){ save(); render(); rdResume(d.name); return; }
   }
   save(); closeDrawer(); render();
 }
@@ -1984,8 +2157,8 @@ function sidebarObjects(){
   const list = state.objects.slice().sort((a, b) => a.plural.localeCompare(b.plural))
     .filter(o => !objQ || o.plural.toLowerCase().includes(objQ.toLowerCase()));
   return `
-    <div class="co-side-title">Objects</div>
-    <div class="co-side-search"><input class="co-input co-search" placeholder="Search objects"
+    <div class="co-side-title">Custom objects</div>
+    <div class="co-side-search"><input class="co-input co-search" placeholder="Search custom objects"
       value="${esc(objQ)}" oninput="setObjQ(this.value)"></div>
     <div class="co-nav">
       ${list.length ? list.map(o => `
