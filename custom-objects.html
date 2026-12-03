@@ -491,6 +491,9 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    how the kit's own projects table shows it. */
 .co-dotstat{ display:inline-flex; align-items:center; gap:8px; }
 .co-dotstat i{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+/* A description is a sentence, not a value -- give it room, cap it, and
+   let the title attribute carry the rest. */
+.co-table td.co-desc-cell{ max-width:460px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* ══ Lookup field ════════════════════════════════════════════════════
    One control, two parts: the value, and the mark that says this field
@@ -2342,7 +2345,6 @@ function viewList(){
   }
 
   const rows = os.map(o => {
-    const nLookups = o.fields.filter(f => f.type === 'LOOKUP').length;
     return `<tr class="is-clickable" onclick="go('object','${o.id}','fields')">
       <td class="col-grip">${ICO_GRIP}</td>
       <td>
@@ -2352,8 +2354,7 @@ function viewList(){
         <span class="co-type">${typeIcon(o.recordNameType === 'AUTONUMBER' ? 'AUTONUMBER' : 'TEXT')}${esc(o.recordNameLabel)}</span>
         ${o.recordNameType === 'AUTONUMBER' ? ' ' + tag(esc(o.autoFormat), '', 'sm') : ''}
       </td>
-      <td class="num" style="color:var(--muted-foreground)">${o.fields.length}${nLookups ? ' ' + tag(nLookups + '&nbsp;↗', 'purple', 'sm', nLookups + ' lookup field' + (nLookups>1?'s':'')) : ''}</td>
-      <td class="num" style="color:var(--muted-foreground)">${(o.rows||[]).length.toLocaleString()}</td>
+      <td class="co-desc-cell" style="color:var(--muted-foreground)" title="${esc(o.description || '')}">${esc(o.description || '') || '—'}</td>
       <td style="color:var(--muted-foreground)">${esc(o.updated)}</td>
       <td class="col-menu"><button class="co-menu-btn" onclick="event.stopPropagation();objectMenu(event,'${o.id}')" aria-label="More">${ICO.dots}</button></td>
     </tr>`;
@@ -2368,7 +2369,7 @@ function viewList(){
       <table class="co-table">
         <thead><tr>
           <th class="col-grip"></th><th>Object</th><th>Record name</th>
-          <th class="num">Fields</th><th class="num">Records</th><th>Last updated</th><th class="col-menu"></th>
+          <th>Description</th><th>Last updated</th><th class="col-menu"></th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
