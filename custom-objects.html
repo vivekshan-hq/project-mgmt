@@ -468,6 +468,9 @@ select.co-input{
 .co-mod-i.has-n{ display:flex; align-items:center; gap:10px; }
 .co-mod-n{ margin-left:auto; font-size:13px; color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
 .co-mod-i.on .co-mod-n{ color:#11325E; }
+/* An object that reaches this record through another one says so, so
+   the count is not a mystery. */
+.co-via{ display:block; font-size:11.5px; color:var(--muted-foreground); font-weight:400; margin-top:1px; }
 
 /* ── Hosting the kit's page styles ───────────────────────────────
    ds/rl/accounts.css, projects.css and project-details.css are
@@ -1303,11 +1306,45 @@ const findProject = id => PROJECT_ROWS.find(p => p.id === id || p.name === id);
 
 /* The lookup an object uses to reach a place, if it has one. */
 const placeLookup = (o, target) => o.fields.find(f => f.type === 'LOOKUP' && f.settings.target === target);
-const objectsFor = target => state.objects.filter(o => placeLookup(o, target));
-const rowsHere = (o, target, name) => {
-  const lk = placeLookup(o, target);
-  return lk ? (o.rows || []).filter(r => r.values[lk.id] === name) : [];
-};
+
+/* How an object reaches an account or a project. Either it points
+   straight at one, or it points at a custom object that does -- a line
+   item has no Account field, but it belongs to a sales order, and that
+   order belongs to an account. Only following the direct link hid every
+   line item on the account it plainly belongs to.
+
+   Returns the chain of lookups to walk, nearest first, or null when
+   there is no way through: a product is a catalogue entry and belongs
+   to no account at all. */
+function placePath(o, target, seen){
+  seen = seen || new Set();
+  if(seen.has(o.id)) return null;      // lookups may point in circles
+  seen.add(o.id);
+  const direct = placeLookup(o, target);
+  if(direct) return [{obj:o, field:direct}];
+  for(const f of o.fields){
+    if(f.type !== 'LOOKUP' || !obj(f.settings.target)) continue;
+    const rest = placePath(obj(f.settings.target), target, seen);
+    if(rest) return [{obj:o, field:f}, ...rest];
+  }
+  return null;
+}
+const objectsFor = target => state.objects.filter(o => placePath(o, target));
+
+/* Walk the chain from the far end: the records on this account, then
+   the records that point at those, and so on back to the object asked
+   about. */
+function rowsHere(o, target, name){
+  const path = placePath(o, target);
+  if(!path) return [];
+  const last = path[path.length - 1];
+  let rows = (last.obj.rows || []).filter(r => r.values[last.field.id] === name);
+  for(let i = path.length - 2; i >= 0; i--){
+    const names = new Set(rows.map(r => r.name));
+    rows = (path[i].obj.rows || []).filter(r => names.has(r.values[path[i].field.id]));
+  }
+  return rows;
+}
 
 /* ── Lists ───────────────────────────────────────────────────────
    Accounts and Projects are screens the design system already draws,
@@ -1454,15 +1491,19 @@ function viewPlace(kind){
   const sel = objects.find(o => o.id === placeObj) || objects[0];
   const rows = rowsHere(sel, kind, place.name);
   const lk = placeLookup(sel, kind);
-  const cols = listColumns(sel).filter(f => f.id !== lk.id);
+  const cols = listColumns(sel).filter(f => !lk || f.id !== lk.id);
 
   return head + `<main class="pd-body">
       <div class="co-split">
         <div class="pd-card co-objnav">
-          ${objects.map(o => `<button class="co-mod-i has-n${o.id === sel.id ? ' on' : ''}" onclick="setPlaceObj('${o.id}')">
-              <span>${esc(o.plural)}</span>
+          ${objects.map(o => {
+            const via = placePath(o, kind);
+            return `<button class="co-mod-i has-n${o.id === sel.id ? ' on' : ''}" onclick="setPlaceObj('${o.id}')">
+              <span>${esc(o.plural)}${via.length > 1
+                ? `<span class="co-via">via ${esc(via[1].obj.label)}</span>` : ''}</span>
               <span class="co-mod-n">${rowsHere(o, kind, place.name).length}</span>
-            </button>`).join('')}
+            </button>`;
+          }).join('')}
         </div>
 
         <div class="co-pbody">
@@ -1470,9 +1511,12 @@ function viewPlace(kind){
             <div class="pd-card-head">
               <div><div class="pd-card-title">${esc(sel.plural)}</div>
                 <div class="pd-card-sub">${rows.length} on this ${isAcct ? 'account' : 'project'}</div></div>
-              <button class="rl-btn v-primary sz-sm"
+              ${lk ? `<button class="rl-btn v-primary sz-sm"
                 onclick="openRecordDrawer('${sel.id}', null, '${lk.id}', '${esc(place.name)}')">
-                <span class="rl-btn-label">New ${esc(sel.label.toLowerCase())}</span>${ICO.plus}</button>
+                <span class="rl-btn-label">New ${esc(sel.label.toLowerCase())}</span>${ICO.plus}</button>`
+              /* Nothing to pre-fill: the link runs through another
+                 object, so the record is added from its parent. */
+              : ''}
             </div>
             <div class="pd-table-wrap">
               <table class="pd-table">
@@ -1486,8 +1530,9 @@ function viewPlace(kind){
                       <td><button class="co-menu-btn" onclick="event.stopPropagation();recordMenu(event,'${sel.id}','${rec.id}')">${ICO.dots}</button></td>
                     </tr>`).join('')
                   : `<tr><td colspan="${cols.length + 2}" class="pd-muted" style="padding:24px 16px;white-space:normal">
-                      No ${esc(sel.plural.toLowerCase())} on ${esc(place.name)} yet.
-                      “New ${esc(sel.label.toLowerCase())}” fills the ${isAcct ? 'Account' : 'Project'} in for you.</td></tr>`}
+                      No ${esc(sel.plural.toLowerCase())} on ${esc(place.name)} yet.${lk
+                        ? ` “New ${esc(sel.label.toLowerCase())}” fills the ${isAcct ? 'Account' : 'Project'} in for you.`
+                        : ` They arrive with their ${esc(placePath(sel, kind)[1].obj.label.toLowerCase())}.`}</td></tr>`}
                 </tbody>
               </table>
             </div>
