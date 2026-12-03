@@ -4867,18 +4867,20 @@ function fdCycleColour(i){
 }
 
 /* ── Lookup ───────────────────────────────────────────────────────── */
+/* What an object actually holds, for telling two of its records apart.
+   Not when the record was made or last touched: every record has those
+   and they separate nothing. Roll-ups and mirrors are out too, being
+   sums and copies of what lives somewhere else. */
 function targetFieldLabels(target){
-  if(target === 'ACCOUNT') return ['Account Owner','Region','Industry','Created at'];
-  if(target === 'PROJECT') return ['Customer','Project Owner','Status','Start date','Created at'];
+  if(target === 'ACCOUNT') return ['Account Owner','Region','Industry'];
+  if(target === 'PROJECT') return ['Customer','Project Owner','Status','Start date'];
   const t = obj(target); if(!t) return [];
-  return [...t.fields.filter(f => f.type !== 'ROLLUP').map(f => f.label), 'Created at'];
+  return t.fields.filter(f => !['ROLLUP','MIRROR'].includes(f.type)).map(f => f.label);
 }
 
 function fdSetTarget(v){
   fd.d.settings.target = v;
-  fd.d.settings.pickerFields = v
-    ? targetFieldLabels(v).filter(x => ['Account','Project','Customer','Created at'].includes(x)).slice(0,2)
-    : [];
+  fd.d.settings.pickerFields = v ? targetFieldLabels(v).slice(0, 2) : [];
   if(!fd.touchedRLL) fd.d.settings.relatedListLabel = obj(fd.objId).plural;
   delete fd.err.target;
   fdRender();
@@ -5003,7 +5005,7 @@ const mapVerb = f => (f.settings.mappings || []).length ? 'Edit' : 'Add';
    source list was why the obvious choice was missing. */
 function mapSources(target){
   const t = obj(target);
-  if(!t) return targetFieldLabels(target);
+  if(!t) return [...targetFieldLabels(target), 'Created at'];
   return [t.recordNameLabel, ...t.fields.filter(f => !['ROLLUP','MIRROR'].includes(f.type)).map(f => f.label), 'Created at'];
 }
 /* Accounts and projects are not custom objects, so their columns need
