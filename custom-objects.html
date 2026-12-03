@@ -494,6 +494,32 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 /* Required sits with the delete behaviour it governs, so it needs the
    gap a field block would have had. */
 .co-req-lead{ margin-bottom:14px; }
+.co-lk-gap{ height:18px; }
+
+/* ── Choosing picker columns ─────────────────────────────────────── */
+.co-chips{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:10px; }
+.co-chip{
+  display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 6px 0 11px;
+  border-radius:999px; font-size:13px;
+  background:color-mix(in oklab, var(--co-blue) 9%, transparent); color:#11325E;
+}
+.co-chip button{ display:grid; place-items:center; color:inherit; opacity:.6; }
+.co-chip button:hover{ opacity:1; }
+.co-chip svg{ width:12px; height:12px; }
+.co-pickf{ border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; }
+.co-pickf-q{ position:relative; padding:7px; border-bottom:1px solid var(--co-border-soft); }
+.co-pickf-q svg{ position:absolute; left:18px; top:50%; transform:translateY(-50%);
+  width:14px; height:14px; color:var(--muted-foreground); pointer-events:none; }
+.co-pickf-q .co-input{ height:32px; padding-left:32px; }
+/* Capped and scrolled, so a hundred fields take the same room as six. */
+.co-pickf-list{ max-height:176px; overflow-y:auto; padding:5px; }
+.co-pickf-i{
+  display:flex; align-items:center; gap:9px; width:100%; padding:7px 9px;
+  border-radius:7px; font-size:14px; text-align:left; color:#2B313B;
+}
+.co-pickf-i:hover{ background:var(--co-rail-hover); }
+.co-pickf-i svg{ width:13px; height:13px; color:var(--muted-foreground); flex-shrink:0; }
+.co-pickf-none{ padding:14px 10px; font-size:13px; color:var(--muted-foreground); }
 /* A description is a sentence, not a value -- give it room, cap it, and
    let the title attribute carry the rest. */
 .co-table td.co-desc-cell{ max-width:460px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -763,7 +789,7 @@ const STORE_KEY = 'rl.customObjects.v5';
 /* ── Data types ───────────────────────────────────────────────────────
    One shared list, which is the recommendation in both docs: the same
    types should work in forms, reports, automations and the API.
-   `unique`/`extId` mark the two settings that only some types carry. */
+   `unique` marks the types that can carry a uniqueness constraint. */
 const TYPES = {
   TEXT:        {label:'Text',            glyph:'Aa', cls:'g-text',   group:'basic',  desc:'Single line, up to 255 characters.', unique:true, extId:true},
   MULTILINE:   {label:'Multi-line text', glyph:'¶',  cls:'g-text',   group:'basic',  desc:'Up to 32,000 characters.'},
@@ -775,7 +801,7 @@ const TYPES = {
   SELECT:      {label:'Single select',   glyph:'▾',  cls:'g-choice', group:'choice', desc:'One value from a list you define.'},
   MULTISELECT: {label:'Multi select',    glyph:'≡',  cls:'g-choice', group:'choice', desc:'Several values from a list.'},
   USER:        {label:'User',            glyph:'@',  cls:'g-rel',    group:'rel',    desc:'One or more Rocketlane users.'},
-  LOOKUP:      {label:'Lookup Relationship', glyph:'↗', cls:'g-rel',  group:'rel',    desc:'Points at a record on another object.'},
+  LOOKUP:      {label:'Lookup Relationship', glyph:'↗', cls:'g-rel',  group:'rel',    desc:'Points at a record on another object.', unique:true},
   FORMULA:     {label:'Formula',         glyph:'ƒx', cls:'g-calc',   group:'calc',   desc:'Calculated from other fields on this record.'},
   MIRROR:      {label:'Lookup field',     glyph:'↘',  cls:'g-rel',    group:'later',  desc:'Shows a field from the looked-up record.'},
   ROLLUP:      {label:'Roll-up',         glyph:'Σ',  cls:'g-calc',   group:'calc',   desc:'Aggregates child records across a lookup.', proposal:true},
@@ -819,7 +845,7 @@ function seed(){
            pickerFields:['Account Owner','Region']}},
         {id:'so_sfid', label:'Salesforce Opportunity ID', type:'TEXT',
          description:'Sync key. Matches the Opportunity record in Salesforce.', help:'', required:false,
-         unique:true, extId:true, showInReports:false, settings:{maxLength:255}},
+         unique:true, showInReports:false, settings:{maxLength:255}},
         {id:'so_status', label:'Status', type:'SELECT', description:'', help:'Moves forward only.',
          required:true, showInReports:true, def:'Draft',
          settings:{options:[{label:'Draft',color:'#F3F4F6'},{label:'Signed',color:'#DBEAFE'},
@@ -952,7 +978,7 @@ function seed(){
       fieldHistory:true, updated:'4 Nov 2026',
       fields:[
         {id:'pr_code', label:'Product Code', type:'TEXT', description:'', help:'',
-         required:true, unique:true, extId:true, showInReports:true, settings:{maxLength:40}},
+         required:true, unique:true, showInReports:true, settings:{maxLength:40}},
         {id:'pr_price', label:'Default Price', type:'CURRENCY',
          description:'Copied onto a new line item, where it can be overridden.', help:'', required:false,
          showInReports:true, settings:{decimals:2}},
@@ -3727,7 +3753,7 @@ function fdRenderForm(){
   const d = fd.d;
   const m = typeMeta(d.type);
   const editing = !!fd.fieldId;
-  const canUnique = !!m.unique;
+  const inLookup = d.type === 'LOOKUP' && !!d.settings.target;
   const calculated = d.type === 'FORMULA' || d.type === 'ROLLUP';
 
   showDrawer(
@@ -3763,36 +3789,11 @@ function fdRenderForm(){
           <div>Read-only. Cannot be required or carry a default.</div>
         </div>
       ` : `
-        ${d.type === 'LOOKUP' && d.settings.target ? '' : fdRequiredCheck(d)}
-        ${canUnique ? `
-          <div class="co-check" onclick="fd.d.unique = !fd.d.unique; fdRender()">
-            <span class="sc-check${d.unique?' sc-check--on':''}">${d.unique?ICO.check:''}</span>
-            <div><div class="co-ctl-t">Unique</div>
-              <div class="co-ctl-d">No two records share a value.</div></div>
-          </div>
-          <div class="co-check" onclick="fd.d.extId = !fd.d.extId; fdRender()">
-            <span class="sc-check${d.extId?' sc-check--on':''}">${d.extId?ICO.check:''}</span>
-            <div><div class="co-ctl-t">External ID</div>
-              <div class="co-ctl-d">Matches records on import and sync. Tick Unique too for a sync key.</div></div>
-          </div>
-        ` : `
-          <div class="co-check locked">
-            <span class="sc-check" style="opacity:.4"></span>
-            <div><div class="co-ctl-t" style="color:var(--muted-foreground)">Unique and External ID</div>
-              <div class="co-ctl-d">Text and Number only.</div></div>
-          </div>
-        `}
+        ${inLookup ? '' : fdRequiredCheck(d)}
+        ${inLookup ? '' : fdUniqueCheck(d)}
         ${fdDefaultValue(d)}
       `}
-      <div class="co-sw" style="border-top:1px solid var(--border)">
-        <button class="sc-switch${d.showInReports!==false?' sc-switch--on':''}"
-                onclick="fd.d.showInReports = fd.d.showInReports === false; fdRender()"
-                role="switch" aria-checked="${d.showInReports!==false}"><span class="sc-switch-thumb"></span></button>
-        <div style="flex:1">
-          <div class="co-ctl-t">Show in reports</div>
-          <div class="co-ctl-d">Off hides it from the report builder. Not security.</div>
-        </div>
-      </div>
+      ${inLookup ? '' : fdReportsSwitch(d)}
     </div>` +
     drawerFoot('', editing ? 'Save field'
       : 'Create field', 'fdSave()'),
@@ -3962,18 +3963,11 @@ function fdLookupSettings(o, d){
           : `The ${esc(o.label)} is kept and this field is emptied.`)
         + (fd.requiredNote
           ? ` <b>A required lookup cannot be cleared, so this moved to “Block the delete”.</b>` : ''))}
-      <div class="co-f"><div class="rl-field">
-        <label class="rl-field-label">Extra fields under the name ${tag(chosen.length + '/3')}</label>
-        <div class="rl-field-hint" style="margin:0 0 8px">Record names repeat. Up to three extra fields help tell them apart.</div>
-        ${picks.length ? picks.map(p => {
-          const on = chosen.includes(p);
-          const full = !on && chosen.length >= 3;
-          return `<div class="co-check${full?' locked':''}" ${full?'':`onclick="fdTogglePicker('${esc(p).replace(/'/g,"\\'")}')"`}>
-            <span class="sc-check${on?' sc-check--on':''}" style="${full?'opacity:.4':''}">${on?ICO.check:''}</span>
-            <div><div class="co-ctl-t" style="${full?'color:var(--muted-foreground)':''}">${esc(p)}</div></div>
-          </div>`;
-        }).join('') : '<div class="co-rel-empty">That object has no fields to show yet.</div>'}
-      </div></div>
+      ${fdUniqueCheck(fd.d)}
+      ${fdReportsSwitch(fd.d)}
+
+      <div class="co-lk-gap"></div>
+      ${fdPickerFields(o, s, picks, chosen)}
     ` : ''}`;
 }
 
@@ -4748,6 +4742,37 @@ function odSave(){
 
 function fdSetLabel(v){ fd.d.label = v; delete fd.err.label; }
 
+/* A lookup's settings read top to bottom as one decision, so Required,
+   Unique and Show in reports are rendered inside that block instead of
+   below it. Defined once here and placed in whichever spot the type
+   calls for. */
+function fdUniqueCheck(d){
+  const m = TYPES[d.type] || {};
+  if(!m.unique) return `<div class="co-check locked">
+      <span class="sc-check" style="opacity:.4"></span>
+      <div><div class="co-ctl-t" style="color:var(--muted-foreground)">Unique</div>
+        <div class="co-ctl-d">Text, number and lookup only.</div></div>
+    </div>`;
+  return `<div class="co-check" onclick="fd.d.unique = !fd.d.unique; fdRender()">
+    <span class="sc-check${d.unique?' sc-check--on':''}">${d.unique?ICO.check:''}</span>
+    <div><div class="co-ctl-t">Unique</div>
+      <div class="co-ctl-d">${d.type === 'LOOKUP'
+        ? `No two records point at the same ${esc(targetLabel(d.settings.target)).toLowerCase()}.`
+        : 'No two records share a value.'}</div></div>
+  </div>`;
+}
+function fdReportsSwitch(d){
+  return `<div class="co-sw" style="border-top:1px solid var(--border)">
+    <button class="sc-switch${d.showInReports!==false?' sc-switch--on':''}"
+            onclick="fd.d.showInReports = fd.d.showInReports === false; fdRender()"
+            role="switch" aria-checked="${d.showInReports!==false}"><span class="sc-switch-thumb"></span></button>
+    <div style="flex:1">
+      <div class="co-ctl-t">Show in reports</div>
+      <div class="co-ctl-d">Off hides it from the report builder. Not security.</div>
+    </div>
+  </div>`;
+}
+
 /* Required decides which delete behaviours a lookup may have, so on a
    lookup it sits directly above them rather than further down with the
    other switches. */
@@ -4806,7 +4831,7 @@ function openFieldDrawer(objId, fieldId){
     err:{},
     d: f ? JSON.parse(JSON.stringify(f))
          : {label:'', type, description:'', help:'', required:false, unique:false,
-            extId:false, def:'', showInReports:true, settings:defaultSettings(type)},
+            def:'', showInReports:true, settings:defaultSettings(type)},
   };
   fdRender();
 }
@@ -4884,6 +4909,44 @@ function fdSetTarget(v){
   if(!fd.touchedRLL) fd.d.settings.relatedListLabel = obj(fd.objId).plural;
   delete fd.err.target;
   fdRender();
+}
+
+/* Three choices out of a field list that may run to a hundred. The
+   chosen ones sit at the top as chips, the rest are searched -- a flat
+   column of checkboxes only works while the list is short. */
+let fdPickQ = '';
+function fdSetPickQ(q){ fdPickQ = q; fdRender(); }
+function fdPickerFields(o, s, picks, chosen){
+  const q = fdPickQ.trim().toLowerCase();
+  const rest = picks.filter(p => !chosen.includes(p));
+  const shown = q ? rest.filter(p => p.toLowerCase().includes(q)) : rest;
+  const full = chosen.length >= 3;
+  const tgt = esc(targetLabel(s.target));
+
+  return `<div class="co-f"><div class="rl-field">
+    <label class="rl-field-label">Columns when picking a ${tgt} ${tag(chosen.length + '/3')}</label>
+    <div class="rl-field-hint" style="margin:0 0 9px">Record names repeat, so up to three fields
+      show beside the name in the picker to tell them apart.</div>
+
+    ${chosen.length ? `<div class="co-chips">${chosen.map(c => `
+      <span class="co-chip">${esc(c)}
+        <button onclick="fdTogglePicker('${esc(c).replace(/'/g, "\\'")}')" aria-label="Remove">${ICO.x}</button>
+      </span>`).join('')}</div>` : ''}
+
+    ${!picks.length ? '<div class="co-rel-empty">That object has no fields to show yet.</div>'
+      : full ? '<div class="co-rel-empty">Three chosen. Remove one to swap it.</div>'
+      : `<div class="co-pickf">
+          ${rest.length > 6 ? `<div class="co-pickf-q">${ICO.search}
+            <input class="co-input" placeholder="Search ${tgt} fields"
+              value="${esc(fdPickQ)}" oninput="fdSetPickQ(this.value)"></div>` : ''}
+          <div class="co-pickf-list">
+            ${shown.length ? shown.map(p => `
+              <button class="co-pickf-i" onclick="fdTogglePicker('${esc(p).replace(/'/g, "\\'")}')">
+                ${ICO.plus}<span>${esc(p)}</span></button>`).join('')
+              : `<div class="co-pickf-none">No field matches “${esc(fdPickQ)}”.</div>`}
+          </div>
+        </div>`}
+  </div></div>`;
 }
 
 function fdTogglePicker(label){
