@@ -762,17 +762,17 @@ const TYPES = {
   TEXT:        {label:'Text',            glyph:'Aa', cls:'g-text',   group:'basic',  desc:'Single line, up to 255 characters.', unique:true, extId:true},
   MULTILINE:   {label:'Multi-line text', glyph:'¶',  cls:'g-text',   group:'basic',  desc:'Up to 32,000 characters.'},
   NUMBER:      {label:'Number',          glyph:'#',  cls:'g-num',    group:'basic',  desc:'Whole or decimal. Blank is not 0.', unique:true, extId:true},
-  CURRENCY:    {label:'Currency',        glyph:'$',  cls:'g-num',    group:'basic',  desc:'Amount with a currency.', isNew:true},
-  PERCENT:     {label:'Percent',         glyph:'%',  cls:'g-num',    group:'basic',  desc:'Stored as a number — 15% is 15.', isNew:true},
+  CURRENCY:    {label:'Currency',        glyph:'$',  cls:'g-num',    group:'basic',  desc:'Amount with a currency.'},
+  PERCENT:     {label:'Percent',         glyph:'%',  cls:'g-num',    group:'basic',  desc:'Stored as a number — 15% is 15.'},
   DATE:        {label:'Date',            glyph:'31', cls:'g-num',    group:'basic',  desc:'Calendar date, no time.'},
   CHECKBOX:    {label:'Checkbox',        glyph:'☑',  cls:'g-choice', group:'basic',  desc:'True or false. Never blank.'},
   SELECT:      {label:'Single select',   glyph:'▾',  cls:'g-choice', group:'choice', desc:'One value from a list you define.'},
   MULTISELECT: {label:'Multi select',    glyph:'≡',  cls:'g-choice', group:'choice', desc:'Several values from a list.'},
   USER:        {label:'User',            glyph:'@',  cls:'g-rel',    group:'rel',    desc:'One or more Rocketlane users.'},
-  LOOKUP:      {label:'Lookup',          glyph:'↗',  cls:'g-rel',    group:'rel',    desc:'Points at a record on another object.', isNew:true},
+  LOOKUP:      {label:'Lookup Relationship', glyph:'↗', cls:'g-rel',  group:'rel',    desc:'Points at a record on another object.'},
   FORMULA:     {label:'Formula',         glyph:'ƒx', cls:'g-calc',   group:'calc',   desc:'Calculated from other fields on this record.'},
-  MIRROR:      {label:'Lookup field',     glyph:'↘',  cls:'g-rel',    group:'later',  desc:'Shows a field from the looked-up record.', isNew:true},
-  ROLLUP:      {label:'Roll-up',         glyph:'Σ',  cls:'g-calc',   group:'calc',   desc:'Aggregates child records across a lookup.', isNew:true, proposal:true},
+  MIRROR:      {label:'Lookup field',     glyph:'↘',  cls:'g-rel',    group:'later',  desc:'Shows a field from the looked-up record.'},
+  ROLLUP:      {label:'Roll-up',         glyph:'Σ',  cls:'g-calc',   group:'calc',   desc:'Aggregates child records across a lookup.', proposal:true},
   /* Release-1 scope stops here. The rest are in the docs as "Later" and are
      shown disabled so the shape of the full list is visible at review. */
   AUTONUMBER:  {label:'Auto Number',     glyph:'#1', cls:'g-sys',    group:'later',  desc:'Record Name only in release 1.'},
@@ -2435,7 +2435,6 @@ function tabFields(o){
     <div class="co-actions">
       <button class="rl-btn v-outline sz-lg" onclick="objectMenu(event,'${o.id}')"><span class="rl-btn-label">Object actions</span></button>
       <button class="rl-btn v-outline sz-lg" onclick="openObjectDrawer('${o.id}')"><span class="rl-btn-label">Edit object</span></button>
-      <button class="rl-btn v-outline sz-lg" onclick="openFieldDrawer('${o.id}', null, 'LOOKUP')"><span class="rl-btn-label">New relationship</span></button>
       <button class="rl-btn v-primary sz-lg" onclick="openFieldDrawer('${o.id}')"><span class="rl-btn-label">New field</span>${ICO.plus}</button>
     </div>
 
@@ -2464,7 +2463,7 @@ function fieldRow(o, f){
   return `<tr class="is-clickable" onclick="openFieldDrawer('${o.id}','${f.id}')">
     <td class="col-grip">${ICO_GRIP}</td>
     <td><div class="co-fname">${esc(f.label)}</div></td>
-    <td><span class="co-type">${typeIcon(f.type)}${esc(m.label)}</span>${m.isNew ? ' ' + tag('New', 'purple', 'sm') : ''}</td>
+    <td><span class="co-type">${typeIcon(f.type)}${esc(m.label)}</span></td>
     <td>${mandatoryBox(!!f.required)}</td>
     <td class="col-menu"><button class="co-menu-btn" onclick="event.stopPropagation();fieldMenu(event,'${o.id}','${f.id}')" aria-label="More">${ICO.dots}</button></td>
   </tr>`;
@@ -3639,9 +3638,7 @@ function fdRenderForm(){
   const calculated = d.type === 'FORMULA' || d.type === 'ROLLUP';
 
   showDrawer(
-    drawerHead(editing ? 'Edit field'
-      : fd.preset === 'LOOKUP' ? 'New relationship'
-      : 'New field') + `
+    drawerHead(editing ? 'Edit field' : 'New field') + `
     <div class="rl-drawer-body">
       <div class="co-f-row">
         ${field('Field name', true,
@@ -3649,10 +3646,10 @@ function fdRenderForm(){
           '', fErr('label', fd.err))}
         <div class="co-f"><div class="rl-field">
           <label class="rl-field-label">Field type <span class="rl-field-required">*</span></label>
-          ${(editing || fd.preset)
-            ? `<div class="co-input co-ddt is-fixed"${editing ? ' title="A field’s data type cannot change after save."' : ''}>
+          ${editing
+            ? `<div class="co-input co-ddt is-fixed" title="A field’s data type cannot change after save.">
                  <span class="co-type">${typeIcon(d.type)}${esc(m.label)}</span>
-                 ${editing ? `<span class="co-ddt-lock">${ICO.lock}</span>` : ''}
+                 <span class="co-ddt-lock">${ICO.lock}</span>
                </div>`
             : `<button class="co-input co-ddt" onclick="openTypeMenu(event)">
                  <span class="co-type">${typeIcon(d.type)}${esc(m.label)}</span>
@@ -3709,7 +3706,7 @@ function fdRenderForm(){
       </div>
     </div>` +
     drawerFoot('', editing ? 'Save field'
-      : fd.preset === 'LOOKUP' ? 'Create relationship' : 'Create field', 'fdSave()'),
+      : 'Create field', 'fdSave()'),
     560, 'field:' + (fd.fieldId || 'new'));
 
   const el = document.getElementById('fd-label');
@@ -4674,22 +4671,20 @@ function defaultSettings(type){
   }
 }
 
-/* presetType opens the drawer on a type the user cannot change — how a
-   lookup is created now that relationships have their own entry point. */
-function openFieldDrawer(objId, fieldId, presetType){
+/* Every field is created here, a lookup included -- a relationship is
+   a field, and giving it its own button only hid it. */
+function openFieldDrawer(objId, fieldId){
   const o = obj(objId);
   const f = fieldId ? o.fields.find(x => x.id === fieldId) : null;
-  const type = f ? f.type : (presetType || 'TEXT');
+  const type = f ? f.type : 'TEXT';
   fd = {
     objId, fieldId: fieldId || null,
-    preset: !f && presetType ? presetType : null,
     touchedRLL: !!f,
     err:{},
     d: f ? JSON.parse(JSON.stringify(f))
          : {label:'', type, description:'', help:'', required:false, unique:false,
             extId:false, def:'', showInReports:true, settings:defaultSettings(type)},
   };
-  if(!f && type === 'LOOKUP') fd.d.settings.relatedListLabel = o.plural;
   fdRender();
 }
 
