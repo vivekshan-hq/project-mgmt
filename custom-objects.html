@@ -801,7 +801,7 @@ const TYPES = {
   SELECT:      {label:'Single select',   glyph:'▾',  cls:'g-choice', group:'choice', desc:'One value from a list you define.'},
   MULTISELECT: {label:'Multi select',    glyph:'≡',  cls:'g-choice', group:'choice', desc:'Several values from a list.'},
   USER:        {label:'User',            glyph:'@',  cls:'g-rel',    group:'rel',    desc:'One or more Rocketlane users.'},
-  LOOKUP:      {label:'Lookup Relationship', glyph:'↗', cls:'g-rel',  group:'rel',    desc:'Points at a record on another object.', unique:true},
+  LOOKUP:      {label:'Lookup Relationship', glyph:'↗', cls:'g-rel',  group:'rel',    desc:'Points at a record on another object.'},
   FORMULA:     {label:'Formula',         glyph:'ƒx', cls:'g-calc',   group:'calc',   desc:'Calculated from other fields on this record.'},
   MIRROR:      {label:'Lookup field',     glyph:'↘',  cls:'g-rel',    group:'later',  desc:'Shows a field from the looked-up record.'},
   ROLLUP:      {label:'Roll-up',         glyph:'Σ',  cls:'g-calc',   group:'calc',   desc:'Aggregates child records across a lookup.', proposal:true},
@@ -4056,7 +4056,6 @@ function fdLookupSettings(o, d){
           : `The ${esc(o.label)} is kept and this field is emptied.`)
         + (fd.requiredNote
           ? ` <b>A required lookup cannot be cleared, so this moved to “Block the delete”.</b>` : ''))}
-      ${fdUniqueCheck(fd.d)}
       ${fdReportsSwitch(fd.d)}
 
       <div class="co-lk-gap"></div>
@@ -4844,14 +4843,12 @@ function fdUniqueCheck(d){
   if(!m.unique) return `<div class="co-check locked">
       <span class="sc-check" style="opacity:.4"></span>
       <div><div class="co-ctl-t" style="color:var(--muted-foreground)">Unique</div>
-        <div class="co-ctl-d">Text, number and lookup only.</div></div>
+        <div class="co-ctl-d">Text and Number only.</div></div>
     </div>`;
   return `<div class="co-check" onclick="fd.d.unique = !fd.d.unique; fdRender()">
     <span class="sc-check${d.unique?' sc-check--on':''}">${d.unique?ICO.check:''}</span>
     <div><div class="co-ctl-t">Unique</div>
-      <div class="co-ctl-d">${d.type === 'LOOKUP'
-        ? `No two records point at the same ${esc(targetLabel(d.settings.target)).toLowerCase()}.`
-        : 'No two records share a value.'}</div></div>
+      <div class="co-ctl-d">No two records share a value.</div></div>
   </div>`;
 }
 function fdReportsSwitch(d){
