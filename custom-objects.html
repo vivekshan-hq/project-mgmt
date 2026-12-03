@@ -1119,6 +1119,7 @@ function typeIcon(t){
    then child -- so a Sales Order shows "Sales Order Line Items" rather
    than a bare "Line Items" that says nothing about which lookup put it
    there. An object may point at the same parent twice. */
+const article = w => /^[aeiou]/i.test(w) ? 'an' : 'a';
 const relatedListName = (target, o) => `${targetLabel(target)} ${o.plural}`;
 
 /* Lookup targets can be another custom object or a default object. */
@@ -1397,6 +1398,87 @@ function rollupValue(o, f, rec){
     : f.settings.fn === 'MIN' ? Math.min(...nums) : Math.max(...nums);
   return '$' + (nums.length ? total : 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
 }
+
+/* Account and project fields. Rocketlane has an Account fields screen,
+   so a real account carries dozens -- and a chooser that lists three is
+   no test of a chooser. Each entry is label, type and how to read it
+   off the row, so the picker, the type matching and the fetch all come
+   from the same place. Values are derived from the record rather than
+   stored, which keeps fifty columns to fifty lines. */
+const pfOne = (seed, arr) => arr[[...seed].reduce((n, c) => n + c.charCodeAt(0), 0) % arr.length];
+const pfNum = (seed, lo, hi) => lo + ([...seed].reduce((n, c) => n + c.charCodeAt(0) * 7, 0) % (hi - lo + 1));
+const pfDate = (seed, y) => `${y}-${String(1 + pfNum(seed, 0, 11)).padStart(2, '0')}-${String(1 + pfNum(seed + 'd', 0, 27)).padStart(2, '0')}`;
+
+const PLACE_FIELDS = {
+  ACCOUNT: [
+    ['Account Owner',     'USER',     a => a.owner],
+    ['Region',            'SELECT',   a => a.region],
+    ['Industry',          'SELECT',   a => a.industry],
+    ['Segment',           'SELECT',   a => pfOne(a.name + 'seg', ['Enterprise', 'Mid-market', 'SMB'])],
+    ['Tier',              'SELECT',   a => pfOne(a.name + 'tier', ['Platinum', 'Gold', 'Silver'])],
+    ['Account Status',    'SELECT',   a => pfOne(a.name + 'st', ['Active', 'Onboarding', 'At risk', 'Renewed'])],
+    ['Health Score',      'NUMBER',   a => pfNum(a.name + 'hs', 42, 98)],
+    ['ARR',               'CURRENCY', a => pfNum(a.name + 'arr', 40, 900) * 1000],
+    ['Renewal Date',      'DATE',     a => pfDate(a.name + 'ren', 2027)],
+    ['Contract Start',    'DATE',     a => a.since],
+    ['Contract End',      'DATE',     a => pfDate(a.name + 'ce', 2027)],
+    ['Customer Success Manager', 'USER', a => pfOne(a.name + 'csm', PEOPLE)],
+    ['Support Tier',      'SELECT',   a => pfOne(a.name + 'sup', ['Premium', 'Standard', 'Basic'])],
+    ['Billing Contact',   'TEXT',     a => pfOne(a.name + 'bc', PEOPLE)],
+    ['Billing Email',     'EMAIL',    a => `ap@${a.name.toLowerCase().replace(/[^a-z]/g, '')}.com`],
+    ['Billing Address',   'TEXT',     a => `${pfNum(a.name + 'no', 1, 240)} ${pfOne(a.name + 'str', ['High Street', 'Market Square', 'Kungsgatan', 'Gran Via'])}`],
+    ['Country',           'SELECT',   a => pfOne(a.name + 'ctry', ['Sweden', 'Spain', 'Japan', 'United Kingdom', 'United States'])],
+    ['City',              'TEXT',     a => pfOne(a.name + 'city', ['Stockholm', 'Barcelona', 'Tokyo', 'London', 'New York'])],
+    ['Postcode',          'TEXT',     a => String(pfNum(a.name + 'pc', 10000, 99999))],
+    ['Timezone',          'SELECT',   a => pfOne(a.name + 'tz', ['CET', 'JST', 'GMT', 'EST'])],
+    ['Website',           'TEXT',     a => `${a.name.toLowerCase().replace(/[^a-z]/g, '')}.com`],
+    ['Employees',         'NUMBER',   a => pfNum(a.name + 'emp', 400, 90000)],
+    ['Phone',             'PHONE',    a => `+46 8 ${pfNum(a.name + 'ph', 100000, 999999)}`],
+    ['Payment Terms',     'SELECT',   a => pfOne(a.name + 'pt', ['Net 30', 'Net 45', 'Net 60'])],
+    ['Currency',          'SELECT',   a => pfOne(a.name + 'cur', ['EUR', 'SEK', 'USD', 'GBP'])],
+    ['Tax ID',            'TEXT',     a => `SE${pfNum(a.name + 'tax', 100000, 999999)}01`],
+    ['PO Required',       'CHECKBOX', a => pfNum(a.name + 'po', 0, 1) === 1],
+    ['Auto Renew',        'CHECKBOX', a => pfNum(a.name + 'ar', 0, 1) === 1],
+    ['Legal Entity',      'TEXT',     a => `${a.name} Group AB`],
+    ['Parent Account',    'TEXT',     a => pfOne(a.name + 'pa', ['', '', 'Inditex Group'])],
+    ['Vertical',          'SELECT',   a => pfOne(a.name + 'v', ['Apparel', 'Footwear', 'Home'])],
+    ['Lead Source',       'SELECT',   a => pfOne(a.name + 'ls', ['Inbound', 'Partner', 'Outbound', 'Event'])],
+    ['Campaign',          'TEXT',     a => pfOne(a.name + 'cmp', ['FY26 Retail', 'EMEA Expansion', 'Replatform'])],
+    ['Salesforce ID',     'TEXT',     a => `001${pfNum(a.name + 'sf', 100000, 999999)}`],
+    ['HubSpot ID',        'TEXT',     a => String(pfNum(a.name + 'hs2', 1000000, 9999999))],
+    ['NPS',               'NUMBER',   a => pfNum(a.name + 'nps', -10, 80)],
+    ['Last QBR',          'DATE',     a => pfDate(a.name + 'lq', 2026)],
+    ['Next QBR',          'DATE',     a => pfDate(a.name + 'nq', 2027)],
+    ['Onboarding Stage',  'SELECT',   a => pfOne(a.name + 'os', ['Kickoff', 'Build', 'Pilot', 'Live'])],
+    ['Go-Live Date',      'DATE',     a => pfDate(a.name + 'gl', 2026)],
+    ['Expansion Potential', 'SELECT', a => pfOne(a.name + 'ep', ['High', 'Medium', 'Low'])],
+    ['Churn Risk',        'SELECT',   a => pfOne(a.name + 'cr', ['None', 'Watch', 'Elevated'])],
+    ['Slack Channel',     'TEXT',     a => `#acct-${a.name.toLowerCase().replace(/[^a-z]/g, '')}`],
+    ['Security Review',   'SELECT',   a => pfOne(a.name + 'sr', ['Passed', 'Pending', 'Not required'])],
+    ['DPA Signed',        'CHECKBOX', a => pfNum(a.name + 'dpa', 0, 1) === 1],
+    ['SSO Enabled',       'CHECKBOX', a => pfNum(a.name + 'sso', 0, 1) === 1],
+    ['Data Residency',    'SELECT',   a => pfOne(a.name + 'dr', ['EU', 'US', 'APAC'])],
+    ['Notice Period',     'SELECT',   a => pfOne(a.name + 'np', ['30 days', '60 days', '90 days'])],
+    ['Invoice Frequency', 'SELECT',   a => pfOne(a.name + 'if', ['Monthly', 'Quarterly', 'Annually'])],
+    ['Reseller',          'TEXT',     a => pfOne(a.name + 'rs', ['', 'Nordic Partners AB', 'Iberia Digital'])],
+  ],
+  PROJECT: [
+    ['Customer',        'TEXT',     x => x.account],
+    ['Project Owner',   'USER',     x => x.owner],
+    ['Status',          'SELECT',   x => x.status],
+    ['Start date',      'DATE',     x => x.start],
+    ['Target Go-Live',  'DATE',     x => pfDate(x.name + 'gl', 2027)],
+    ['Phase',           'SELECT',   x => pfOne(x.name + 'ph', ['Kickoff', 'Design', 'Build', 'Hypercare'])],
+    ['Health',          'SELECT',   x => pfOne(x.name + 'h', ['On track', 'At risk', 'Off track'])],
+    ['Budget',          'CURRENCY', x => pfNum(x.name + 'b', 50, 600) * 1000],
+    ['Hours Logged',    'NUMBER',   x => pfNum(x.name + 'hl', 40, 2400)],
+    ['Billing Type',    'SELECT',   x => pfOne(x.name + 'bt', ['Fixed fee', 'Time and materials', 'Milestone'])],
+    ['Delivery Region', 'SELECT',   x => pfOne(x.name + 'dr', ['EMEA', 'APAC', 'Americas'])],
+    ['Template',        'TEXT',     x => pfOne(x.name + 'tp', ['Standard Rollout', 'Enterprise Onboarding'])],
+  ],
+};
+const placeField = (target, label) => (PLACE_FIELDS[target] || []).find(f => f[0] === label);
+const placeSource = target => target === 'ACCOUNT' ? ACCOUNT_ROWS : target === 'PROJECT' ? PROJECT_ROWS : [];
 
 const findAccount = id => ACCOUNT_ROWS.find(a => a.id === id || a.name === id);
 const findProject = id => PROJECT_ROWS.find(p => p.id === id || p.name === id);
@@ -2162,11 +2244,16 @@ function applyMappings(o, lookupField, d){
    Record Name alone rarely does: three rows called "Product 1/2/3" are
    only distinguishable by their code and price. */
 function pickRows(target){
-  if(target === 'ACCOUNT') return ACCOUNT_ROWS.map(a => ({name:a.name, cells:{
-    'Account Owner':a.owner, 'Region':a.region, 'Industry':a.industry, 'Created at':a.since}}));
-  if(target === 'PROJECT') return PROJECT_ROWS.map(x => ({name:x.name, cells:{
-    'Customer':x.account, 'Project Owner':x.owner, 'Status':x.status,
-    'Start date':x.start, 'Created at':x.start}}));
+  if(PLACE_FIELDS[target]) return placeSource(target).map(row => ({
+    name:row.name,
+    cells:Object.assign({'Created at':row.since || row.start},
+      ...PLACE_FIELDS[target].map(([label, type, read]) => {
+        const v = read(row);
+        return {[label]: type === 'CHECKBOX' ? (v ? 'Yes' : 'No')
+          : type === 'CURRENCY' ? '$' + Number(v).toLocaleString()
+          : String(v == null ? '' : v)};
+      })),
+  }));
   const t = obj(target); if(!t) return [];
   return (t.rows || []).map(r => ({name:r.name, cells:Object.assign(
     {'Created at':r.createdAt}, ...t.fields.map(f => ({[f.label]:cellText(t, f, r)})))}));
@@ -4903,8 +4990,7 @@ function fdCycleColour(i){
    and they separate nothing. Roll-ups and mirrors are out too, being
    sums and copies of what lives somewhere else. */
 function targetFieldLabels(target){
-  if(target === 'ACCOUNT') return ['Account Owner','Region','Industry'];
-  if(target === 'PROJECT') return ['Customer','Project Owner','Status','Start date'];
+  if(PLACE_FIELDS[target]) return PLACE_FIELDS[target].map(f => f[0]);
   const t = obj(target); if(!t) return [];
   return t.fields.filter(f => !['ROLLUP','MIRROR'].includes(f.type)).map(f => f.label);
 }
@@ -4930,7 +5016,7 @@ function fdPickerFields(o, s, picks, chosen){
   const tgt = esc(targetLabel(s.target));
 
   return `<div class="co-f"><div class="rl-field">
-    <label class="rl-field-label">Columns when picking a ${tgt} ${tag(chosen.length + '/3')}</label>
+    <label class="rl-field-label">Columns when picking ${article(tgt)} ${tgt} ${tag(chosen.length + '/3')}</label>
     <div class="rl-field-hint" style="margin:0 0 9px">Record names repeat, so up to three fields
       show beside the name in the picker to tell them apart.</div>
 
@@ -5079,13 +5165,9 @@ function mapSources(target){
 }
 /* Accounts and projects are not custom objects, so their columns need
    types spelled out before anything can be matched against them. */
-const PLACE_FIELD_TYPES = {
-  ACCOUNT:{'Account Owner':'USER', 'Region':'TEXT', 'Industry':'TEXT', 'Created at':'DATE'},
-  PROJECT:{'Customer':'TEXT', 'Project Owner':'USER', 'Status':'SELECT', 'Start date':'DATE', 'Created at':'DATE'},
-};
 function mapSrcType(target, label){
   const t = obj(target);
-  if(!t) return (PLACE_FIELD_TYPES[target] || {})[label] || 'TEXT';
+  if(!t) return label === 'Created at' ? 'DATE' : ((placeField(target, label) || [])[1] || 'TEXT');
   if(label === t.recordNameLabel) return t.recordNameType === 'AUTONUMBER' ? 'TEXT' : t.recordNameType;
   if(label === 'Created at') return 'DATE';
   const f = t.fields.find(x => x.label === label);
@@ -5170,7 +5252,7 @@ function maddPanel(){
       ${dests.map(x => `<option value="${x.id}" ${x.id === madd.dest ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
     </select>`,
     !madd.src ? 'Choose a field first.'
-      : dests.length ? `Filled in when a ${esc(name.toLowerCase())} is chosen, and editable after.`
+      : dests.length ? `Filled in when ${article(name)} ${esc(name.toLowerCase())} is chosen, and editable after.`
       : `${esc(o.label)} has no ${esc(typeName)} field to map onto.`);
 }
 
