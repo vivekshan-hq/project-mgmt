@@ -1083,13 +1083,6 @@ function typeIcon(t){
 /* The product's "Value Assignment" column, mapped onto what this feature
    actually defines: a formula or a roll-up computes its own value, and
    everything else is typed in. */
-function valueAssignment(f){
-  if(f.type === 'FORMULA') return tag('Formula', 'teal');
-  if(f.type === 'ROLLUP')  return tag('Roll-up', 'pink');
-  if(f.type === 'LOOKUP')  return tag('Relationship', 'purple');
-  return tag('Manual input', 'blue');
-}
-
 /* Lookup targets can be another custom object or a default object. */
 function targetLabel(t){
   if(t === 'ACCOUNT') return 'Account';
@@ -2451,7 +2444,7 @@ function tabFields(o){
       <table class="co-table">
         <thead><tr>
           <th class="col-grip"></th><th>Field name</th><th>Field type</th>
-          <th>Value assignment</th><th>Is mandatory</th><th class="col-menu"></th>
+          <th>Is mandatory</th><th class="col-menu"></th>
         </tr></thead>
         <tbody>${custom}</tbody>
       </table>
@@ -2472,7 +2465,6 @@ function fieldRow(o, f){
     <td class="col-grip">${ICO_GRIP}</td>
     <td><div class="co-fname">${esc(f.label)}</div></td>
     <td><span class="co-type">${typeIcon(f.type)}${esc(m.label)}</span>${m.isNew ? ' ' + tag('New', 'purple', 'sm') : ''}</td>
-    <td>${valueAssignment(f)}</td>
     <td>${mandatoryBox(!!f.required)}</td>
     <td class="col-menu"><button class="co-menu-btn" onclick="event.stopPropagation();fieldMenu(event,'${o.id}','${f.id}')" aria-label="More">${ICO.dots}</button></td>
   </tr>`;
@@ -4957,7 +4949,7 @@ function maddSet(k, v){
   madd[k] = v;
   if(k === 'src'){ madd.label = v ? mapFreeLabel(map.objId, v) : ''; madd.dest = ''; }
   if(k === 'mode') madd.dest = '';
-  maddRender();
+  maddSync();
 }
 function maddDone(){
   map.rows.push(madd.mode === 'ADDED'
@@ -4967,14 +4959,37 @@ function maddDone(){
   mapRender();
 }
 
+/* The panel under the radios is the only thing that changes when you
+   switch mode or source, so it is the only thing redrawn. Rebuilding
+   the whole dialog -- which is what this used to do -- tore the modal
+   down and put it back on every click, and it read as a blink. */
+function maddPanel(){
+  const f = obj(map.objId).fields.find(x => x.id === map.fieldId);
+  const o = obj(map.objId);
+  const name = targetLabel(f.settings.target);
+  const srcType = madd.src ? mapSrcType(f.settings.target, madd.src) : null;
+  const typeName = ((TYPES[srcType] || {}).label || srcType || '').toLowerCase();
+  if(madd.mode === 'ADDED')
+    return field('Name the new field', true,
+      `<input class="co-input" value="${esc(madd.label)}" placeholder="Field name"
+        ${madd.src ? '' : 'disabled'} oninput="madd.label = this.value; maddReady()">`,
+      'It shows the live value and cannot be typed into.');
+  const dests = madd.src ? mapDests(map.objId, map.fieldId, srcType) : [];
+  return field('Field it maps to', true,
+    `<select class="co-input" onchange="maddSet('dest', this.value)" ${dests.length ? '' : 'disabled'}>
+      <option value="">None</option>
+      ${dests.map(x => `<option value="${x.id}" ${x.id === madd.dest ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
+    </select>`,
+    !madd.src ? 'Choose a field first.'
+      : dests.length ? `Filled in when a ${esc(name.toLowerCase())} is chosen, and editable after.`
+      : `${esc(o.label)} has no ${esc(typeName)} field to map onto.`);
+}
+
 function maddRender(){
   const o = obj(map.objId), f = o.fields.find(x => x.id === map.fieldId);
   const name = targetLabel(f.settings.target);
   const taken = map.rows.map(r => r.src);
   const sources = mapSources(f.settings.target).filter(l => !taken.includes(l));
-  const srcType = madd.src ? mapSrcType(f.settings.target, madd.src) : null;
-  const dests = madd.src ? mapDests(map.objId, map.fieldId, srcType) : [];
-  const ready = madd.src && (madd.mode === 'ADDED' ? madd.label.trim() : madd.dest);
 
   document.getElementById('dialog-host').innerHTML = `
     <div class="sc-dialog-overlay" onclick="if(event.target===this) maddCancel()">
@@ -4990,43 +5005,55 @@ function maddRender(){
               <option value="">None</option>
               ${sources.map(l => `<option ${l === madd.src ? 'selected' : ''}>${esc(l)}</option>`).join('')}
             </select>`,
-            madd.src ? `${esc(TYPES[srcType] ? TYPES[srcType].label : srcType)} field.` : '')}
+            '<span id="madd-srchelp"></span>')}
 
           <div class="co-add-q">How should the value relate to ${esc(o.plural.toLowerCase())}?</div>
           <div class="co-add-modes">
             ${[['ADDED','Add as new field'], ['MAPPED','Map with existing fields']].map(([k, l]) => `
-              <button class="co-add-mode${madd.mode === k ? ' on' : ''}" onclick="maddSet('mode','${k}')" ${madd.src ? '' : 'disabled'}>
-                <span class="co-radio${madd.mode === k ? ' on' : ''}"></span>${l}</button>`).join('')}
+              <button class="co-add-mode" id="madd-mode-${k}" onclick="maddSet('mode','${k}')">
+                <span class="co-radio"></span>${l}</button>`).join('')}
           </div>
 
-          <div class="co-add-panel${madd.mode === 'MAPPED' ? ' right' : ''}">
-            ${madd.mode === 'ADDED'
-              ? field('Name the new field', true,
-                  `<input class="co-input" value="${esc(madd.label)}" placeholder="Field name"
-                    ${madd.src ? '' : 'disabled'} oninput="madd.label = this.value; maddReady()">`,
-                  'It shows the live value and cannot be typed into.')
-              : field('Field it maps to', true,
-                  `<select class="co-input" onchange="maddSet('dest', this.value)" ${dests.length ? '' : 'disabled'}>
-                    <option value="">None</option>
-                    ${dests.map(x => `<option value="${x.id}" ${x.id === madd.dest ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
-                  </select>`,
-                  !madd.src ? 'Choose a field first.'
-                    : dests.length ? `Filled in when a ${esc(name.toLowerCase())} is chosen, and editable after.`
-                    : `${esc(o.label)} has no ${esc((TYPES[srcType] || {}).label || srcType).toLowerCase()} field to map onto.`)}
-          </div>
+          <div class="co-add-panel" id="madd-panel"></div>
         </div>
 
         <div class="co-pick-foot">
           <span class="co-pick-sel"></span>
           <button class="rl-btn v-outline sz-md" onclick="maddCancel()"><span class="rl-btn-label">Cancel</span></button>
-          <button class="rl-btn v-primary sz-md" id="madd-ok" onclick="maddDone()" ${ready ? '' : 'disabled'}>
+          <button class="rl-btn v-primary sz-md" id="madd-ok" onclick="maddDone()">
             <span class="rl-btn-label">Done</span></button>
         </div>
       </div>
     </div>`;
+  maddSync();
 }
-/* Typing a name should enable Done without re-rendering the input and
-   throwing the caret to the end. */
+
+/* Everything that depends on the current choice, touched in place. */
+function maddSync(){
+  const f = obj(map.objId).fields.find(x => x.id === map.fieldId);
+  const srcType = madd.src ? mapSrcType(f.settings.target, madd.src) : null;
+
+  const help = document.getElementById('madd-srchelp');
+  if(help) help.textContent = madd.src
+    ? `${(TYPES[srcType] || {}).label || srcType} field.` : '';
+
+  ['ADDED','MAPPED'].forEach(k => {
+    const btn = document.getElementById('madd-mode-' + k);
+    if(!btn) return;
+    btn.disabled = !madd.src;
+    btn.classList.toggle('on', madd.mode === k);
+    btn.querySelector('.co-radio').classList.toggle('on', madd.mode === k);
+  });
+
+  const panel = document.getElementById('madd-panel');
+  if(panel){
+    panel.classList.toggle('right', madd.mode === 'MAPPED');
+    panel.innerHTML = maddPanel();
+  }
+  maddReady();
+}
+/* Done follows the choice without redrawing anything, so typing a name
+   never throws the caret to the end. */
 function maddReady(){
   const ok = document.getElementById('madd-ok');
   if(ok) ok.disabled = !(madd.src && (madd.mode === 'ADDED' ? madd.label.trim() : madd.dest));
@@ -5083,9 +5110,7 @@ function mapRender(){
           </div>`}
 
         <div class="co-pick-foot">
-          <span class="co-pick-sel">${map.rows.length
-            ? `${map.rows.filter(m => m.mode === 'ADDED').length} shown · ${map.rows.filter(m => m.mode === 'MAPPED').length} filled in on select`
-            : ''}</span>
+          <span class="co-pick-sel"></span>
           <button class="rl-btn v-outline sz-md" onclick="closeMap()"><span class="rl-btn-label">Cancel</span></button>
           <button class="rl-btn v-primary sz-md" onclick="mapSave()"><span class="rl-btn-label">Save</span></button>
         </div>
