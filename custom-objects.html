@@ -345,6 +345,30 @@ select.co-input{
 .co-link{ background:none; border:0; padding:0; color:var(--co-blue); cursor:pointer; font:inherit; }
 .co-link:hover{ text-decoration:underline; }
 
+/* Objects list bar, saved views, and the record page. */
+.co-listbar{ display:flex; align-items:center; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+.co-viewsel{ width:auto; min-width:190px; }
+.co-groupsel{ width:auto; min-width:130px; }
+.co-listsearch{ width:200px; }
+.co-nav-n{ margin-left:auto; font-size:12px; color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
+.co-nav-i.on .co-nav-n{ color:#4C74A8; }
+.co-views{ padding:2px 0 6px 34px; display:flex; flex-direction:column; gap:1px; }
+.co-view-i{ text-align:left; padding:5px 10px; border-radius:6px; font-size:13px; color:var(--muted-foreground); }
+.co-view-i:hover{ background:var(--co-rail-hover); color:var(--foreground); }
+.co-view-i.on{ color:var(--co-blue); font-weight:500; }
+
+.co-hl{ display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin-bottom:18px; }
+.co-hl-card{ border:1px solid var(--co-border); border-radius:10px; padding:12px 14px; background:var(--background); }
+.co-hl-l{ font-size:11.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--muted-foreground); }
+.co-hl-v{ font-size:15px; margin-top:5px; }
+.co-recgrid{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:18px; align-items:start; }
+@media (max-width:1180px){ .co-recgrid{ grid-template-columns:1fr; } }
+
+.co-readonly{ display:flex; align-items:center; gap:8px; background:var(--co-band); color:var(--muted-foreground); }
+.co-ro-tag{ margin-left:auto; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; }
+.co-multi{ display:flex; flex-wrap:wrap; gap:5px; }
+.co-multi .co-tag{ cursor:pointer; }
+
 .co-ac{
   position:fixed; z-index:440; max-height:280px; overflow-y:auto; padding:4px;
   background:var(--popover); border:1px solid var(--co-border); border-radius:10px;
@@ -523,11 +547,12 @@ select.co-input{
     <button class="co-rail-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
     <button class="co-rail-i" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
     <button class="co-rail-i" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span class="co-rail-dot"></span></button>
-    <button class="co-rail-i on" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg></button>
+    <button class="co-rail-i" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg></button>
     <button class="co-rail-i" title="Assets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 19"/></svg></button>
     <button class="co-rail-i" title="Calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M16 2v5M8 2v5M3 10h18"/></svg></button>
     <button class="co-rail-i" title="Projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
     <button class="co-rail-i" title="Tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+    <button class="co-rail-i" id="rail-objects" title="Objects" onclick="go('objects')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/></svg></button>
     <button class="co-rail-i" title="Resources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></button>
     <button class="co-rail-i" title="Apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
     <button class="co-rail-i" title="Agents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></button>
@@ -542,43 +567,7 @@ select.co-input{
   <!-- ══ Settings sidebar ══
        The shipping product keeps Settings in a ~300px sidebar with
        colour-chipped icons, not in a rail flyout. -->
-  <nav class="co-side">
-    <div class="co-side-title">Settings</div>
-    <div class="co-side-search"><input class="co-input co-search" type="text" placeholder="Search"></div>
-    <div class="co-nav">
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><span>Team member fields</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#CCFBF1;color:#0D9488"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></span><span>Time entry fields</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg></span><span>Allocation fields</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><span>Expense fields</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#FCE7F3;color:#DB2777"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></span><span>Invoice &amp; Credit notes custom fields</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 012-2h7a2 2 0 012 2v16"/><path d="M15 9h3a2 2 0 012 2v10M2 21h20M8 7h2M8 11h2M8 15h2"/></svg></span><span>Account fields</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9.5" cy="7" r="4"/></svg></span><span>Customer team member fields</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#CCFBF1;color:#0D9488"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5.3 5.6.6-4.2 3.9 1.2 5.7L12 15.8 7 18.5l1.2-5.7L4 8.9l5.6-.6z"/></svg></span><span>Skills</span></button>
-    </div>
-    <div class="co-nav" style="margin-top:2px">
-      <button class="co-nav-i" id="nav-perms" onclick="go('perms')"><span class="co-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.4 8.3-8 9-4.6-.7-8-4-8-9V6z"/></svg></span><span>Permissions</span><span class="co-nav-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18l6-6-6-6"/></svg></span></button>
-    </div>
-    <div class="co-side-div"></div>
-    <div class="co-nav-label">Advanced</div>
-    <div class="co-nav">
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 010 18 15 15 0 010-18"/></svg></span><span>Custom domain</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#E2E8F0;color:#475569"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="M2.5 6.5L12 13l9.5-6.5"/></svg></span><span>Email configuration</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.4 8.3-8 9-4.6-.7-8-4-8-9V6z"/></svg></span><span>Security</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Audit logs</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.4 8.3-8 9-4.6-.7-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span>SCIM</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l2 2M14 9l2 2"/></svg></span><span>API</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#CCFBF1;color:#0D9488"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9a3 3 0 115.2 2L17 16"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M9 17.5h6"/></svg></span><span>Webhooks</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#FEF3C7;color:#D97706"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.5L21 9l-5 4.2 1.6 6.8L12 16.5 6.4 20 8 13.2 3 9l6.6-.5z"/></svg></span><span>Key events &amp; Intervals</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h10M9 3v2M11 5c0 5-3 9-7 10M7 9c0 3 3 6 7 7"/><path d="M13 21l4-10 4 10M14.5 18h5"/></svg></span><span>Language Configurations</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#E2E8F0;color:#475569"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>Custom apps</span></button>
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12z"/></svg></span><span>Automations</span><span class="co-nav-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
-      <button class="co-nav-i on" id="nav-objects" onclick="go('list')"><span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/></svg></span><span>Custom objects</span><span class="co-nav-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
-    </div>
-    <div class="co-side-div"></div>
-    <div class="co-nav" style="padding-bottom:18px">
-      <button class="co-nav-i"><span class="co-nav-ico" style="background:#E2E8F0;color:#475569"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg></span><span>Archived projects</span></button>
-    </div>
-  </nav>
+  <nav class="co-side" id="side"></nav>
 
   <main class="co-main" id="main"></main>
 </div>
@@ -653,7 +642,7 @@ function seed(){
       description:'Holds sales orders synced from Salesforce. One order can create one or more projects.',
       recordNameLabel:'Order Number', recordNameType:'AUTONUMBER',
       autoFormat:'SO-{0000000}', autoStart:1, autoNext:1043,
-      fieldHistory:true, records:1042, updated:'21 Nov 2026',
+      fieldHistory:true, updated:'21 Nov 2026',
       fields:[
         {id:'so_acct', label:'Account', type:'LOOKUP',
          description:'The customer this order belongs to.', help:'', required:true, showInReports:true,
@@ -733,7 +722,7 @@ function seed(){
       description:'One product sold on a sales order, with quantity and price.',
       recordNameLabel:'Line Number', recordNameType:'AUTONUMBER',
       autoFormat:'LI-{000000}', autoStart:1, autoNext:4871,
-      fieldHistory:true, records:4870, updated:'21 Nov 2026',
+      fieldHistory:true, updated:'21 Nov 2026',
       fields:[
         {id:'li_so', label:'Sales Order', type:'LOOKUP',
          description:'The order this line belongs to.', help:'', required:true, showInReports:true,
@@ -791,7 +780,7 @@ function seed(){
       description:'Risks raised inside a project.',
       recordNameLabel:'Risk Title', recordNameType:'TEXT',
       autoFormat:'', autoStart:1, autoNext:1,
-      reports:true, fieldHistory:true, search:true, records:318, updated:'24 Nov 2026',
+      reports:true, fieldHistory:true, search:true, updated:'24 Nov 2026',
       fields:[
         {id:'rk_proj', label:'Project', type:'LOOKUP',
          description:'The project this risk belongs to.', help:'', required:true, showInReports:true,
@@ -824,7 +813,7 @@ function seed(){
       description:'Master catalogue of what we sell, with a default price.',
       recordNameLabel:'Product Name', recordNameType:'TEXT',
       autoFormat:'', autoStart:1, autoNext:1,
-      fieldHistory:true, records:80, updated:'4 Nov 2026',
+      fieldHistory:true, updated:'4 Nov 2026',
       fields:[
         {id:'pr_code', label:'Product Code', type:'TEXT', description:'', help:'',
          required:true, unique:true, extId:true, showInReports:true, settings:{maxLength:40}},
@@ -1045,6 +1034,8 @@ const ICO = {
   pencil:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>',
   trash:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
   search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+  filter:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg>',
+  columns:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>',
   dash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 12h12"/></svg>',
   dots:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>',
   cube:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/></svg>',
@@ -1055,14 +1046,723 @@ const ICO = {
   chevUp:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M18 15l-6-6-6 6"/></svg>',
   lock:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg>',
 };
+/* ── Records ──────────────────────────────────────────────────────
+   The product side of custom objects: what an admin configured in
+   Settings, filled with data and browsed from the rail.
+
+   Seeded deterministically — no Math.random — so a screenshot taken
+   twice looks the same and a demo reads the same every time. ─────── */
+const ACCOUNTS = ['H&M', 'Zara', 'Uniqlo', 'Mango', 'COS'];
+const PROJECTS = ['Europe Rollout', 'APAC Phase 2', 'Store Ops Refresh', 'DC Migration'];
+const PEOPLE   = ['Priya Raghavan', 'Arjun Mehta', 'Dan Whitfield', 'Lena Fischer', 'Sam Okafor'];
+
+/* A tiny deterministic generator: same seed, same data, every load. */
+function rng(seed){ let x = seed; return () => (x = (x * 1103515245 + 12345) % 2147483648) / 2147483648; }
+const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
+const dateStr = (r, from, span) => {
+  const d = new Date(2026, 0, 1 + from + Math.floor(r() * span));
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+
+function seedRecords(state){
+  const r = rng(7);
+  const byId = id => state.objects.find(o => o.id === id);
+  const opts = (o, label) => {
+    const f = o.fields.find(x => x.label === label);
+    return (f && f.settings.options || []).map(x => x.label);
+  };
+
+  const so = byId('so'), li = byId('li'), prod = byId('prod'), risk = byId('risk');
+  if(!so) return;
+  /* Only on a cold start. Without this, every reload regenerates the
+     rows and any record created in the prototype disappears. */
+  if(state.objects.some(o => (o.rows || []).length)) return;
+
+  prod.rows = [
+    ['PRD-CORE', 'Core Platform Licence', 24000, ['Fixed fee'], true],
+    ['PRD-POS',  'Store POS Module',       8600, ['Fixed fee','Milestone'], true],
+    ['PRD-INV',  'Inventory Sync',         5400, ['Fixed fee'], true],
+    ['PRD-IMPL', 'Implementation Services', 180, ['Time and materials'], true],
+    ['PRD-TRAIN','Onboarding & Training',  3200, ['Fixed fee','Time and materials'], true],
+    ['PRD-DATA', 'Data Migration',         7500, ['Milestone'], true],
+    ['PRD-SUP',  'Premium Support',        4800, ['Fixed fee'], true],
+    ['PRD-LEG',  'Legacy Connector',       2100, ['Fixed fee'], false],
+  ].map(([code, name, price, billing, active], i) => ({
+    id: 'rec_p' + i, name,
+    values: {pr_code:code, pr_price:price, pr_billing:billing, pr_active:active},
+    createdAt: dateStr(r, 0, 120), createdBy: pick(r, PEOPLE),
+  }));
+
+  const soStatus = opts(so, 'Status'), soType = opts(so, 'Order Type');
+  so.rows = Array.from({length: 12}, (_, i) => {
+    const start = 40 + i * 18;
+    return {
+      id: 'rec_s' + i, name: 'SO-' + String(1031 + i).padStart(7, '0'),
+      values: {
+        so_acct: pick(r, ACCOUNTS),
+        so_sfid: '0065g00000' + (41200 + i * 7),
+        /* Cycled rather than drawn at random: a random draw left Draft
+           with no records, so filtering by it demonstrated nothing. */
+        so_status: soStatus[i % soStatus.length],
+        so_type: pick(r, soType),
+        so_signed: dateStr(r, start, 10),
+        so_start: dateStr(r, start + 14, 5),
+        so_end: dateStr(r, start + 180, 30),
+        so_tcv: Math.round((18000 + r() * 90000) / 100) * 100,
+        so_owner: pick(r, PEOPLE),
+        so_regions: [pick(r, ['EMEA','Americas','APAC'])],
+        so_exc: r() > 0.8,
+        so_proj: r() > 0.45 ? pick(r, PROJECTS) : '',
+      },
+      createdAt: dateStr(r, start, 4), createdBy: pick(r, PEOPLE),
+    };
+  });
+
+  const liBilling = opts(li, 'Billing Type');
+  li.rows = [];
+  so.rows.forEach((order, oi) => {
+    const n = 2 + Math.floor(r() * 3);
+    for(let k = 0; k < n; k++){
+      const p = prod.rows[Math.floor(r() * prod.rows.length)];
+      const qty = 1 + Math.floor(r() * 12);
+      const price = p.values.pr_price;
+      const disc = r() > 0.65 ? Math.round(r() * 15) : 0;
+      li.rows.push({
+        id: 'rec_l' + li.rows.length,
+        name: 'LI-' + String(4801 + li.rows.length).padStart(6, '0'),
+        values: {
+          li_so: order.name, li_prod: p.name, li_qty: qty, li_price: price, li_disc: disc,
+          li_hours: p.values.pr_billing.includes('Time and materials') ? qty * 8 : '',
+          li_billing: p.values.pr_billing[0] || pick(r, liBilling),
+          li_status: r() > 0.93 ? 'Cancelled' : 'Active',
+          li_from: order.values.so_start, li_to: order.values.so_end,
+        },
+        createdAt: order.createdAt, createdBy: order.createdBy,
+      });
+    }
+  });
+
+  const rkSev = opts(risk, 'Severity'), rkStatus = opts(risk, 'Status');
+  const RISKS = [
+    'Store network bandwidth below spec', 'Legacy SKU data incomplete',
+    'Key integration owner on leave in March', 'Third-party POS vendor slipping',
+    'Training rooms unavailable in Q2', 'Tax rules unclear for Nordic stores',
+    'Cutover window overlaps peak trading', 'Test environment shared with another programme',
+    'Sign-off dependent on one stakeholder', 'Data residency review outstanding',
+  ];
+  risk.rows = RISKS.map((title, i) => ({
+    id: 'rec_r' + i, name: title,
+    values: {
+      rk_proj: pick(r, PROJECTS),
+      rk_sev: rkSev[(i * 3) % rkSev.length],
+      rk_status: rkStatus[i % rkStatus.length],
+      rk_owner: pick(r, PEOPLE),
+      rk_mit: r() > 0.3 ? 'Owner confirmed a mitigation plan and a review date.' : '',
+      rk_raised: dateStr(r, 30 + i * 9, 6),
+    },
+    createdAt: dateStr(r, 30 + i * 9, 3), createdBy: pick(r, PEOPLE),
+  }));
+
+  state.objects.forEach(o => { if(!o.rows) o.rows = []; });
+}
+
+/* ── Reading a value for display ─────────────────────────────────── */
+function cellText(o, f, rec){
+  const v = rec.values ? rec.values[f.id] : undefined;
+  if(f.type === 'FORMULA') return formulaValue(o, f, rec);
+  if(f.type === 'ROLLUP') return rollupValue(o, f, rec);
+  if(v === undefined || v === '' || v === null) return '';
+  if(Array.isArray(v)) return v.join(', ');
+  if(f.type === 'CHECKBOX') return v ? 'Yes' : 'No';
+  if(f.type === 'CURRENCY') return '$' + Number(v).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+  if(f.type === 'PERCENT') return v + '%';
+  return String(v);
+}
+/* The prototype evaluates the two formulas the seed actually uses
+   rather than pretending to run an engine. */
+function formulaValue(o, f, rec){
+  if(f.label === 'Net Extension'){
+    const q = Number(rec.values.li_qty || 0), p = Number(rec.values.li_price || 0);
+    const d = Number(rec.values.li_disc || 0);
+    return '$' + (q * p * (1 - d / 100)).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  return '—';
+}
+function rollupValue(o, f, rec){
+  const child = obj(f.settings.child);
+  if(!child) return '—';
+  const lookup = child.fields.find(x => x.id === f.settings.childLookup);
+  if(!lookup) return '—';
+  let rows = (child.rows || []).filter(c => c.values[lookup.id] === rec.name);
+  if(f.settings.filterField){
+    const ff = child.fields.find(x => x.id === f.settings.filterField);
+    if(ff) rows = rows.filter(c => f.settings.filterOp === 'neq'
+      ? c.values[ff.id] !== f.settings.filterValue
+      : c.values[ff.id] === f.settings.filterValue);
+  }
+  if(f.settings.fn === 'COUNT') return String(rows.length);
+  const agg = child.fields.find(x => x.id === f.settings.aggField);
+  if(!agg) return '—';
+  const nums = rows.map(c => {
+    if(agg.type === 'FORMULA'){
+      const q = Number(c.values.li_qty || 0), p = Number(c.values.li_price || 0), d = Number(c.values.li_disc || 0);
+      return q * p * (1 - d / 100);
+    }
+    return Number(c.values[agg.id] || 0);
+  });
+  const total = f.settings.fn === 'SUM' ? nums.reduce((a, b) => a + b, 0)
+    : f.settings.fn === 'MIN' ? Math.min(...nums) : Math.max(...nums);
+  return '$' + (nums.length ? total : 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+/* ══ Objects — the product side ═════════════════════════════════════
+   One Objects entry in the rail, never one per object. The page is the
+   project List tab: objects down the left with search, the selected
+   object's list on the right. The list itself is the Accounts page —
+   saved view, Filter, Group by, search, New.
+
+   Nothing here is a new pattern, which is the point of the spec.
+   ══════════════════════════════════════════════════════════════════ */
+let LIST = {};        // objectId → {q, filter, group, view}
+const listState = id => LIST[id] || (LIST[id] = {
+  q:'', group:'', view:'all',
+  filter:{mode:'BUILDER', match:'ALL', rows:[], formula:''},
+});
+
+const SAVED_VIEWS = {
+  so:   [{id:'v_open', name:'Not yet handed over', mine:true,
+          filter:{mode:'BUILDER', match:'ALL', rows:[{kind:'cond', field:'{Status}', op:'is not', value:'Handed to Delivery', valueIs:'VALUE', valueField:''}]}}],
+  risk: [{id:'v_crit', name:'Critical and open', mine:false,
+          filter:{mode:'BUILDER', match:'ALL', rows:[
+            {kind:'cond', field:'{Severity}', op:'is', value:'Critical', valueIs:'VALUE', valueField:''},
+            {kind:'cond', field:'{Status}', op:'is not', value:'Closed', valueIs:'VALUE', valueField:''}]}}],
+};
+const savedViews = id => SAVED_VIEWS[id] || [];
+
+/* ── Filtering ───────────────────────────────────────────────────── */
+function rowMatches(o, rec, cond){
+  if(!cond || !cond.rows || !cond.rows.length) return true;
+  const test = row => {
+    if(row.kind === 'group') return row.rows.length
+      ? (row.match === 'ALL' ? row.rows.every(test) : row.rows.some(test)) : true;
+    const f = resolveToken(o, row.field);
+    if(!f || !row.op) return true;
+    const own = o.fields.find(x => `{${x.label}}` === row.field);
+    const raw = own ? rec.values[own.id] : undefined;
+    const str = raw == null ? '' : String(raw);
+    const num = Number(raw);
+    const other = row.valueIs === 'FIELD'
+      ? (() => { const g = o.fields.find(x => `{${x.label}}` === row.valueField); return g ? rec.values[g.id] : ''; })()
+      : row.value;
+    /* Compare by the field's type rather than trying both. Falling back
+       to a string compare made "Discount < 0" true for a blank, because
+       '' < '0'. A blank is not zero — the spec is explicit. */
+    const numeric = NUMERIC.includes(f.type) || f.type === 'ROLLUP' || f.type === 'FORMULA';
+    const blank = raw === undefined || raw === null || raw === '';
+    const cmp = dir => {
+      if(blank) return false;
+      if(numeric){
+        const b = Number(other);
+        return Number.isNaN(num) || Number.isNaN(b) ? false : dir(num, b);
+      }
+      return dir(str, String(other));
+    };
+    switch(row.op){
+      case 'is': case '=':          return str === String(other);
+      case 'is not': case '≠':      return str !== String(other);
+      case '>':  case 'is after':   return cmp((a, b) => a > b);
+      case '<':  case 'is before':  return cmp((a, b) => a < b);
+      case '≥':  case 'is on or after':  return cmp((a, b) => a >= b);
+      case '≤':  case 'is on or before': return cmp((a, b) => a <= b);
+      case 'contains':              return str.toLowerCase().includes(String(other).toLowerCase());
+      case 'does not contain':      return !str.toLowerCase().includes(String(other).toLowerCase());
+      case 'starts with':           return str.toLowerCase().startsWith(String(other).toLowerCase());
+      case 'is empty':              return str === '';
+      case 'is not empty':          return str !== '';
+      case 'is checked':            return raw === true;
+      case 'is not checked':        return raw !== true;
+      case 'is in the future':      return str > '2026-12-03';
+      case 'is in the past':        return str !== '' && str < '2026-12-03';
+      default:                      return true;
+    }
+  };
+  return cond.match === 'ANY' ? cond.rows.some(test) : cond.rows.every(test);
+}
+
+function visibleRows(o){
+  const st = listState(o.id);
+  const view = savedViews(o.id).find(v => v.id === st.view);
+  const cond = view ? view.filter : st.filter;
+  let rows = (o.rows || []).filter(rec => rowMatches(o, rec, cond));
+  if(st.q){
+    const q = st.q.toLowerCase();
+    rows = rows.filter(rec => rec.name.toLowerCase().includes(q));
+  }
+  return rows;
+}
+const activeFilterCount = o => {
+  const st = listState(o.id);
+  return st.view === 'all' ? st.filter.rows.length : 0;
+};
+
+/* ── The Objects page ────────────────────────────────────────────── */
+function viewObjects(){
+  const list = state.objects;
+  if(!list.length) return `<div class="co-head"><div class="co-title">${ICON_CUBE} Objects</div></div>
+    <div class="co-scroll"><div class="co-empty"><div class="co-empty-t">No custom objects yet</div></div></div>`;
+  const o = obj(route.id) || list[0];
+  const st = listState(o.id);
+  const rows = visibleRows(o);
+  const nFilters = activeFilterCount(o);
+
+  /* The spec's default columns: key lookups and the choice fields that
+     say where a record stands, not whichever fields happen to be first.
+     A sync key like Salesforce Opportunity ID is not a column anyone
+     scans. */
+  const rank = f => ['LOOKUP','SELECT','USER'].includes(f.type) ? 0
+    : ['CURRENCY','DATE','ROLLUP','NUMBER','PERCENT'].includes(f.type) ? 1 : 2;
+  const cols = o.fields.filter(f => !['MULTILINE','FORMULA'].includes(f.type))
+    .map((f, i) => ({f, i})).sort((a, b) => rank(a.f) - rank(b.f) || a.i - b.i)
+    .slice(0, 5).sort((a, b) => a.i - b.i).map(x => x.f);
+
+  const grouped = () => {
+    if(!st.group) return [{label:null, rows}];
+    const g = o.fields.find(f => f.id === st.group);
+    const buckets = new Map();
+    rows.forEach(rec => {
+      const k = g ? (cellText(o, g, rec) || '—') : '—';
+      if(!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(rec);
+    });
+    return [...buckets.entries()].sort().map(([label, rs]) => ({label, rows:rs}));
+  };
+
+  const body = grouped().map(bucket => `
+    ${bucket.label !== null ? `<tr class="co-grouprow"><td colspan="${cols.length + 2}" style="padding-left:20px">
+        ${esc(bucket.label)} <span style="font-weight:400;color:var(--muted-foreground)">${bucket.rows.length}</span></td></tr>` : ''}
+    ${bucket.rows.map(rec => `
+      <tr class="is-clickable" onclick="go('record','${o.id}','${rec.id}')">
+        <td style="padding-left:20px"><div class="co-fname" style="color:var(--co-blue)">${esc(rec.name)}</div></td>
+        ${cols.map(f => `<td style="color:var(--muted-foreground)">${esc(cellText(o, f, rec))}</td>`).join('')}
+        <td class="col-menu"><button class="co-menu-btn" onclick="event.stopPropagation();recordMenu(event,'${o.id}','${rec.id}')">${ICO.dots}</button></td>
+      </tr>`).join('')}`).join('');
+
+  const nameField = o.recordNameLabel;
+  return `
+    <div class="co-head">
+      <div class="co-title">${ICON_CUBE} ${esc(o.plural)}</div>
+      <div class="co-desc">${esc(o.description) || ''}</div>
+    </div>
+
+    <div class="co-scroll" style="padding-top:14px">
+      <div class="co-listbar">
+        <select class="co-input co-viewsel" onchange="setListView('${o.id}', this.value)">
+          <option value="all" ${st.view==='all'?'selected':''}>All ${esc(o.plural.toLowerCase())}</option>
+          ${savedViews(o.id).map(v => `<option value="${v.id}" ${st.view===v.id?'selected':''}>${esc(v.name)}${v.mine?'':' (shared)'}</option>`).join('')}
+        </select>
+
+        <button class="rl-btn v-outline sz-md" onclick="openListFilter('${o.id}')">
+          ${ICO.filter}<span class="rl-btn-label">Filter${nFilters?` · ${nFilters}`:''}</span></button>
+        ${nFilters ? `<button class="co-icon-btn" title="Clear the filter" onclick="clearListFilter('${o.id}')">${ICO.x}</button>` : ''}
+
+        <select class="co-input co-groupsel" onchange="setListGroup('${o.id}', this.value)">
+          <option value="">Group by…</option>
+          ${o.fields.filter(f => ['SELECT','USER','LOOKUP'].includes(f.type))
+            .map(f => `<option value="${f.id}" ${st.group===f.id?'selected':''}>${esc(f.label)}</option>`).join('')}
+        </select>
+
+        <input class="co-input co-listsearch" placeholder="Search ${esc(nameField.toLowerCase())}"
+               value="${esc(st.q)}" oninput="setListQuery('${o.id}', this.value)">
+
+        <span style="flex:1"></span>
+        <button class="rl-btn v-outline sz-md is-icon" title="Columns">${ICO.columns}</button>
+        <button class="rl-btn v-primary sz-md" onclick="openRecordDrawer('${o.id}')">
+          <span class="rl-btn-label">New ${esc(o.label.toLowerCase())}</span>${ICO.plus}</button>
+      </div>
+
+      <div class="co-card">
+        <table class="co-table">
+          <thead><tr>
+            <th style="padding-left:20px">${esc(nameField)} <span style="color:var(--muted-foreground);font-weight:400">(${rows.length})</span></th>
+            ${cols.map(f => `<th>${esc(f.label)}</th>`).join('')}
+            <th class="col-menu"></th>
+          </tr></thead>
+          <tbody>${rows.length ? body
+            : `<tr><td colspan="${cols.length + 2}" style="padding:26px 20px;color:var(--muted-foreground)">
+                ${st.q || nFilters ? 'No records match.' : `No ${esc(o.plural.toLowerCase())} yet.`}</td></tr>`}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function setListView(id, v){ listState(id).view = v; render(); }
+function setListGroup(id, g){ listState(id).group = g; render(); }
+function setListQuery(id, q){
+  listState(id).q = q;
+  const o = obj(id);
+  /* Retype without a full render so the caret stays in the box. */
+  const card = document.querySelector('.co-card');
+  if(card) card.outerHTML = viewObjects().split('<div class="co-card">')[1]
+    ? '<div class="co-card">' + viewObjects().split('<div class="co-card">')[1] : card.outerHTML;
+}
+function clearListFilter(id){ listState(id).filter.rows = []; render(); }
+
+/* The filter is the condition builder, pointed at the list. */
+function openListFilter(id){
+  const o = obj(id), st = listState(id);
+  CB = {root:() => st.filter, render:() => openListFilter(id)};
+  showDrawer(
+    drawerHead(`Filter ${esc(o.plural.toLowerCase())}`) + `
+    <div class="rl-drawer-body">
+      ${conditionBuilder(o, st.filter, 'Show records where')}
+    </div>` +
+    drawerFoot('', 'Done', `closeDrawer(); render()`),
+    560, 'filter:' + id);
+}
+
+/* ── Record page ─────────────────────────────────────────────────── */
+function viewRecord(){
+  const o = obj(route.id);
+  const rec = o && (o.rows || []).find(r => r.id === route.recordId);
+  if(!rec){ route.view = 'objects'; return viewObjects(); }
+
+  /* The highlights are the first few fields that carry a value — the
+     account Overview's Account Info card. */
+  const highlight = o.fields.filter(f => ['LOOKUP','SELECT','CURRENCY','USER','ROLLUP'].includes(f.type)).slice(0, 4);
+  const detail = o.fields.filter(f => !highlight.includes(f));
+  const related = incoming(o.id);
+
+  return `
+    <div class="co-head">
+      <div class="co-crumb"><a onclick="go('objects','${o.id}')">${esc(o.plural)}</a><span>›</span><span>${esc(rec.name)}</span></div>
+      <div style="display:flex;align-items:flex-start;gap:14px">
+        <div style="flex:1;min-width:0">
+          <div class="co-title">${ICON_CUBE} ${esc(rec.name)}</div>
+        </div>
+        <div class="co-actions" style="margin:0">
+          <button class="co-menu-btn" onclick="recordMenu(event,'${o.id}','${rec.id}')">${ICO.dots}</button>
+          <button class="rl-btn v-outline sz-md" onclick="openRecordDrawer('${o.id}','${rec.id}')"><span class="rl-btn-label">Edit</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="co-scroll">
+      <div class="co-hl">
+        ${highlight.map(f => `
+          <div class="co-hl-card">
+            <div class="co-hl-l">${esc(f.label)}</div>
+            <div class="co-hl-v">${esc(cellText(o, f, rec)) || '<span style="color:var(--muted-foreground)">—</span>'}</div>
+          </div>`).join('')}
+      </div>
+
+      <div class="co-recgrid">
+        <div class="co-card" style="margin:0">
+          <div class="co-band"><span class="co-band-t">Details</span></div>
+          <table class="co-table"><tbody>
+            ${detail.map(f => `
+              <tr>
+                <td style="padding-left:20px;width:46%;color:var(--muted-foreground)">
+                  <span class="co-type">${typeIcon(f.type)}${esc(f.label)}</span></td>
+                <td>${esc(cellText(o, f, rec)) || '<span style="color:var(--muted-foreground)">—</span>'}</td>
+              </tr>`).join('')}
+            <tr><td style="padding-left:20px;color:var(--muted-foreground)">Created</td>
+                <td>${esc(rec.createdAt)} by ${esc(rec.createdBy)}</td></tr>
+          </tbody></table>
+        </div>
+
+        <div>
+          ${related.length ? related.map(({obj:child, field:lk}) => {
+            const rows = (child.rows || []).filter(c => c.values[lk.id] === rec.name);
+            const cols = child.fields.filter(f => f.id !== lk.id && f.type !== 'MULTILINE').slice(0, 3);
+            return `
+            <div class="co-card">
+              <div class="co-band"><span class="co-band-t">${esc(lk.settings.relatedListLabel)}</span>
+                <span class="co-band-n">(${rows.length})</span>
+                <button class="rl-btn v-ghost sz-sm" style="margin-left:10px"
+                  onclick="openRecordDrawer('${child.id}', null, '${lk.id}', '${esc(rec.name)}')">
+                  ${ICO.plus}<span class="rl-btn-label">Add new</span></button>
+              </div>
+              <table class="co-table">
+                <thead><tr><th style="padding-left:20px">${esc(child.recordNameLabel)}</th>
+                  ${cols.map(f => `<th>${esc(f.label)}</th>`).join('')}</tr></thead>
+                <tbody>
+                  ${rows.length ? rows.map(c => `
+                    <tr class="is-clickable" onclick="go('record','${child.id}','${c.id}')">
+                      <td style="padding-left:20px;color:var(--co-blue)">${esc(c.name)}</td>
+                      ${cols.map(f => `<td style="color:var(--muted-foreground)">${esc(cellText(child, f, c))}</td>`).join('')}
+                    </tr>`).join('')
+                  : `<tr><td colspan="${cols.length + 1}" style="padding:18px 20px;color:var(--muted-foreground)">
+                      No ${esc(child.plural.toLowerCase())} yet.</td></tr>`}
+                </tbody>
+              </table>
+            </div>`;
+          }).join('')
+          : `<div class="co-card"><div style="padding:22px 20px;color:var(--muted-foreground)">
+              Nothing links to ${esc(o.label.toLowerCase())} records yet.</div></div>`}
+        </div>
+      </div>
+    </div>`;
+}
+
+function recordMenu(ev, objId, recId){
+  showMenu(ev, [
+    {label:'Open', fn:() => go('record', objId, recId)},
+    {label:'Edit', fn:() => openRecordDrawer(objId, recId)},
+    '-',
+    {label:'Delete', danger:true, fn:() => confirmDeleteRecord(objId, recId)},
+  ]);
+}
+
+/* Delete says what happens to what points at the record, which is the
+   lookup's delete behaviour doing its job. */
+function confirmDeleteRecord(objId, recId){
+  const o = obj(objId), rec = o.rows.find(r => r.id === recId);
+  const blockers = [], cleared = [];
+  incoming(o.id).forEach(({obj:child, field:lk}) => {
+    const n = (child.rows || []).filter(c => c.values[lk.id] === rec.name).length;
+    if(!n) return;
+    (lk.settings.onDelete === 'BLOCK' ? blockers : cleared).push(`${n} ${n === 1 ? child.label.toLowerCase() : child.plural.toLowerCase()}`);
+  });
+
+  if(blockers.length){
+    dialog({title:`${esc(rec.name)} cannot be deleted`,
+      body:`${blockers.join(' and ')} point at it, and those lookups block the delete.<br><br>
+        Remove them first, or change the lookup to clear its value instead.`, blocked:true});
+    return;
+  }
+  dialog({
+    title:`Delete ${esc(rec.name)}?`,
+    body: cleared.length
+      ? `${cleared.join(' and ')} link to this record. They will be kept, with the link cleared.`
+      : 'This cannot be undone.',
+    confirm:'Delete record', danger:true,
+    onConfirm(){
+      o.rows = o.rows.filter(r => r.id !== recId);
+      incoming(o.id).forEach(({obj:child, field:lk}) => (child.rows || []).forEach(c => {
+        if(c.values[lk.id] === rec.name) c.values[lk.id] = '';
+      }));
+      save();
+      if(route.view === 'record') go('objects', o.id); else render();
+      toast(`${rec.name} deleted.`);
+    },
+  });
+}
+
+/* ── Record create and edit ───────────────────────────────────────
+   One drawer for both. The form is the object's fields with an input
+   per type; read-only ones — formula, roll-up, auto number — show
+   their computed value rather than an empty box.
+
+   Validation rules run on save, which is the whole point of them:
+   the same conditions configured in Settings block the save here and
+   show their own message. ────────────────────────────────────────── */
+let rd = null;
+
+function openRecordDrawer(objId, recId, presetField, presetValue){
+  const o = obj(objId);
+  const rec = recId ? (o.rows || []).find(r => r.id === recId) : null;
+  rd = {objId, recId: recId || null, err:{}, ruleErrors:[],
+    d: rec ? JSON.parse(JSON.stringify(rec))
+           : {name:'', values:{}, createdAt:'2026-12-03', createdBy:'Vivek S'}};
+  if(!rec && presetField) rd.d.values[presetField] = presetValue;
+  rdRender();
+}
+
+function rdInput(o, f){
+  const v = rd.d.values[f.id];
+  const set = `rdSet('${f.id}', this.value)`;
+  if(f.type === 'FORMULA' || f.type === 'ROLLUP')
+    return `<div class="co-input co-readonly">${esc(cellText(o, f, rd.d)) || '—'}
+      <span class="co-ro-tag">${f.type === 'ROLLUP' ? 'Roll-up' : 'Formula'}</span></div>`;
+  if(f.type === 'CHECKBOX')
+    return `<button class="co-chk${v ? ' on' : ''}" onclick="rdSet('${f.id}', !rd.d.values['${f.id}'])"
+              role="checkbox" aria-checked="${!!v}">${v ? ICO.check : ''}</button>`;
+  if(f.type === 'SELECT')
+    return `<select class="co-input" onchange="${set}">
+        <option value="">—</option>
+        ${(f.settings.options || []).map(x => `<option ${v === x.label ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
+      </select>`;
+  if(f.type === 'MULTISELECT')
+    return `<div class="co-multi">${(f.settings.options || []).map(x => {
+        const on = Array.isArray(v) && v.includes(x.label);
+        return `<button class="co-tag${on ? ' c-blue' : ''}" onclick="rdToggle('${f.id}','${esc(x.label)}')">${esc(x.label)}</button>`;
+      }).join('')}</div>`;
+  if(f.type === 'USER')
+    return `<select class="co-input" onchange="${set}">
+        <option value="">—</option>
+        ${PEOPLE.map(p => `<option ${v === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+      </select>`;
+  if(f.type === 'LOOKUP'){
+    const t = f.settings.target;
+    const options = t === 'ACCOUNT' ? ACCOUNTS : t === 'PROJECT' ? PROJECTS
+      : ((obj(t) || {}).rows || []).map(x => x.name);
+    return `<select class="co-input" onchange="${set}">
+        <option value="">—</option>
+        ${options.map(x => `<option ${v === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
+      </select>`;
+  }
+  if(f.type === 'MULTILINE')
+    return `<textarea class="co-input" rows="2" oninput="${set}">${esc(v || '')}</textarea>`;
+  const kind = f.type === 'DATE' ? 'date' : NUMERIC.includes(f.type) ? 'number' : 'text';
+  return `<input class="co-input" type="${kind}" value="${esc(v == null ? '' : v)}" oninput="${set}">`;
+}
+
+function rdRender(){
+  const o = obj(rd.objId), editing = !!rd.recId;
+  const auto = o.recordNameType === 'AUTONUMBER';
+
+  showDrawer(
+    drawerHead(editing ? `Edit ${esc(rd.d.name)}` : `New ${esc(o.label.toLowerCase())}`) + `
+    <div class="rl-drawer-body">
+      ${rd.ruleErrors.length ? `
+        <div class="co-note warn" style="margin-bottom:16px">
+          <span class="co-note-ico">${ICO.warn}</span>
+          <div>${rd.ruleErrors.map(m => esc(m)).join('<br>')}</div>
+        </div>` : ''}
+
+      ${field(esc(o.recordNameLabel), !auto,
+        auto
+          ? `<div class="co-input co-readonly">${esc(rd.d.name || autoPreview(o.autoFormat, o.autoNext) || '—')}
+               <span class="co-ro-tag">Auto</span></div>`
+          : `<input class="co-input" value="${esc(rd.d.name)}" oninput="rd.d.name = this.value; delete rd.err.name">`,
+        auto ? 'Numbered on save.' : '', fErr('name', rd.err))}
+
+      ${o.fields.map(f => field(esc(f.label), !!f.required, rdInput(o, f), esc(f.help || ''))).join('')}
+    </div>` +
+    drawerFoot('', editing ? 'Save' : `Create ${esc(o.label.toLowerCase())}`, 'rdSave()'),
+    560, 'record:' + (rd.recId || 'new'));
+}
+
+function rdSet(fieldId, value){ rd.d.values[fieldId] = value; rd.ruleErrors = []; rdRender(); }
+function rdToggle(fieldId, label){
+  const cur = Array.isArray(rd.d.values[fieldId]) ? rd.d.values[fieldId] : [];
+  rd.d.values[fieldId] = cur.includes(label) ? cur.filter(x => x !== label) : [...cur, label];
+  rdRender();
+}
+
+function rdSave(){
+  const o = obj(rd.objId), d = rd.d;
+  rd.err = {}; rd.ruleErrors = [];
+  const auto = o.recordNameType === 'AUTONUMBER';
+  if(!auto && !(d.name || '').trim()) rd.err.name = `Give the ${o.label.toLowerCase()} a ${o.recordNameLabel.toLowerCase()}.`;
+  o.fields.filter(f => f.required).forEach(f => {
+    const v = d.values[f.id];
+    if(v === undefined || v === '' || v === null || (Array.isArray(v) && !v.length))
+      rd.err['f_' + f.id] = 'Required.';
+  });
+
+  /* The rules configured in Settings run here. An active rule whose
+     condition matches stops the save and shows its own message. */
+  rd.ruleErrors = (o.rules || []).filter(r => r.active && rowMatches(o, d, r.condition)).map(r => r.message);
+
+  if(Object.keys(rd.err).length || rd.ruleErrors.length){
+    if(!rd.ruleErrors.length && !rd.err.name) rd.err.name = '';
+    rdRender();
+    if(Object.keys(rd.err).filter(k => k.startsWith('f_')).length)
+      toast('Fill in the required fields.');
+    return;
+  }
+
+  if(rd.recId){
+    const i = o.rows.findIndex(r => r.id === rd.recId);
+    o.rows[i] = Object.assign({}, o.rows[i], d);
+    toast(`${o.rows[i].name} saved.`);
+  }else{
+    if(auto){ d.name = autoPreview(o.autoFormat, o.autoNext) || String(o.autoNext); o.autoNext++; }
+    d.id = uid('rec');
+    (o.rows || (o.rows = [])).push(d);
+    toast(`${d.name} created.`);
+  }
+  save(); closeDrawer(); render();
+}
+
+/* ── The left panel ──────────────────────────────────────────────
+   Objects and Settings are different surfaces, so the panel is
+   whichever one the route is in. The rail decides. ───────────────── */
+function renderSidebar(){
+  const el = document.getElementById('side');
+  if(el) el.innerHTML = inObjects() ? sidebarObjects() : sidebarSettings();
+  const rail = document.getElementById('rail-objects');
+  if(rail) rail.classList.toggle('on', inObjects());
+}
+
+/* Every object the user can view, alphabetical, with a search box, and
+   the object's saved views under the selected one. */
+let objQ = '';
+function setObjQ(q){ objQ = q; renderSidebar(); }
+function sidebarObjects(){
+  const sel = obj(route.id) || state.objects[0];
+  const list = state.objects.slice().sort((a, b) => a.plural.localeCompare(b.plural))
+    .filter(o => !objQ || o.plural.toLowerCase().includes(objQ.toLowerCase()));
+  return `
+    <div class="co-side-title">Objects</div>
+    <div class="co-side-search"><input class="co-input co-search" placeholder="Search objects"
+      value="${esc(objQ)}" oninput="setObjQ(this.value)"></div>
+    <div class="co-nav">
+      ${list.length ? list.map(o => `
+        <button class="co-nav-i${sel && o.id === sel.id ? ' on' : ''}" onclick="go('objects','${o.id}')">
+          <span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED">${ICON_CUBE}</span>
+          <span>${esc(o.plural)}</span>
+          <span class="co-nav-n">${(o.rows||[]).length}</span>
+        </button>
+        ${sel && o.id === sel.id && savedViews(o.id).length ? `
+          <div class="co-views">
+            ${savedViews(o.id).map(v => `
+              <button class="co-view-i${listState(o.id).view===v.id?' on':''}"
+                onclick="setListView('${o.id}','${v.id}')">${esc(v.name)}</button>`).join('')}
+          </div>` : ''}`).join('')
+      : `<div style="padding:12px;color:var(--muted-foreground);font-size:13px">No object matches.</div>`}
+    </div>`;
+}
+function sidebarSettings(){ return `
+    <div class="co-side-title">Settings</div>
+    <div class="co-side-search"><input class="co-input co-search" type="text" placeholder="Search"></div>
+    <div class="co-nav">
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><span>Team member fields</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#CCFBF1;color:#0D9488"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></span><span>Time entry fields</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg></span><span>Allocation fields</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><span>Expense fields</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#FCE7F3;color:#DB2777"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></span><span>Invoice &amp; Credit notes custom fields</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 012-2h7a2 2 0 012 2v16"/><path d="M15 9h3a2 2 0 012 2v10M2 21h20M8 7h2M8 11h2M8 15h2"/></svg></span><span>Account fields</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9.5" cy="7" r="4"/></svg></span><span>Customer team member fields</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#CCFBF1;color:#0D9488"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5.3 5.6.6-4.2 3.9 1.2 5.7L12 15.8 7 18.5l1.2-5.7L4 8.9l5.6-.6z"/></svg></span><span>Skills</span></button>
+    </div>
+    <div class="co-nav" style="margin-top:2px">
+      <button class="co-nav-i" id="nav-perms" onclick="go('perms')"><span class="co-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.4 8.3-8 9-4.6-.7-8-4-8-9V6z"/></svg></span><span>Permissions</span><span class="co-nav-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18l6-6-6-6"/></svg></span></button>
+    </div>
+    <div class="co-side-div"></div>
+    <div class="co-nav-label">Advanced</div>
+    <div class="co-nav">
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 010 18 15 15 0 010-18"/></svg></span><span>Custom domain</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#E2E8F0;color:#475569"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="M2.5 6.5L12 13l9.5-6.5"/></svg></span><span>Email configuration</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.4 8.3-8 9-4.6-.7-8-4-8-9V6z"/></svg></span><span>Security</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Audit logs</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.4 8.3-8 9-4.6-.7-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span>SCIM</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l2 2M14 9l2 2"/></svg></span><span>API</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#CCFBF1;color:#0D9488"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9a3 3 0 115.2 2L17 16"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M9 17.5h6"/></svg></span><span>Webhooks</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#FEF3C7;color:#D97706"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.5L21 9l-5 4.2 1.6 6.8L12 16.5 6.4 20 8 13.2 3 9l6.6-.5z"/></svg></span><span>Key events &amp; Intervals</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#DCFCE7;color:#16A34A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h10M9 3v2M11 5c0 5-3 9-7 10M7 9c0 3 3 6 7 7"/><path d="M13 21l4-10 4 10M14.5 18h5"/></svg></span><span>Language Configurations</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#E2E8F0;color:#475569"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>Custom apps</span></button>
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12z"/></svg></span><span>Automations</span><span class="co-nav-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
+      <button class="co-nav-i on" id="nav-objects" onclick="go('list')"><span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/></svg></span><span>Custom objects</span><span class="co-nav-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
+    </div>
+    <div class="co-side-div"></div>
+    <div class="co-nav" style="padding-bottom:18px">
+      <button class="co-nav-i"><span class="co-nav-ico" style="background:#E2E8F0;color:#475569"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg></span><span>Archived projects</span></button>
+    </div>
+  `; }
+
 /* ══ Views ══════════════════════════════════════════════════════════ */
 function render(){
   const main = document.getElementById('main');
   main.innerHTML =
-      route.view === 'perms'   ? viewPerms()
+      route.view === 'objects' ? viewObjects()
+    : route.view === 'record'  ? viewRecord()
+    : route.view === 'perms'   ? viewPerms()
     : route.view === 'permset' ? viewPermSet()
     : route.view === 'list'    ? viewList()
     : viewObject();
+  renderSidebar();
   document.querySelectorAll('.co-nav-i').forEach(el => el.classList.remove('on'));
   const nav = document.getElementById(
     (route.view === 'perms' || route.view === 'permset') ? 'nav-perms' : 'nav-objects');
@@ -1070,7 +1770,14 @@ function render(){
   const sc = main.querySelector('.co-scroll');
   if(sc) sc.scrollTop = 0;
 }
-function go(view, id, tab){ route = {view, id:id||null, tab:tab||'fields', open:null}; render(); }
+function go(view, id, tab){
+  route = {view, id:id||null, tab:tab||'fields', recordId:null, open:null};
+  if(view === 'record'){ route.recordId = tab; route.tab = 'fields'; }
+  render();
+}
+/* Objects is a product surface, Settings a configuration one, so the
+   left panel is whichever the route is in. */
+const inObjects = () => route.view === 'objects' || route.view === 'record';
 
 const ICO_GRIP = '<span class="co-grip">⠿</span>';
 const ICO_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M9 18l6-6-6-6"/></svg>';
@@ -1116,7 +1823,7 @@ function viewList(){
         ${o.recordNameType === 'AUTONUMBER' ? ' ' + tag(esc(o.autoFormat), '', 'sm') : ''}
       </td>
       <td class="num" style="color:var(--muted-foreground)">${o.fields.length}${nLookups ? ' ' + tag(nLookups + '&nbsp;↗', 'purple', 'sm', nLookups + ' lookup field' + (nLookups>1?'s':'')) : ''}</td>
-      <td class="num" style="color:var(--muted-foreground)">${o.records.toLocaleString()}</td>
+      <td class="num" style="color:var(--muted-foreground)">${(o.rows||[]).length.toLocaleString()}</td>
       <td style="color:var(--muted-foreground)">${esc(o.updated)}</td>
       <td class="col-menu"><button class="co-menu-btn" onclick="event.stopPropagation();objectMenu(event,'${o.id}')" aria-label="More">${ICO.dots}</button></td>
     </tr>`;
@@ -1438,7 +2145,7 @@ function tabDetails(o){
         <span style="margin-left:auto"><button class="rl-btn v-danger sz-sm" onclick="confirmDeleteObject('${o.id}')"><span class="rl-btn-label">Delete</span></button></span>
       </div>
       <div style="padding:13px 20px;font-size:12.5px;color:var(--muted-foreground);line-height:1.55">
-        Removes ${o.records.toLocaleString()} records and ${o.fields.length} fields.
+        Removes ${(o.rows||[]).length.toLocaleString()} records and ${o.fields.length} fields.
         ${incoming(o.id).length ? `Blocked while ${incoming(o.id).map(x=>esc(x.obj.label)).join(' and ')} point at it.` : ''}
       </div>
     </div>`;
@@ -1978,10 +2685,10 @@ function conditionGroup(o, group, path){
     </div>`;
 }
 
-function conditionBuilder(o, c){
+function conditionBuilder(o, c, lead){
   return `
     <div class="co-cbuilder">
-      <div class="co-cmatch">Block the save when ${matchToggle('', c.match)} of these are true</div>
+      <div class="co-cmatch">${lead || 'Block the save when'} ${matchToggle('', c.match)} of these are true</div>
       ${c.rows.map((r, i) => r.kind === 'group'
         ? conditionGroup(o, r, String(i))
         : conditionRow(o, r, String(i))).join('')}
@@ -1992,19 +2699,14 @@ function conditionBuilder(o, c){
     </div>`;
 }
 
-/* ── Edits ───────────────────────────────────────────────────────── */
-const atPath = path => {
-  let node = vr.d.condition;
-  if(path === '') return node;
-  path.split('.').forEach((i, n, arr) => {
-    node = n === arr.length - 1 ? node : (node.rows[i]);
-  });
-  return node;
-};
+/* ── Edits ───────────────────────────────────────────────────────
+   The builder serves the rule editor and the list filter, so it edits
+   whatever CB points at rather than reaching into vr. ─────────────── */
+let CB = {root:() => vr.d.condition, render:() => vrRender()};
 function parentOf(path){
   const parts = path.split('.');
   const last = parts.pop();
-  let node = vr.d.condition;
+  let node = CB.root();
   parts.forEach(i => { node = node.rows[i]; });
   return {node, i:Number(last)};
 }
@@ -2014,35 +2716,35 @@ function vrSetRow(path, key, value){
   row[key] = value;
   if(key === 'field'){ row.op = ''; row.value = ''; row.valueIs = 'VALUE'; row.valueField = ''; }
   if(key === 'op' && NO_VALUE.has(value)){ row.value = ''; row.valueField = ''; }
-  vrRender();
+  CB.render();
 }
 function vrSwapValue(path){
   const {node, i} = parentOf(path);
   const row = node.rows[i];
   row.valueIs = row.valueIs === 'FIELD' ? 'VALUE' : 'FIELD';
   row.value = ''; row.valueField = '';
-  vrRender();
+  CB.render();
 }
 function vrSetMatch(path, value){
-  const node = path === '' ? vr.d.condition : parentOf(path + '.0').node;
+  const node = path === '' ? CB.root() : parentOf(path + '.0').node;
   node.match = value;
-  vrRender();
+  CB.render();
 }
 function vrAddRow(path){
-  const node = path === '' ? vr.d.condition : parentOf(path + '.0').node;
+  const node = path === '' ? CB.root() : parentOf(path + '.0').node;
   node.rows.push(blankRow());
-  vrRender();
+  CB.render();
 }
-function vrAddGroup(){ vr.d.condition.rows.push(blankGroup()); vrRender(); }
+function vrAddGroup(){ CB.root().rows.push(blankGroup()); CB.render(); }
 function vrRemove(path){
   const {node, i} = parentOf(path);
   node.rows.splice(i, 1);
-  if(!node.rows.length && node !== vr.d.condition){
+  if(!node.rows.length && node !== CB.root()){
     const outer = parentOf(path.split('.').slice(0, -1).join('.'));
     outer.node.rows.splice(outer.i, 1);
   }
-  if(!vr.d.condition.rows.length) vr.d.condition.rows.push(blankRow());
-  vrRender();
+  if(!CB.root().rows.length) CB.root().rows.push(blankRow());
+  CB.render();
 }
 /* Every row needs a field, an operator, and a value where the operator
    takes one — checked before save rather than parsed afterwards. */
@@ -2148,6 +2850,7 @@ function openRuleDrawer(objId, ruleId){
 
 function vrRender(){
   const o = obj(vr.objId), d = vr.d, editing = !!vr.ruleId;
+  CB = {root:() => vr.d.condition, render:() => vrRender()};
 
   showDrawer(
     drawerHead(editing ? 'Edit rule' : 'New validation rule') + `
@@ -2325,7 +3028,7 @@ function odRender(){
   const editing = !!od.id;
   const o = editing ? obj(od.id) : null;
   const d = od.d;
-  const hasRecords = editing && o.records > 0;
+  const hasRecords = editing && (o.rows||[]).length > 0;
   const recNamePlaceholder = d.label ? `${d.label} Name` : 'Sales Order Name';
 
   showDrawer(
@@ -2343,7 +3046,7 @@ function odRender(){
 
       <div class="co-f"><div class="rl-field">
         <label class="rl-field-label">Record Name type <span class="rl-field-required">*</span>
-          ${hasRecords ? tag(o.records.toLocaleString() + ' records exist', 'gray', 's-sm') : ''}</label>
+          ${hasRecords ? tag((o.rows||[]).length.toLocaleString() + ' records exist', 'gray', 's-sm') : ''}</label>
         ${hasRecords ? `
           <div class="co-prev"><span class="co-prev-val">${esc(typeMeta(d.recordNameType==='AUTONUMBER'?'AUTONUMBER':'TEXT').label)}</span>
             <span>Fixed once records exist.</span></div>
@@ -3410,7 +4113,7 @@ function odSave(){
       description:d.description, recordNameLabel:d.recordNameLabel.trim(),
       recordNameType:d.recordNameType, autoFormat:d.autoFormat, autoStart:d.autoStart,
       autoNext:d.autoStart, reports:d.reports, fieldHistory:d.fieldHistory, search:d.search,
-      records:0, updated:'Just now', fields:[], rules:[],
+      updated:'Just now', fields:[], rules:[],
     };
     state.objects.push(o);
     seedObjectPermissions(o.id);
@@ -3679,7 +4382,7 @@ function confirmDeleteField(objId, fieldId){
     ${esc(targetLabel(f.settings.target))} records goes with it.` : '';
   dialog({
     title:`Delete “${esc(f.label)}”?`,
-    body:`The field and its values on all ${o.records.toLocaleString()} ${esc(o.plural.toLowerCase())} are removed.
+    body:`The field and its values on all ${(o.rows||[]).length.toLocaleString()} ${esc(o.plural.toLowerCase())} are removed.
       Check first whether reports, automations, layouts or validation rules use it.${inbound}`,
     confirm:'Delete field', danger:true,
     onConfirm(){
@@ -3703,7 +4406,7 @@ function confirmDeleteObject(id){
   }
   dialog({
     title:`Delete ${esc(o.label)}?`,
-    body:`${o.records.toLocaleString()} records, ${o.fields.length} fields and every view, report column and
+    body:`${(o.rows||[]).length.toLocaleString()} records, ${o.fields.length} fields and every view, report column and
       automation that refers to them are removed. This cannot be undone.`,
     confirm:`Delete ${esc(o.label)}`, danger:true,
     onConfirm(){
@@ -3718,6 +4421,9 @@ function confirmDeleteObject(id){
 /* Prototype escape hatch, deliberately not a button: ?reset puts the
    sample data back after a demo has deleted its way through it. */
 if(/[?&]reset\b/.test(location.search)) resetData();
+/* Seeded here rather than beside load(): the generator's helpers are
+   const, so calling it earlier lands in their temporal dead zone. */
+seedRecords(state);
 render();
 </script>
 </body>
