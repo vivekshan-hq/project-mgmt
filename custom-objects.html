@@ -491,6 +491,9 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    how the kit's own projects table shows it. */
 .co-dotstat{ display:inline-flex; align-items:center; gap:8px; }
 .co-dotstat i{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+/* Required sits with the delete behaviour it governs, so it needs the
+   gap a field block would have had. */
+.co-req-lead{ margin-bottom:14px; }
 /* A description is a sentence, not a value -- give it room, cap it, and
    let the title attribute carry the rest. */
 .co-table td.co-desc-cell{ max-width:460px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -3760,11 +3763,7 @@ function fdRenderForm(){
           <div>Read-only. Cannot be required or carry a default.</div>
         </div>
       ` : `
-        <div class="co-check" onclick="fdSetRequired(!fd.d.required)">
-          <span class="sc-check${d.required?' sc-check--on':''}">${d.required?ICO.check:''}</span>
-          <div><div class="co-ctl-t">Required</div>
-            <div class="co-ctl-d">Applies on the form, import and sync.</div></div>
-        </div>
+        ${d.type === 'LOOKUP' && d.settings.target ? '' : fdRequiredCheck(d)}
         ${canUnique ? `
           <div class="co-check" onclick="fd.d.unique = !fd.d.unique; fdRender()">
             <span class="sc-check${d.unique?' sc-check--on':''}">${d.unique?ICO.check:''}</span>
@@ -3945,6 +3944,8 @@ function fdLookupSettings(o, d){
       ${field('Related list label', true,
         `<input class="co-input" value="${esc(s.relatedListLabel)}" placeholder="${esc(o.plural)}" oninput="fd.d.settings.relatedListLabel = this.value; fd.touchedRLL = true">`,
         `Shown on the ${esc(targetLabel(s.target))} record.`)}
+
+      <div class="co-req-lead">${fdRequiredCheck(fd.d)}</div>
 
       ${field(`When the ${esc(targetLabel(s.target))} is deleted`, true,
         `<select class="co-input" onchange="fd.d.settings.onDelete = this.value; fdRender()">
@@ -4746,6 +4747,17 @@ function odSave(){
 }
 
 function fdSetLabel(v){ fd.d.label = v; delete fd.err.label; }
+
+/* Required decides which delete behaviours a lookup may have, so on a
+   lookup it sits directly above them rather than further down with the
+   other switches. */
+function fdRequiredCheck(d){
+  return `<div class="co-check" onclick="fdSetRequired(!fd.d.required)">
+    <span class="sc-check${d.required?' sc-check--on':''}">${d.required?ICO.check:''}</span>
+    <div><div class="co-ctl-t">Required</div>
+      <div class="co-ctl-d">Applies on the form, import and sync.</div></div>
+  </div>`;
+}
 
 /* Making a lookup required takes "Clear the value" off the table --
    clearing it would leave the record missing a value it must have. The
