@@ -132,18 +132,19 @@ a{ color:inherit; text-decoration:none; }
 .ga-desc a:hover{ text-decoration:underline; text-underline-offset:3px; }
 .ga-scroll{ flex:1; overflow-y:auto; padding:18px 28px 56px; }
 
-/* Tabs — the 2px underline tab from the kit. This row is the new
-   structure on the page: the list stops being the whole page. */
-.ga-tabs{ display:flex; gap:0; margin-top:14px; }
-.ga-tab{
-  position:relative; padding:0 12px; height:40px; font-size:14px;
-  color:var(--muted-foreground); display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
-}
-.ga-tab:hover:not(:disabled){ color:var(--foreground); }
-.ga-tab.on{ color:var(--ga-blue); font-weight:500; }
-.ga-tab.on::after{ content:''; position:absolute; left:10px; right:10px; bottom:0; height:2px; background:var(--ga-blue); }
-.ga-tab:disabled{ opacity:.45; cursor:not-allowed; }
-.ga-tab-dot{ width:6px; height:6px; border-radius:50%; background:var(--ga-blue); }
+/* ── Where the product disagrees with the kit ──────────────────────
+   The kit paints active tabs, selected picker rows and radio dots with
+   --primary, which is near-black. The shipping product uses blue for
+   every active/selected state (see the Salesforce integration screen).
+   The product wins, so the kit's components are used as-is and only
+   their accent is re-pointed here. */
+.rl-tab.active{ color:var(--ga-blue); }
+.rl-tab.active::after{ background:var(--ga-blue); }
+.ap-row.selected{ background:color-mix(in oklab, var(--ga-blue) 10%, transparent); }
+.ap-row.selected:hover{ background:color-mix(in oklab, var(--ga-blue) 15%, transparent); }
+.ap-check{ color:var(--ga-blue); }
+.sc-radio--on{ border-color:var(--ga-blue); }
+.sc-radio--on::after{ background:var(--ga-blue); }
 
 /* ══ List ══ */
 .ga-toolbar{ display:flex; align-items:center; gap:12px; margin-bottom:18px; }
@@ -169,22 +170,20 @@ select.ga-input{
   background-repeat:no-repeat; background-position:right 9px center; background-size:14px;
 }
 .ga-search{ height:40px; border-radius:9px; font-size:14px; padding-left:36px; }
-/* Number + static unit in one shell, as the Salesforce integration's
-   "send every [10] minutes" field is drawn. The unit is a label, not a
-   choice — mirrors .ga-input's chrome so the two read as one control. */
-.ga-mins{
-  display:flex; align-items:center; gap:8px;
-  width:100%; max-width:420px; height:32px; padding:0 12px;
-  background:var(--card); border:1px solid var(--border); border-radius:var(--radius-md);
-  transition:border-color 120ms ease, box-shadow 120ms ease;
+/* Number + static unit, as the Salesforce integration's "send every
+   [10] minutes" field is drawn. The shell is the kit's .rl-field-shell;
+   it ships .is-focus for JS-driven focus, so :focus-within is mapped
+   onto the same treatment here for a native input. */
+.ga-mins{ max-width:420px; }
+.ga-mins:focus-within{
+  border-color:var(--ga-blue);
+  box-shadow:0 0 0 3px color-mix(in oklab, var(--ga-blue) 15%, transparent);
 }
-.ga-mins:hover:not(:focus-within){ border-color:color-mix(in oklab, var(--primary) 25%, var(--border)); }
-.ga-mins:focus-within{ border-color:var(--ga-blue); box-shadow:0 0 0 3px color-mix(in oklab, var(--ga-blue) 15%, transparent); }
 .ga-mins input{
-  flex:1; min-width:0; height:100%; border:none; outline:none; background:transparent;
+  flex:1; min-width:0; border:none; outline:none; background:transparent;
   font-family:inherit; font-size:14px; color:var(--foreground); font-variant-numeric:tabular-nums;
 }
-.ga-mins .ga-mins-unit{ color:var(--muted-foreground); font-size:14px; flex-shrink:0; }
+.ga-mins .rl-field-shell-trailing{ font-size:14px; }
 
 .ga-group{ border:1px solid var(--ga-border); border-radius:10px; overflow:hidden; margin-bottom:18px; }
 .ga-band{
@@ -222,19 +221,14 @@ select.ga-input{
   display:inline-flex; align-items:center; gap:7px; padding:3px 9px 3px 3px;
   border-radius:999px; font-size:13.5px; white-space:nowrap;
 }
-.ga-av{
-  width:22px; height:22px; border-radius:50%; flex-shrink:0;
-  display:grid; place-items:center; font-size:10px; font-weight:600; color:#fff;
-}
+
 
 .ga-menu-btn{ width:28px; height:28px; border-radius:7px; display:inline-grid; place-items:center; color:#7B818C; }
 .ga-menu-btn:hover{ background:var(--ga-rail-hover); color:var(--foreground); }
 .ga-menu-btn svg{ width:15px; height:15px; }
-.ga-menu{
-  position:fixed; z-index:440; min-width:212px; padding:5px;
-  background:var(--popover); border:1px solid var(--ga-border); border-radius:10px;
-  box-shadow:0 12px 36px rgba(0,0,0,.14), 0 2px 8px rgba(0,0,0,.06);
-}
+/* .rl-pop is the kit's popover surface; it ships position:absolute and
+   this menu is placed against the viewport, hence the one override. */
+.ga-menu{ position:fixed; z-index:440; min-width:212px; padding:5px; }
 .ga-menu-i{ display:flex; align-items:center; gap:10px; width:100%; height:32px; padding:0 10px; border-radius:7px; font-size:14px; text-align:left; white-space:nowrap; }
 .ga-menu-i:hover:not(:disabled){ background:var(--ga-rail-hover); }
 .ga-menu-i.danger{ color:var(--tag-fg-red); }
@@ -245,21 +239,6 @@ select.ga-input{
 /* The product's toggle is blue, where the kit's switch is near-black. */
 .sc-switch--on{ background:var(--ga-blue); }
 
-/* Tags — product settings tags are rounded rectangles, not 999px pills.
-   Colours still come from the kit's tag palette. */
-.ga-tag{
-  display:inline-flex; align-items:center; gap:5px;
-  padding:2px 8px; border-radius:6px; font-size:12px; font-weight:500;
-  line-height:1.4; white-space:nowrap;
-  background:var(--tag-bg-gray); color:var(--tag-fg-gray);
-}
-.ga-tag.c-blue{ background:var(--tag-bg-blue); color:var(--tag-fg-blue); }
-.ga-tag.c-red{ background:var(--tag-bg-red); color:var(--tag-fg-red); }
-.ga-tag.c-gray{ background:var(--tag-bg-gray); color:var(--tag-fg-gray); }
-.ga-tag.c-yellow{ background:var(--tag-bg-yellow); color:var(--tag-fg-yellow); }
-.ga-tag svg{ width:11px; height:11px; }
-button.ga-tag{ cursor:pointer; }
-button.ga-tag:hover{ filter:brightness(0.97); }
 
 /* ══ Settings tab ══
    The Salesforce page stacks bare labelled controls down the left of a
@@ -267,12 +246,15 @@ button.ga-tag:hover{ filter:brightness(0.97); }
    the settings sit in a bounded column inside bordered sections — the
    same .ga-group chrome the list uses, so the two tabs read as one page. */
 .ga-col{ max-width:720px; }
-.ga-sec{ border:1px solid var(--ga-border); border-radius:10px; background:var(--background); margin-bottom:18px; overflow:hidden; }
+/* Card chrome is .rl-section. The header below it is local: the kit's
+   .rl-section-header is a collapsible grey band, and this is a titled
+   toggle row — a different component wearing a similar name. */
+.rl-section{ margin-bottom:18px; }
 .ga-sec-head{ padding:15px 20px; border-bottom:1px solid var(--ga-border-soft); display:flex; align-items:flex-start; gap:12px; }
 .ga-sec-t{ font-size:15px; font-weight:600; }
 .ga-sec-d{ font-size:13px; color:var(--muted-foreground); line-height:1.55; margin-top:4px; }
-.ga-sec-body{ padding:16px 20px 18px; }
-.ga-sec-body.off{ opacity:.45; pointer-events:none; user-select:none; }
+.rl-section-body-padded{ padding:16px 20px 18px; }
+.rl-section-body.is-off{ opacity:.45; pointer-events:none; user-select:none; }
 .ga-sec-head .sc-switch{ flex-shrink:0; margin-top:2px; }
 
 .ga-f{ margin-bottom:18px; }
@@ -282,21 +264,15 @@ button.ga-tag:hover{ filter:brightness(0.97); }
 .ga-f-hint a{ color:var(--ga-blue); cursor:pointer; }
 .ga-f-hint a:hover{ text-decoration:underline; text-underline-offset:3px; }
 
-/* Recipient chips. The Salesforce page shows a flat row of email chips;
-   this adds a second kind — a ROLE chip ("Automation owner"), which
-   resolves per automation at send time. It is drawn differently on
-   purpose: it is not an address, it is a rule. */
+/* Recipient chips are .rl-tag — s-md, hued, with the kit's .rl-tag-x
+   remove affordance and .has-person for the ones carrying an avatar.
+   A ROLE chip ("Automation owner") takes a different hue on purpose:
+   it is not an address, it is a rule. */
 .ga-chips{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:9px; }
-.ga-chip{
-  display:inline-flex; align-items:center; gap:7px;
-  padding:4px 7px 4px 9px; border-radius:7px; font-size:13px; line-height:1.4;
-  background:var(--tag-bg-green); color:var(--tag-fg-green);
-}
-.ga-chip.role{ background:var(--tag-bg-blue); color:var(--tag-fg-blue); font-weight:500; }
-.ga-chip svg{ width:12px; height:12px; }
-.ga-chip-x{ display:grid; place-items:center; opacity:.65; border-radius:4px; width:16px; height:16px; color:inherit; }
-.ga-chip-x:hover{ opacity:1; background:rgba(0,0,0,.07); }
-.ga-chip-ico{ display:grid; place-items:center; flex-shrink:0; }
+/* tag.css sizes no glyphs inside .rl-tag-leading — intrinsic size is the
+   caller's to set, per the kit's "no atom owns layout" rule. */
+.rl-tag-leading svg{ width:12px; height:12px; }
+.rl-tag.s-sm .rl-tag-leading svg{ width:11px; height:11px; }
 .ga-chips-empty{ font-size:13px; color:var(--muted-foreground); margin-bottom:9px; }
 
 .ga-addrow{ display:flex; gap:8px; align-items:center; }
@@ -305,36 +281,25 @@ button.ga-tag:hover{ filter:brightness(0.97); }
 /* Recipient picker — a text field that filters people and also accepts a
    raw address, because the product lets you notify someone who is not a
    team member (the Salesforce page does the same). */
-.ga-pick{
-  position:absolute; z-index:430; left:0; right:0; top:calc(100% + 4px);
-  max-height:340px; overflow-y:auto; padding:4px;
-  background:var(--popover); border:1px solid var(--ga-border); border-radius:10px;
-  box-shadow:0 12px 36px rgba(0,0,0,.14), 0 2px 8px rgba(0,0,0,.06);
-}
-.ga-pick-i{ display:flex; align-items:center; gap:11px; width:100%; padding:7px 9px; border-radius:7px; text-align:left; font-size:14px; }
-.ga-pick-i:hover, .ga-pick-i.cursor{ background:var(--ga-rail-hover); }
-.ga-pick-i:disabled{ opacity:.5; cursor:not-allowed; }
-.ga-pick-l{ flex:1; min-width:0; }
-.ga-pick-nm{ font-size:14px; line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.ga-pick-sub{ font-size:12.5px; color:var(--muted-foreground); margin-top:1px; line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.ga-pick-av{ width:32px; height:32px; border-radius:50%; flex-shrink:0; display:grid; place-items:center; font-size:12px; font-weight:600; color:#fff; }
-.ga-pick-av svg{ width:16px; height:16px; }
-
-/* Counted, collapsible group band — the shape the product's own people
-   picker uses, so "who is in this account" is answerable without
-   scrolling the whole list to the end. */
-.ga-pick-grp{
-  display:flex; align-items:center; gap:8px; width:100%;
+/* The picker is the kit's assignee picker: .rl-pop surface, .ap-list,
+   .ap-group-head/.ap-caret for the collapsible group, .ap-row with
+   .ap-row-name over .ap-row-role. Only the anchoring is local — .rl-pop
+   is a free-floating absolute surface and this one is pinned under its
+   field. */
+.ga-pop-anchor{ left:0; right:0; top:calc(100% + 4px); min-width:0; z-index:430; }
+.ga-pop-anchor .ap-list{ max-height:340px; }
+.ap-row{ width:100%; text-align:left; border:0; background:transparent; font-family:inherit; }
+.ap-row .rl-avatar svg{ width:16px; height:16px; }
+/* The product's people picker draws its group head heavier than the
+   kit's spec page does — a filled band with the count beside the label,
+   per the screenshot this was matched to. */
+.ap-group-head.ga-grp{
   padding:8px 10px; margin:2px 0; border-radius:7px;
-  background:var(--ga-band); text-align:left;
-  font-size:14px; font-weight:600; color:#2B313B;
+  background:var(--ga-band);
+  font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; color:#2B313B;
 }
-.ga-pick-grp:hover{ background:var(--ga-rail-hover); }
-.ga-pick-grp-n{ color:var(--muted-foreground); font-weight:400; font-variant-numeric:tabular-nums; }
-.ga-pick-grp-chev{ display:grid; place-items:center; color:#5B6472; transition:transform 140ms ease; }
-.ga-pick-grp-chev svg{ width:15px; height:15px; }
-.ga-pick-grp-chev.folded{ transform:rotate(-90deg); }
-.ga-pick-none{ padding:10px 9px; font-size:13px; color:var(--muted-foreground); }
+.ap-group-head.ga-grp:hover{ background:var(--ga-rail-hover); }
+.ga-grp-n{ color:var(--muted-foreground); font-weight:400; font-variant-numeric:tabular-nums; }
 
 .ga-radio{ display:flex; flex-direction:column; gap:2px; }
 .ga-radio-i{
@@ -343,26 +308,24 @@ button.ga-tag:hover{ filter:brightness(0.97); }
 }
 .ga-radio-i:hover{ background:var(--ga-band); }
 .ga-radio-i.on{ background:var(--ga-nav-active); border-color:color-mix(in oklab, var(--ga-blue) 22%, transparent); }
-.ga-radio-dot{
-  width:16px; height:16px; border-radius:50%; border:1.5px solid #C6CAD2;
-  flex-shrink:0; margin-top:2px; display:grid; place-items:center; background:var(--background);
-}
-.ga-radio-i.on .ga-radio-dot{ border-color:var(--ga-blue); border-width:5px; }
+.ga-radio-i .sc-radio{ flex-shrink:0; margin-top:2px; }
 .ga-radio-t{ font-size:14px; font-weight:500; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .ga-radio-d{ font-size:12.5px; color:var(--muted-foreground); line-height:1.5; margin-top:3px; }
 
-.ga-note{
-  display:flex; gap:10px; padding:11px 13px; border-radius:8px;
-  font-size:13px; line-height:1.55; border:1px solid var(--ga-border);
-  background:var(--ga-band); color:var(--muted-foreground);
+/* Notes are .sc-alert. The kit ships one variant (destructive); the
+   amber "this automation is failing a lot" case is a local hue on the
+   same component rather than a second alert. */
+.sc-alert{ padding:12px 14px; background:var(--ga-band); }
+.sc-alert .sc-alert-desc{ font-size:13px; }
+.sc-alert .sc-alert-desc b{ color:var(--foreground); font-weight:600; }
+.sc-alert a{ color:var(--ga-blue); cursor:pointer; }
+.sc-alert a:hover{ text-decoration:underline; text-underline-offset:3px; }
+.sc-alert.is-warn{
+  background:var(--tag-bg-yellow);
+  border-color:color-mix(in oklab, var(--tag-fg-yellow) 25%, transparent);
+  color:var(--tag-fg-yellow);
 }
-.ga-note b{ color:var(--foreground); font-weight:600; }
-.ga-note.warn{ background:var(--tag-bg-yellow); border-color:color-mix(in oklab, var(--tag-fg-yellow) 25%, transparent); color:var(--tag-fg-yellow); }
-.ga-note.warn b{ color:var(--tag-fg-yellow); }
-.ga-note a{ color:var(--ga-blue); cursor:pointer; }
-.ga-note a:hover{ text-decoration:underline; text-underline-offset:3px; }
-.ga-note-ico{ flex-shrink:0; width:16px; height:16px; margin-top:1px; }
-.ga-note-ico svg{ width:16px; height:16px; display:block; }
+.sc-alert.is-warn .sc-alert-desc, .sc-alert.is-warn .sc-alert-desc b{ color:var(--tag-fg-yellow); }
 
 
 /* Save bar — settings here include free text, so they commit on Save
@@ -377,13 +340,17 @@ button.ga-tag:hover{ filter:brightness(0.97); }
 .ga-savebar-t{ font-size:13px; color:var(--muted-foreground); }
 .ga-savebar-sp{ flex:1; }
 
-.ga-toast{
-  position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(10px);
-  background:var(--foreground); color:var(--background); font-size:13.5px;
-  padding:10px 16px; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.25);
-  opacity:0; pointer-events:none; transition:opacity .16s, transform .16s; z-index:500; max-width:460px;
+/* Toasts are .sc-toast in a .sc-toaster region. The kit draws the toast
+   flat — it assumes a stacked region, not a lone floating pill — so the
+   elevation and the enter transition are added by this caller. */
+.sc-toaster{ z-index:500; }
+.sc-toast{
+  box-shadow:0 8px 28px rgba(0,0,0,.16), 0 2px 6px rgba(0,0,0,.06);
+  border-radius:0 8px 8px 0;
+  opacity:0; transform:translateY(8px);
+  transition:opacity .16s ease, transform .16s ease;
 }
-.ga-toast.on{ opacity:1; transform:translateX(-50%) translateY(0); }
+.sc-toast.is-in{ opacity:1; transform:none; }
 
 /* Kit drawers carry a rule under the header; these are title-only, so the
    divider reads as a seam. Overridden here — ds/rl/drawer.css is a verbatim
@@ -466,7 +433,7 @@ button.ga-tag:hover{ filter:brightness(0.97); }
 
 <div id="drawer-host"></div>
 <div id="dialog-host"></div>
-<div class="ga-toast" id="toast"></div>
+<div class="sc-toaster sc-toaster--bottom-center" id="toaster"></div>
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════
@@ -608,9 +575,17 @@ function resetData(){
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 let toastT = null;
 function toast(msg){
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600);
+  const host = document.getElementById('toaster');
+  host.innerHTML = `<div class="sc-toast sc-toast--success" id="toast" role="status">
+    <div class="sc-toast-main">
+      <span class="sc-toast-icon">${ICO.check}</span>
+      <div class="sc-toast-body"><div class="sc-toast-text"><div class="sc-toast-title">${esc(msg)}</div></div></div>
+    </div>
+  </div>`;
+  const el = host.firstElementChild;
+  requestAnimationFrame(() => el.classList.add('is-in'));
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { el.classList.remove('is-in'); setTimeout(() => { if(host.firstElementChild === el) host.innerHTML = ''; }, 200); }, 2800);
 }
 function auto(id){ return state.automations.find(a => a.id === id); }
 function ovr(id){ return state.overrides[id] || null; }
@@ -628,6 +603,8 @@ const ICO = {
   bellOff:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.7 21a2 2 0 01-3.4 0"/><path d="M18 8a6 6 0 00-9.3-5"/><path d="M6 8c0 7-3 9-3 9h15"/><path d="M2 2l20 20"/></svg>',
   users:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.9"/></svg>',
   bolt:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12z"/></svg>',
+  mailPlus:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="M2.5 6.5L12 13l9.5-6.5"/></svg>',
+  check:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M20 6L9 17l-5-5"/></svg>',
 };
 
 /* ══ Render ═══════════════════════════════════════════════════════════ */
@@ -637,9 +614,9 @@ function render(){
     <div class="ga-head">
       <div class="ga-title">${ICO.bolt.replace('<svg','<svg style="color:#5B6472"')}<span>Automations</span></div>
       <div class="ga-desc">Set up account-wide automations on tasks, phases, projects, forms. <a onclick="toast('Help centre — out of scope for this prototype.')">Learn more</a></div>
-      <div class="ga-tabs">
-        <button class="ga-tab${route.tab==='automations'?' on':''}" onclick="goTab('automations')">Automations</button>
-        <button class="ga-tab${route.tab==='settings'?' on':''}" onclick="goTab('settings')">Notification settings</button>
+      <div class="rl-tabs" style="margin-top:14px">
+        <button class="rl-tab${route.tab==='automations'?' active':''}" onclick="goTab('automations')">Automations</button>
+        <button class="rl-tab${route.tab==='settings'?' active':''}" onclick="goTab('settings')">Notification settings</button>
       </div>
     </div>
     <div class="ga-scroll">${route.tab === 'settings' ? viewSettings() : viewList()}</div>`;
@@ -677,7 +654,7 @@ function rerenderList(){
   document.getElementById('listbody').innerHTML = listBody(rows);
 }
 function listBody(rows){
-  if(!rows.length) return `<div class="ga-note">${ICO.info ? `<span class="ga-note-ico">${ICO.info}</span>` : ''}<div>No automations match “${esc(search)}”.</div></div>`;
+  if(!rows.length) return `<div class="sc-alert"><span class="sc-alert-icon">${ICO.info}</span><div class="sc-alert-desc">No automations match “${esc(search)}”.</div></div>`;
   return `
     <div class="ga-group">
       <button class="ga-band" onclick="folded=!folded; rerenderList()">
@@ -706,7 +683,7 @@ function automationRow(a){
       </div>
     </td>
     <td>${esc(a.on)}</td>
-    <td><span class="ga-person" style="background:${hexA(p.bg,0.10)}"><span class="ga-av" style="background:${p.bg}">${esc(p.ini)}</span>${esc(p.name)}</span></td>
+    <td><span class="ga-person" style="background:${hexA(p.bg,0.10)}"><span class="rl-avatar sm" style="background:${p.bg}">${esc(p.ini)}</span>${esc(p.name)}</span></td>
     <td>${esc(a.date)}</td>
     <td class="col-status">
       <button class="sc-switch${a.active?' sc-switch--on':''}" role="switch" aria-checked="${!!a.active}"
@@ -727,10 +704,10 @@ function alertTag(id){
     /* The "why" has nowhere else to show, so it rides on the tag — a mute
        with no visible reason is just mail that stopped arriving. */
     const why = o.note ? `Muted — ${o.note}` : 'Failure notifications are muted for this automation';
-    return `<button class="ga-tag c-gray" title="${esc(why)}" onclick="openOverride('${id}')">${ICO.bellOff}Muted</button>`;
+    return `<button class="rl-tag s-sm c-gray interactive" title="${esc(why)}" onclick="openOverride('${id}')"><span class="rl-tag-leading">${ICO.bellOff}</span><span class="rl-tag-text">Muted</span></button>`;
   }
   const t = `Failure notifications for this automation go to ${recipientSummary(o.recipients)} — at most once every ${fmtPeriod(o.throttleMinutes)}`;
-  return `<button class="ga-tag c-blue" title="${esc(t)}" onclick="openOverride('${id}')">${ICO.bell}Custom alerts</button>`;
+  return `<button class="rl-tag s-sm c-blue interactive" title="${esc(t)}" onclick="openOverride('${id}')"><span class="rl-tag-leading">${ICO.bell}</span><span class="rl-tag-text">Custom alerts</span></button>`;
 }
 function hexA(hex, a){
   const n = parseInt(hex.slice(1), 16);
@@ -824,7 +801,7 @@ function settingsBody(){
   const d = draft || (draft = clone(state.defaults));
   const off = !d.enabled;
   return `
-    <div class="ga-sec">
+    <div class="rl-section">
       <div class="ga-sec-head">
         <button class="sc-switch${d.enabled?' sc-switch--on':''}" role="switch" aria-checked="${!!d.enabled}"
                 onclick="toggleEnabled()"><span class="sc-switch-thumb"></span></button>
@@ -833,7 +810,7 @@ function settingsBody(){
           <div class="ga-sec-d">Send an email when a global automation errors during a run. Applies to every automation on this account unless that automation has its own settings.</div>
         </div>
       </div>
-      <div class="ga-sec-body${off?' off':''}" aria-hidden="${off}">
+      <div class="rl-section-body rl-section-body-padded${off?' is-off':''}" aria-hidden="${off}">
         ${recipientsField(d, 'def')}
 
         <div class="ga-f">
@@ -842,9 +819,9 @@ function settingsBody(){
           ${minutesField("setPeriod('def', this.value)", d.throttleMinutes)}
         </div>
 
-        <div class="ga-note">
-          <span class="ga-note-ico">${ICO.info}</span>
-          <div>Every failure is recorded in <a onclick="toast('Automation logs is a real page in the product — out of scope for this prototype.')">Automation logs</a> whether or not it is emailed. These settings control the email, not the record.</div>
+        <div class="sc-alert">
+          <span class="sc-alert-icon">${ICO.info}</span>
+          <div class="sc-alert-desc">Every failure is recorded in <a onclick="toast('Automation logs is a real page in the product — out of scope for this prototype.')">Automation logs</a> whether or not it is emailed. These settings control the email, not the record.</div>
         </div>
       </div>
     </div>
@@ -866,10 +843,10 @@ function fmtPeriod(m){
 }
 /* Clamped on the way in so a pasted 0 or 99999 cannot reach the model. */
 function minutesField(oninput, value){
-  return `<label class="ga-mins">
+  return `<label class="rl-field-shell ga-mins">
     <input type="number" min="1" max="1440" value="${value}"
            oninput="${oninput}" aria-label="Digest period in minutes">
-    <span class="ga-mins-unit">minutes</span>
+    <span class="rl-field-shell-trailing">minutes</span>
   </label>`;
 }
 
@@ -903,15 +880,18 @@ function recipientsField(target, key){
 }
 
 function chip(r, i, key){
+  const x = `<button class="rl-tag-x" onclick="rmRecipient('${key}',${i})" aria-label="Remove">${ICO.x}</button>`;
   if(r.kind === 'role'){
     const ro = roleBy(r.id) || {label:r.id};
-    return `<span class="ga-chip role" title="${esc(ro.desc||'')}"><span class="ga-chip-ico">${ICO.users}</span>${esc(ro.label)}<button class="ga-chip-x" onclick="rmRecipient('${key}',${i})" aria-label="Remove">${ICO.x}</button></span>`;
+    return `<span class="rl-tag s-md c-blue" title="${esc(ro.desc||'')}">
+      <span class="rl-tag-leading">${ICO.users}</span><span class="rl-tag-text">${esc(ro.label)}</span>${x}</span>`;
   }
   if(r.kind === 'person'){
-    const p = personBy(r.id) || {name:r.id, email:''};
-    return `<span class="ga-chip" title="${esc(p.email)}">${esc(p.name)}<button class="ga-chip-x" onclick="rmRecipient('${key}',${i})" aria-label="Remove">${ICO.x}</button></span>`;
+    const p = personBy(r.id) || {name:r.id, email:'', ini:'?', bg:'#64748B'};
+    return `<span class="rl-tag s-md c-green has-person" title="${esc(p.email)}">
+      <span class="rl-tag-leading"><span class="rl-avatar xs" style="background:${p.bg}">${esc(p.ini)}</span></span><span class="rl-tag-text">${esc(p.name)}</span>${x}</span>`;
   }
-  return `<span class="ga-chip">${esc(r.id)}<button class="ga-chip-x" onclick="rmRecipient('${key}',${i})" aria-label="Remove">${ICO.x}</button></span>`;
+  return `<span class="rl-tag s-md c-green"><span class="rl-tag-text">${esc(r.id)}</span>${x}</span>`;
 }
 
 function targetFor(key){ return key === 'def' ? draft : odraft; }
@@ -960,13 +940,23 @@ function pickOptions(t, q){
 let pickGroups = {roles:true, people:true};
 function togglePickGroup(g, key){ pickGroups[g] = !pickGroups[g]; refreshFor(key); }
 function pickGroup(g, label, n, key){
-  return `<button class="ga-pick-grp" onmousedown="event.preventDefault()" onclick="togglePickGroup('${g}','${key}')">
-    <span class="ga-pick-grp-chev${pickGroups[g]?'':' folded'}">${ICO.chevDown}</span>
-    <span>${label} <span class="ga-pick-grp-n">(${n})</span></span>
+  return `<button class="ap-group-head ga-grp" onmousedown="event.preventDefault()" onclick="togglePickGroup('${g}','${key}')">
+    <span class="ap-caret${pickGroups[g]?' open':''}">${ICO.chevDown}</span>
+    <span class="ap-group-label">${label} <span class="ga-grp-n">(${n})</span></span>
   </button>`;
 }
-function addedNote(used){
-  return used ? ' <span style="color:var(--muted-foreground);font-size:12px">· added</span>' : '';
+/* An already-chosen row is .ap-row.selected with the kit's .ap-check
+   tick, rather than the word "added" trailing the name. */
+function pickRow(key, kind, id, avatar, name, role, used){
+  return `<button class="ap-row${used?' selected':''}" ${used?'disabled':''} ${role?`title="${esc(role)}"`:''}
+            onmousedown="event.preventDefault()" onclick="addRecipient('${key}','${kind}','${id}')">
+    ${avatar}
+    <span class="ap-row-text">
+      <span class="ap-row-name">${esc(name)}</span>
+      <span class="ap-row-role">${esc(role)}</span>
+    </span>
+    ${used ? `<span class="ap-check">${ICO.check}</span>` : ''}
+  </button>`;
 }
 function isEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((s||'').trim()); }
 
@@ -976,20 +966,22 @@ function pickList(t, key){
   const raw = q.trim();
   const canRaw = isEmail(raw) && !hasRecipient(t, 'email', raw);
   if(!roles.length && !people.length && !canRaw){
-    return `<div class="ga-pick"><div class="ga-pick-none">${raw ? `No team member matches “${esc(raw)}”. Type a full email address to notify someone outside the account.` : 'No one left to add.'}</div></div>`;
+    return `<div class="rl-pop ga-pop-anchor"><div class="ap"><div class="ap-empty">${raw ? `No team member matches “${esc(raw)}”. Type a full email address to notify someone outside the account.` : 'No one left to add.'}</div></div></div>`;
   }
-  return `<div class="ga-pick">
-    ${canRaw ? `<button class="ga-pick-i" onmousedown="event.preventDefault()" onclick="addTypedRaw('${key}','${esc(raw)}')">
-        <span class="ga-pick-l"><div class="ga-pick-nm">Notify <b>${esc(raw)}</b></div><div class="ga-pick-sub">Not a team member — they get the email only</div></span></button>` : ''}
-    ${roles.length ? pickGroup('roles', 'Roles', roles.length, key) : ''}
-    ${pickGroups.roles ? roles.map(o => `<button class="ga-pick-i" ${o.used?'disabled':''} onmousedown="event.preventDefault()" onclick="addRecipient('${key}','role','${o.id}')">
-        <span class="ga-pick-av" style="background:#EEF2F7;color:#5B6472">${ICO.users}</span>
-        <span class="ga-pick-l"><div class="ga-pick-nm">${esc(o.label)}${addedNote(o.used)}</div><div class="ga-pick-sub">${esc(o.sub)}</div></span></button>`).join('') : ''}
-    ${people.length ? pickGroup('people', 'Team Members', people.length, key) : ''}
-    ${pickGroups.people ? people.map(o => `<button class="ga-pick-i" ${o.used?'disabled':''} title="${esc(o.av.email)}" onmousedown="event.preventDefault()" onclick="addRecipient('${key}','person','${o.id}')">
-        <span class="ga-pick-av" style="background:${o.av.bg}">${esc(o.av.ini)}</span>
-        <span class="ga-pick-l"><div class="ga-pick-nm">${esc(o.label)}${addedNote(o.used)}</div><div class="ga-pick-sub">${esc(o.sub)}</div></span></button>`).join('') : ''}
-  </div>`;
+  const roleAv = `<span class="rl-avatar lg v-team" style="background:#EEF2F7;color:#5B6472">${ICO.users}</span>`;
+  return `<div class="rl-pop ga-pop-anchor"><div class="ap"><div class="ap-list">
+    ${canRaw ? `<button class="ap-row" onmousedown="event.preventDefault()" onclick="addTypedRaw('${key}','${esc(raw)}')">
+        <span class="rl-avatar lg v-unassigned">${ICO.mailPlus}</span>
+        <span class="ap-row-text"><span class="ap-row-name">Notify <b>${esc(raw)}</b></span><span class="ap-row-role">Not a team member — they get the email only</span></span></button>` : ''}
+    ${roles.length ? `<div class="ap-group">
+      ${pickGroup('roles', 'Roles', roles.length, key)}
+      ${pickGroups.roles ? `<div class="ap-group-body">${roles.map(o => pickRow(key, 'role', o.id, roleAv, o.label, o.sub, o.used)).join('')}</div>` : ''}
+    </div>` : ''}
+    ${people.length ? `<div class="ap-group">
+      ${pickGroup('people', 'Team Members', people.length, key)}
+      ${pickGroups.people ? `<div class="ap-group-body">${people.map(o => pickRow(key, 'person', o.id, `<span class="rl-avatar lg" style="background:${o.av.bg}">${esc(o.av.ini)}</span>`, o.label, o.sub, o.used)).join('')}</div>` : ''}
+    </div>` : ''}
+  </div></div></div>`;
 }
 function addTypedRaw(key, raw){
   const r = resolveEmail(raw);
@@ -1062,7 +1054,7 @@ document.addEventListener('click', e => { if(menuEl && !menuEl.contains(e.target
 function showMenu(ev, items){
   ev.stopPropagation(); closeMenu();
   const el = document.createElement('div');
-  el.className = 'ga-menu';
+  el.className = 'rl-pop ga-menu';
   el.innerHTML = items.map(i => i === '-' ? '<div class="ga-menu-sep"></div>'
     : `<button class="ga-menu-i${i.danger?' danger':''}" ${i.disabled?'disabled':''}>${esc(i.label)}</button>`).join('');
   document.body.appendChild(el);
@@ -1145,9 +1137,9 @@ function drawerInner(){
     <div class="rl-drawer-body">
       <!-- Context, not a second failures dashboard: the figure that
            decides whether to mute, read from Automation logs. -->
-      <div class="ga-note${a.fails && rate >= 20 ? ' warn' : ''}" style="margin-bottom:20px">
-        <span class="ga-note-ico">${a.fails && rate >= 20 ? ICO.warn : ICO.info}</span>
-        <div>
+      <div class="sc-alert${a.fails && rate >= 20 ? ' is-warn' : ''}" style="margin-bottom:20px">
+        <span class="sc-alert-icon">${a.fails && rate >= 20 ? ICO.warn : ICO.info}</span>
+        <div class="sc-alert-desc">
           Owned by <b>${esc(p.name)}</b>.
           ${a.fails
             ? `Automation logs reports <b>${a.fails} failure${a.fails>1?'s':''} in ${a.runs} runs</b> this month${rate >= 20 ? ` — ${rate}% of runs. At the account default that is a lot of email.` : '.'}`
@@ -1158,7 +1150,7 @@ function drawerInner(){
       <div class="ga-drawer-sec">
         <div class="ga-radio">
           <button class="ga-radio-i${m==='default'?' on':''}" onclick="setMode('default')">
-            <span class="ga-radio-dot"></span>
+            <span class="sc-radio${m==='default'?' sc-radio--on':''}"></span>
             <span style="flex:1;min-width:0">
               <span class="ga-radio-t">Use the account default</span>
               <span class="ga-radio-d">${d.enabled
@@ -1167,14 +1159,14 @@ function drawerInner(){
             </span>
           </button>
           <button class="ga-radio-i${m==='custom'?' on':''}" onclick="setMode('custom')">
-            <span class="ga-radio-dot"></span>
+            <span class="sc-radio${m==='custom'?' sc-radio--on':''}"></span>
             <span style="flex:1;min-width:0">
               <span class="ga-radio-t">Notify someone else for this automation</span>
               <span class="ga-radio-d">Replaces the account default here only. Everything else keeps following it.</span>
             </span>
           </button>
           <button class="ga-radio-i${m==='mute'?' on':''}" onclick="setMode('mute')">
-            <span class="ga-radio-dot"></span>
+            <span class="sc-radio${m==='mute'?' sc-radio--on':''}"></span>
             <span style="flex:1;min-width:0">
               <span class="ga-radio-t">Mute failure notifications</span>
               <span class="ga-radio-d">No email, ever, for this automation. Failures are still recorded in Automation logs.</span>
