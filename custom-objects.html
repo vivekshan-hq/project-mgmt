@@ -791,9 +791,9 @@ const STORE_KEY = 'rl.customObjects.v5';
    types should work in forms, reports, automations and the API.
    `unique` marks the types that can carry a uniqueness constraint. */
 const TYPES = {
-  TEXT:        {label:'Text',            glyph:'Aa', cls:'g-text',   group:'basic',  desc:'Single line, up to 255 characters.', unique:true, extId:true},
+  TEXT:        {label:'Text',            glyph:'Aa', cls:'g-text',   group:'basic',  desc:'Single line, up to 255 characters.', unique:true},
   MULTILINE:   {label:'Multi-line text', glyph:'¶',  cls:'g-text',   group:'basic',  desc:'Up to 32,000 characters.'},
-  NUMBER:      {label:'Number',          glyph:'#',  cls:'g-num',    group:'basic',  desc:'Whole or decimal. Blank is not 0.', unique:true, extId:true},
+  NUMBER:      {label:'Number',          glyph:'#',  cls:'g-num',    group:'basic',  desc:'Whole or decimal. Blank is not 0.', unique:true},
   CURRENCY:    {label:'Currency',        glyph:'$',  cls:'g-num',    group:'basic',  desc:'Amount with a currency.'},
   PERCENT:     {label:'Percent',         glyph:'%',  cls:'g-num',    group:'basic',  desc:'Stored as a number — 15% is 15.'},
   DATE:        {label:'Date',            glyph:'31', cls:'g-num',    group:'basic',  desc:'Calendar date, no time.'},
