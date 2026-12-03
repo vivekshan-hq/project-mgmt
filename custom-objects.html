@@ -784,7 +784,7 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    type that rides on a lookup rather than a privilege of master-detail.
    ══════════════════════════════════════════════════════════════════════ */
 
-const STORE_KEY = 'rl.customObjects.v5';
+const STORE_KEY = 'rl.customObjects.v6';
 
 /* ── Data types ───────────────────────────────────────────────────────
    One shared list, which is the recommendation in both docs: the same
@@ -841,7 +841,7 @@ function seed(){
       fields:[
         {id:'so_acct', label:'Account', type:'LOOKUP',
          description:'The customer this order belongs to.', help:'', required:true, showInReports:true,
-         settings:{target:'ACCOUNT', relatedListLabel:'Sales Orders', onDelete:'BLOCK',
+         settings:{target:'ACCOUNT', relatedListLabel:'Account Sales Orders', onDelete:'BLOCK',
            pickerFields:['Account Owner','Region']}},
         {id:'so_sfid', label:'Salesforce Opportunity ID', type:'TEXT',
          description:'Sync key. Matches the Opportunity record in Salesforce.', help:'', required:false,
@@ -875,7 +875,7 @@ function seed(){
          settings:{checkDefault:false}},
         {id:'so_proj', label:'Project', type:'LOOKUP',
          description:'Set when delivery creates the project.', help:'', required:false, showInReports:true,
-         settings:{target:'PROJECT', relatedListLabel:'Sales Orders', onDelete:'CLEAR',
+         settings:{target:'PROJECT', relatedListLabel:'Project Sales Orders', onDelete:'CLEAR',
            pickerFields:['Customer','Status']}},
         {id:'so_total', label:'Total Sales Value', type:'ROLLUP',
          description:'Sum of every live line on this order.', help:'', showInReports:true,
@@ -921,11 +921,11 @@ function seed(){
       fields:[
         {id:'li_so', label:'Sales Order', type:'LOOKUP',
          description:'The order this line belongs to.', help:'', required:true, showInReports:true,
-         settings:{target:'so', relatedListLabel:'Line Items', onDelete:'CASCADE',
+         settings:{target:'so', relatedListLabel:'Sales Order Line Items', onDelete:'CASCADE',
            pickerFields:['Account','Status','Contract Start Date']}},
         {id:'li_prod', label:'Product', type:'LOOKUP',
          description:'A line with no product has no price.', help:'', required:true, showInReports:true,
-         settings:{target:'prod', relatedListLabel:'Line Items', onDelete:'BLOCK',
+         settings:{target:'prod', relatedListLabel:'Product Line Items', onDelete:'BLOCK',
            pickerFields:['Product Code','Default Price']}},
         {id:'li_qty', label:'Quantity', type:'NUMBER', description:'', help:'Must be more than 0.',
          required:true, showInReports:true, settings:{decimals:0}},
@@ -1115,6 +1115,12 @@ function typeIcon(t){
 /* The product's "Value Assignment" column, mapped onto what this feature
    actually defines: a formula or a roll-up computes its own value, and
    everything else is typed in. */
+/* A related list is named for both ends of the relationship -- parent
+   then child -- so a Sales Order shows "Sales Order Line Items" rather
+   than a bare "Line Items" that says nothing about which lookup put it
+   there. An object may point at the same parent twice. */
+const relatedListName = (target, o) => `${targetLabel(target)} ${o.plural}`;
+
 /* Lookup targets can be another custom object or a default object. */
 function targetLabel(t){
   if(t === 'ACCOUNT') return 'Account';
@@ -3943,7 +3949,7 @@ function fdLookupSettings(o, d){
 
     ${s.target ? `
       ${field('Related list label', true,
-        `<input class="co-input" value="${esc(s.relatedListLabel)}" placeholder="${esc(o.plural)}" oninput="fd.d.settings.relatedListLabel = this.value; fd.touchedRLL = true">`,
+        `<input class="co-input" value="${esc(s.relatedListLabel)}" placeholder="${esc(relatedListName(s.target, o))}" oninput="fd.d.settings.relatedListLabel = this.value; fd.touchedRLL = true">`,
         `Shown on the ${esc(targetLabel(s.target))} record.`)}
 
       <div class="co-req-lead">${fdRequiredCheck(fd.d)}</div>
@@ -4906,7 +4912,7 @@ function targetFieldLabels(target){
 function fdSetTarget(v){
   fd.d.settings.target = v;
   fd.d.settings.pickerFields = v ? targetFieldLabels(v).slice(0, 2) : [];
-  if(!fd.touchedRLL) fd.d.settings.relatedListLabel = obj(fd.objId).plural;
+  if(!fd.touchedRLL) fd.d.settings.relatedListLabel = v ? relatedListName(v, obj(fd.objId)) : '';
   delete fd.err.target;
   fdRender();
 }
