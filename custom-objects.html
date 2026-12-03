@@ -725,7 +725,7 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
     <div class="co-rail-sp"></div>
     <button class="co-rail-i" title="What's new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v10H4V12"/><rect x="2" y="7" width="20" height="5" rx="1"/><path d="M12 22V7M12 7H7.5a2.5 2.5 0 110-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 100-5C13 2 12 7 12 7z"/></svg><span class="co-rail-badge">4</span></button>
     <button class="co-rail-i" title="Support"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.5 8.5 0 018 8z"/></svg></button>
-    <div class="co-rail-av">VS</div>
+    <button class="co-rail-av" id="rail-av" onclick="actingMenu(event)" title="Acting as">VS</button>
   </aside>
 
   <!-- ══ Settings sidebar ══
@@ -755,7 +755,7 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    type that rides on a lookup rather than a privilege of master-detail.
    ══════════════════════════════════════════════════════════════════════ */
 
-const STORE_KEY = 'rl.customObjects.v4';
+const STORE_KEY = 'rl.customObjects.v5';
 
 /* ── Data types ───────────────────────────────────────────────────────
    One shared list, which is the recommendation in both docs: the same
@@ -892,7 +892,7 @@ function seed(){
       fields:[
         {id:'li_so', label:'Sales Order', type:'LOOKUP',
          description:'The order this line belongs to.', help:'', required:true, showInReports:true,
-         settings:{target:'so', relatedListLabel:'Line Items', onDelete:'BLOCK',
+         settings:{target:'so', relatedListLabel:'Line Items', onDelete:'CASCADE',
            pickerFields:['Account','Status','Contract Start Date']}},
         {id:'li_prod', label:'Product', type:'LOOKUP',
          description:'A line with no product has no price.', help:'', required:true, showInReports:true,
@@ -973,7 +973,7 @@ function seed(){
      objects:{ so:P('GLOBAL',1,'GLOBAL','GLOBAL'), li:P('GLOBAL',1,'GLOBAL','GLOBAL'), prod:P('GLOBAL',1,'GLOBAL','GLOBAL') }},
     {id:'ps_salesops', scope:'ACCOUNT', name:'Sales Ops', users:7,
      description:'Owns orders and line items from the CRM handoff.', manage:false,
-     objects:{ so:P('PARTICIPANT',1,'PARTICIPANT','NONE'), li:P('PARTICIPANT',1,'PARTICIPANT','NONE'), prod:P('GLOBAL',0,'NONE','NONE') }},
+     objects:{ so:P('PARTICIPANT',1,'PARTICIPANT','PARTICIPANT'), li:P('PARTICIPANT',1,'PARTICIPANT','NONE'), prod:P('GLOBAL',0,'NONE','NONE') }},
     {id:'ps_pm', scope:'ACCOUNT', name:'Project Manager', users:23,
      description:'Delivers projects. Reads commercial data, does not change it.', manage:false,
      objects:{ so:P('PARTICIPANT',0,'NONE','NONE'), li:P('PARTICIPANT',0,'NONE','NONE'), prod:P('GLOBAL',0,'NONE','NONE') }},
@@ -1903,37 +1903,105 @@ function recordMenu(ev, objId, recId){
   ]);
 }
 
-/* Delete says what happens to what points at the record, which is the
-   lookup's delete behaviour doing its job. */
+/* == Deleting a record ==============================================
+   What happens to everything pointing at it is decided by each lookup's
+   delete behaviour, so the plan is worked out before anything is shown
+   and again before anything is removed.
+
+   Cascades are followed to the end: deleting a sales order deletes its
+   line items, and whatever points at those with a cascade too. A block
+   anywhere along that chain stops the whole delete, because the record
+   it protects would otherwise be destroyed from two steps away. */
+function deletePlan(objId, recName){
+  const cleared = [], cascade = [], blocked = [], noPerm = [];
+  const seen = new Set();
+
+  (function walk(oId, name){
+    const key = oId + ' ' + name;
+    if(seen.has(key)) return;        // lookups may point in circles
+    seen.add(key);
+    incoming(oId).forEach(({obj:child, field:lk}) => {
+      const rows = (child.rows || []).filter(c => c.values[lk.id] === name);
+      if(!rows.length) return;
+      const mode = lk.settings.onDelete;
+
+      if(mode === 'BLOCK'){ blocked.push({obj:child, field:lk, rows}); return; }
+
+      if(mode === 'CASCADE'){
+        let e = cascade.find(x => x.obj.id === child.id);
+        if(!e) cascade.push(e = {obj:child, rows:[]});
+        rows.forEach(r => { if(!e.rows.includes(r)) e.rows.push(r); });
+        /* Deleting through a cascade still needs the right to delete
+           what it reaches. */
+        if(!canDelete(child.id) && !noPerm.some(x => x.id === child.id)) noPerm.push(child);
+        rows.forEach(r => walk(child.id, r.name));
+        return;
+      }
+      cleared.push({obj:child, field:lk, n:rows.length});
+    });
+  })(objId, recName);
+
+  return {cleared, cascade, blocked, noPerm};
+}
+const plural = (o, n) => n === 1 ? o.label.toLowerCase() : o.plural.toLowerCase();
+/* Name a few, then say how many more. A list of forty is not evidence. */
+const nameSome = (rows, n) => rows.slice(0, n).map(r => `<b>${esc(r.name)}</b>`).join(', ')
+  + (rows.length > n ? ` and ${rows.length - n} more` : '');
+
 function confirmDeleteRecord(objId, recId){
   const o = obj(objId), rec = o.rows.find(r => r.id === recId);
-  const blockers = [], cleared = [];
-  incoming(o.id).forEach(({obj:child, field:lk}) => {
-    const n = (child.rows || []).filter(c => c.values[lk.id] === rec.name).length;
-    if(!n) return;
-    (lk.settings.onDelete === 'BLOCK' ? blockers : cleared).push(`${n} ${n === 1 ? child.label.toLowerCase() : child.plural.toLowerCase()}`);
-  });
+  const plan = deletePlan(objId, rec.name);
 
-  if(blockers.length){
+  /* A block anywhere wins, wherever along the chain it sits. */
+  if(plan.blocked.length){
     dialog({title:`${esc(rec.name)} cannot be deleted`,
-      body:`${blockers.join(' and ')} point at it, and those lookups block the delete.<br><br>
-        Remove them first, or change the lookup to clear its value instead.`, blocked:true});
+      body:`${plan.blocked.map(bl =>
+        `${nameSome(bl.rows, 3)} &mdash; ${esc(plural(bl.obj, bl.rows.length))} &mdash; point at it through
+         <b>${esc(bl.field.label)}</b>, and that lookup blocks the delete.`).join('<br><br>')}
+        <br><br>Remove them first, or change the lookup&rsquo;s delete behaviour.`,
+      blocked:true});
     return;
   }
+
+  if(plan.noPerm.length){
+    dialog({title:`${esc(rec.name)} cannot be deleted`,
+      body:`Deleting it would also delete
+        ${plan.noPerm.map(x => `<b>${esc(x.plural)}</b>`).join(' and ')}.
+        You cannot delete ${plan.noPerm.map(x => esc(x.plural)).join(' or ')},
+        so this ${esc(o.label.toLowerCase())} cannot be deleted.`,
+      blocked:true});
+    return;
+  }
+
+  const alsoDeletes = plan.cascade.map(c => `${c.rows.length} ${esc(plural(c.obj, c.rows.length))}`);
+  const willClear = plan.cleared.map(c => `${c.n} ${esc(plural(c.obj, c.n))}`);
+  const clearedFields = plan.cleared.map(c => `<b>${esc(c.field.label)}</b>`)
+    .filter((x, i, arr) => arr.indexOf(x) === i);
+
   dialog({
     title:`Delete ${esc(rec.name)}?`,
-    body: cleared.length
-      ? `${cleared.join(' and ')} link to this record. They will be kept, with the link cleared.`
-      : 'This cannot be undone.',
-    confirm:'Delete record', danger:true,
+    body:[
+      alsoDeletes.length ? `This also deletes ${alsoDeletes.join(' and ')}.` : '',
+      willClear.length ? `${willClear.join(' and ')} will stay, and their ${clearedFields.join(' and ')} will be cleared.` : '',
+      alsoDeletes.length || willClear.length ? '' : 'This cannot be undone.',
+    ].filter(Boolean).join('<br><br>'),
+    confirm: alsoDeletes.length ? 'Delete all' : 'Delete record', danger:true,
     onConfirm(){
-      o.rows = o.rows.filter(r => r.id !== recId);
-      incoming(o.id).forEach(({obj:child, field:lk}) => (child.rows || []).forEach(c => {
-        if(c.values[lk.id] === rec.name) c.values[lk.id] = '';
+      /* Work the plan out again rather than trusting the one shown: the
+         data may have moved while the dialog sat open. */
+      const now = deletePlan(objId, rec.name);
+      now.cascade.forEach(c => {
+        const ids = new Set(c.rows.map(r => r.id));
+        c.obj.rows = (c.obj.rows || []).filter(r => !ids.has(r.id));
+      });
+      now.cleared.forEach(c => (c.obj.rows || []).forEach(r => {
+        if(r.values[c.field.id] === rec.name) r.values[c.field.id] = '';
       }));
+      o.rows = o.rows.filter(r => r.id !== recId);
       save();
       if(route.view === 'record') go('objects', o.id); else render();
-      toast(`${rec.name} deleted.`);
+      const n = now.cascade.reduce((t, c) => t + c.rows.length, 0);
+      toast(`${rec.name} deleted${n ? ` with ${n} linked record${n === 1 ? '' : 's'}` : ''}.`);
     },
   });
 }
@@ -2709,6 +2777,27 @@ const ALWAYS_VISIBLE = ['Created by','Created at','Updated by','Updated at'];
 const permSet = id => state.permSets.find(p => p.id === id);
 const isAccount = ps => ps.scope === 'ACCOUNT';
 const has = v => !!v && v !== 'NONE';
+
+/* Which permission set the prototype is acting as. Without one, every
+   delete is an admin's and the permission rule can never be seen --
+   so the avatar switches roles. Sales Ops, for instance, may create
+   line items but not delete them. */
+function actingSet(){
+  return state.permSets.find(p => p.id === state.actingAs)
+    || state.permSets.find(p => p.scope === 'ACCOUNT' && p.default)
+    || state.permSets[0];
+}
+function canDelete(objId){
+  const ps = actingSet();
+  return !!(ps && ps.objects[objId] && has(ps.objects[objId].del));
+}
+function setActingAs(id){ state.actingAs = id; save(); render(); toast(`Acting as ${actingSet().name}.`); }
+function actingMenu(ev){
+  showMenu(ev, state.permSets.filter(p => p.scope === 'ACCOUNT').map(p => ({
+    label: p.name + (p.id === actingSet().id ? '  \u2713' : ''),
+    fn: () => setActingAs(p.id),
+  })));
+}
 
 let permDraft = null;          // the set being edited
 
@@ -3671,7 +3760,7 @@ function fdRenderForm(){
           <div>Read-only. Cannot be required or carry a default.</div>
         </div>
       ` : `
-        <div class="co-check" onclick="fd.d.required = !fd.d.required; fdRender()">
+        <div class="co-check" onclick="fdSetRequired(!fd.d.required)">
           <span class="sc-check${d.required?' sc-check--on':''}">${d.required?ICO.check:''}</span>
           <div><div class="co-ctl-t">Required</div>
             <div class="co-ctl-d">Applies on the form, import and sync.</div></div>
@@ -3859,12 +3948,19 @@ function fdLookupSettings(o, d){
 
       ${field(`When the ${esc(targetLabel(s.target))} is deleted`, true,
         `<select class="co-input" onchange="fd.d.settings.onDelete = this.value; fdRender()">
-          <option value="CLEAR" ${s.onDelete!=='BLOCK'?'selected':''}>Clear the value</option>
+          ${/* Clearing a required field would leave the record invalid,
+                so a required lookup cannot offer it. */''}
+          ${fd.d.required ? '' : `<option value="CLEAR" ${s.onDelete==='CLEAR'?'selected':''}>Clear the value</option>`}
+          <option value="CASCADE" ${s.onDelete==='CASCADE'?'selected':''}>Delete this record also</option>
           <option value="BLOCK" ${s.onDelete==='BLOCK'?'selected':''}>Block the delete</option>
         </select>`,
-        s.onDelete === 'BLOCK'
+        (s.onDelete === 'BLOCK'
           ? `The ${esc(targetLabel(s.target))} cannot be deleted while ${esc(o.plural.toLowerCase())} point at it.`
-          : `The ${esc(o.label)} is kept and this field is emptied.`)}
+          : s.onDelete === 'CASCADE'
+          ? `Deleting a ${esc(targetLabel(s.target).toLowerCase())} deletes its ${esc(o.plural.toLowerCase())} too.`
+          : `The ${esc(o.label)} is kept and this field is emptied.`)
+        + (fd.requiredNote
+          ? ` <b>A required lookup cannot be cleared, so this moved to “Block the delete”.</b>` : ''))}
       <div class="co-f"><div class="rl-field">
         <label class="rl-field-label">Extra fields under the name ${tag(chosen.length + '/3')}</label>
         <div class="rl-field-hint" style="margin:0 0 8px">Record names repeat. Up to three extra fields help tell them apart.</div>
@@ -4651,6 +4747,20 @@ function odSave(){
 
 function fdSetLabel(v){ fd.d.label = v; delete fd.err.label; }
 
+/* Making a lookup required takes "Clear the value" off the table --
+   clearing it would leave the record missing a value it must have. The
+   quiet switch to blocking is the one the admin would have made, so we
+   make it and say so rather than refusing the tick. */
+function fdSetRequired(v){
+  fd.d.required = v;
+  fd.requiredNote = false;
+  if(v && fd.d.type === 'LOOKUP' && fd.d.settings.onDelete === 'CLEAR'){
+    fd.d.settings.onDelete = 'BLOCK';
+    fd.requiredNote = true;
+  }
+  fdRender();
+}
+
 /* Default settings per type. These are the proposals in A4, not invented
    numbers: 255 for text, 32,000 for multi-line, 2 decimals for currency. */
 function defaultSettings(type){
@@ -4665,7 +4775,7 @@ function defaultSettings(type){
     case 'SELECT':
     case 'MULTISELECT': return {options:[{label:'',color:PALETTE[0]}], sort:'entered'};
     case 'USER':        return {userMode:'single', userDefault:'blank'};
-    case 'LOOKUP':      return {target:'', relatedListLabel:'', onDelete:'CLEAR', pickerFields:[]};
+    case 'LOOKUP':      return {target:'', relatedListLabel:'', onDelete:'CLEAR', pickerFields:[], mappings:[]};
     case 'FORMULA':     return {returns:'NUMBER', expr:''};
     case 'ROLLUP':      return {child:'', childLookup:'', fn:'SUM', aggField:'', filterField:'', filterOp:'eq', filterValue:''};
     default:            return {};
