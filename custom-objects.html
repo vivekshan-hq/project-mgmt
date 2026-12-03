@@ -5065,7 +5065,7 @@ function mapRender(){
   const name = targetLabel(f.settings.target);
   const more = mapSources(f.settings.target).some(l => !map.rows.map(r => r.src).includes(l));
   const destLabel = m => m.mode === 'ADDED'
-    ? `${esc(m.label || m.src)} <span class="co-ro-tag">New</span>`
+    ? esc(m.label || m.src)
     : esc(((o.fields.find(x => x.id === m.dest)) || {}).label || '—');
 
   document.getElementById('dialog-host').innerHTML = `
