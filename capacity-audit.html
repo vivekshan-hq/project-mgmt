@@ -544,18 +544,13 @@ Object.assign(M[0], {
     {from:'2026-05-14', to:'2026-11-30', mode:'custom',  mins:1800},
     {from:'2026-12-01', to:null,         mode:'custom',  mins:2400}
   ],
+  /* One row per shape the log can actually produce — no row that renders
+     the same as another. Overlapping a backdated or ranged change is
+     still real behaviour, but it writes a row identical to a plain
+     backdate or range, so it is not seeded twice. */
   audit:[
-    /* Case 13. "Removed scheduled change" never said the change had not
-       happened yet — "Cancelled" does, so the subtext only has to date
-       what was called off. */
-    {line:'Cancelled the update to 45h 00m',
-     sub:{t:'Future dated to 01-Jan-2027', tone:'t-blue'}, on:'2026-12-04', by:ME},
-
     {line:'Updated to 45h 00m',
      sub:{t:'Future dated to 01-Jan-2027', tone:'t-blue'}, on:'2026-12-02', by:ME},
-
-    {line:'Updated to 20h 00m',
-     sub:{t:'Date range selected 15-Dec-2026 till 24-Dec-2026'}, on:'2026-11-30', by:ME},
 
     {line:'Updated to 40h 00m',
      sub:{t:'Date range selected 01-Dec-2026 till 31-Dec-2026'}, on:'2026-11-28', by:P.riya},
@@ -564,9 +559,6 @@ Object.assign(M[0], {
 
     {line:'Updated to 0h 00m',
      sub:{t:'Date range selected 01-Oct-2026 till 31-Oct-2026'}, on:'2026-09-19', by:P.priya},
-
-    {line:'Updated to 30h 00m',
-     sub:{t:'Backdated to 01-Sep-2026', tone:'t-amber'}, on:'2026-08-03', by:ME},
 
     {line:'Updated to 30h 00m',
      sub:{t:'Changed from Default to Custom'}, on:'2026-05-14', by:ME},
