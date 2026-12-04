@@ -180,14 +180,14 @@ select.cap-ctl{appearance:none;cursor:pointer;padding-right:36px;
 .cap-when,.cap-whocol{white-space:nowrap}
 .cap-line{line-height:1.4}
 /* One subtext line per row, never two. Plain text rather than a pill —
-   the shipping cost rate log writes "Backdated to 01 Sep" the same way. */
+   the shipping cost rate log sets its effective-date line the same way. */
 .cap-sub{font-size:13.5px;line-height:1.45;margin-top:6px;color:var(--muted-foreground)}
-/* Stated, not borrowed: --tag-fg-orange is oklch(0.45 0.20 55), whose
-   chroma is out of gamut at that lightness and clips to red — the exact
-   thing the doc says backdating must not look like. These two are
-   measured amber and blue, both AA on white. */
+/* The only coloured subtext: a change that reached into the past.
+   Stated, not borrowed — --tag-fg-orange is oklch(0.45 0.20 55), whose
+   chroma is out of gamut at that lightness and clips to red, the exact
+   thing the doc says backdating must not look like. #B45309 is 5.02:1
+   on white. */
 .cap-sub.t-amber{color:#B45309}
-.cap-sub.t-blue{color:#0043CE}
 .cap-who{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cap-av{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:8px;font-weight:700;color:#fff;flex-shrink:0}
 .cap-av.off{opacity:.55}
@@ -550,15 +550,15 @@ Object.assign(M[0], {
      backdate or range, so it is not seeded twice. */
   audit:[
     {line:'Updated to 45h 00m',
-     sub:{t:'Future dated to 01-Jan-2027', tone:'t-blue'}, on:'2026-12-02', by:ME},
+     sub:{t:'From 01-Jan-2027'}, on:'2026-12-02', by:ME},
 
     {line:'Updated to 40h 00m',
-     sub:{t:'Date range selected 01-Dec-2026 till 31-Dec-2026'}, on:'2026-11-28', by:P.riya},
+     sub:{t:'For date range 01-Dec-2026 \u2013 31-Dec-2026'}, on:'2026-11-28', by:P.riya},
 
     {line:'Updated to 37h 30m', on:'2026-10-02', by:null, src:'Workday sync'},
 
     {line:'Updated to 0h 00m',
-     sub:{t:'Date range selected 01-Oct-2026 till 31-Oct-2026'}, on:'2026-09-19', by:P.priya},
+     sub:{t:'For date range 01-Oct-2026 \u2013 31-Oct-2026'}, on:'2026-09-19', by:P.priya},
 
     {line:'Updated to 30h 00m',
      sub:{t:'Changed from Default to Custom'}, on:'2026-05-14', by:ME},
@@ -567,11 +567,11 @@ Object.assign(M[0], {
      sub:{t:'Now follows the team default'}, on:'2026-02-09', by:ME},
 
     {line:'Updated to 30h 00m',
-     sub:{t:'Backdated to 01-Sep-2025 \u00b7 Changed from Default to Custom', tone:'t-amber'},
+     sub:{t:'From 01-Sep-2025 \u00b7 Changed from Default to Custom', tone:'t-amber'},
      on:'2025-11-20', by:P.riya},
 
     {line:'Updated to 30h 00m',
-     sub:{t:'Backdated to 01-Sep-2025', tone:'t-amber'}, on:'2025-11-12', by:ME},
+     sub:{t:'From 01-Sep-2025', tone:'t-amber'}, on:'2025-11-12', by:ME},
 
     {line:'Updated to 45h 00m', on:'2025-06-18', by:P.sam, src:'Bulk update'},
 
@@ -701,10 +701,17 @@ function describe(prev, next){
    backdated change is valid. Blue for a future date. Everything else
    is muted. */
 function effPhrase(from, to){
-  if(to) return {t:'Date range selected '+dash(from)+' till '+dash(to), tone:''};
-  if(lt(from, TODAY)) return {t:'Backdated to '+dash(from),    tone:'t-amber'};
-  if(gt(from, TODAY)) return {t:'Future dated to '+dash(from), tone:'t-blue'};
-  return null;                                   // from today — nothing to say
+  if(to) return {t:'For date range '+dash(from)+' \u2013 '+dash(to), tone:''};
+
+  /* "From today" says nothing the Updated on column has not already
+     said, so it stays empty. */
+  if(from === TODAY) return null;
+
+  /* Past and future both read "From <date>" — the date says which, and
+     the reader is looking at dates anyway. Amber is kept on past dates
+     only, as the one scan signal that a change reached backwards; the
+     doc asks for backdating to be visible but not red. */
+  return {t:'From '+dash(from), tone: lt(from, TODAY) ? 't-amber' : ''};
 }
 
 /* The mode slot never repeats the main line.
