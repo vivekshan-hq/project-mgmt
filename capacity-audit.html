@@ -546,10 +546,10 @@ Object.assign(M[0], {
   ],
   audit:[
     /* Case 13. "Removed scheduled change" never said the change had not
-       happened yet — "Cancelled" does, and the subtext dates what was
-       called off. */
+       happened yet — "Cancelled" does, so the subtext only has to date
+       what was called off. */
     {line:'Cancelled the update to 45h 00m',
-     sub:{t:'Was future dated to 01-Jan-2027', tone:'t-blue'}, on:'2026-12-04', by:ME},
+     sub:{t:'Future dated to 01-Jan-2027', tone:'t-blue'}, on:'2026-12-04', by:ME},
 
     {line:'Updated to 45h 00m',
      sub:{t:'Future dated to 01-Jan-2027', tone:'t-blue'}, on:'2026-12-02', by:ME},
