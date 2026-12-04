@@ -428,8 +428,8 @@ const M = [
   { n:'abhishek reddy L',    e:'abhishek@rocketlane.com',  r:'Account Executive',      p:'Account Admin', ai:true, rec:false, since:'2024-01-22' },
   { n:'Adithya Gopi',        e:'adithya@rocketlane.com',   r:'Implementation Consultant', p:'Account Admin', ai:true, rec:true,  since:'2024-03-04' },
   { n:'aishwaryarv',         e:'aishwaryarv@rocketlane.com', r:'Consultant',           p:'Account Admin', ai:true, rec:true,  since:'2024-05-13' },
-  { n:'esswarapandian',      e:'esswara@rocketlane.com',   r:'Solutions Architect',    p:'Account Admin', ai:true, rec:false, since:'2023-09-18', team:'Delivery — AMER', teamDefault:2400 },
-  { n:'heather Pertel',      e:'heather@rocketlane.com',   r:'Project Manager',        p:'Account Admin', ai:true, rec:false, since:'2023-11-06', team:'Delivery — AMER', teamDefault:2400 },
+  { n:'esswarapandian',      e:'esswara@rocketlane.com',   r:'Solutions Architect',    p:'Account Admin', ai:true, rec:false, since:'2023-09-18', teamDefault:2400 },
+  { n:'heather Pertel',      e:'heather@rocketlane.com',   r:'Project Manager',        p:'Account Admin', ai:true, rec:false, since:'2023-11-06', teamDefault:2400 },
   { n:'Jhonty Rhodes',       e:'jhonty@rocketlane.com',    r:'Project Manager',        p:'Test Access',   ai:true, rec:false, since:'2024-07-29' },
   { n:'Pav Michalak',        e:'pav@rocketlane.com',       r:'Network Engineer',       p:'Account Admin', ai:true, rec:false, since:'2024-02-12' },
   { n:'V K',                 e:'vk@rocketlane.com',        r:'Project Manager',        p:'Account Admin', ai:true, rec:false, since:'2025-01-07' },
@@ -536,7 +536,7 @@ const ME = P.vivek;
    resolves to the team default of the day.
    ══════════════════════════════════════════════════════════════ */
 Object.assign(M[0], {
-  team:'Delivery — EU', teamDefault:2250,
+  teamDefault:2250,
   segments:[
     {from:'2023-07-03', to:'2025-08-31', mode:'default', mins:2400},
     {from:'2025-09-01', to:'2026-02-08', mode:'custom',  mins:1800},
@@ -575,12 +575,9 @@ Object.assign(M[0], {
 
     {line:'Updated to 45h 00m', on:'2025-06-18', by:P.sam, src:'Bulk update'},
 
-    /* Cases 9 and 10 — nobody opened this drawer, so the capacity still
-       leads and the subtext carries why it moved. Without the reason the
-       log shows a new value out of nowhere. */
-    {line:'Updated to 37h 30m',
-     sub:{t:'Moved to team Delivery \u2014 EU'}, on:'2025-04-01', by:null, src:'Team move'},
-
+    /* Case 9 — nobody opened this drawer, so the capacity still leads and
+       the subtext carries why it moved. Without the reason the log shows
+       a new value out of nowhere. */
     {line:'Updated to 35h 00m',
      sub:{t:'Default team capacity changed to 35h 00m'}, on:'2025-02-05', by:P.sam, src:'Team settings'},
 
@@ -603,7 +600,6 @@ Object.assign(M[0], {
    every row in the table opens onto a log with a start point (case 11). */
 M.forEach(m => {
   if(m.segments) return;
-  m.team = m.team || 'Delivery — EU';
   m.teamDefault = m.teamDefault || 2400;
   m.segments = [{from:m.since, to:null, mode:'default', mins:m.teamDefault}];
   m.audit = [{line:'Set to '+fmtHours(m.teamDefault),
