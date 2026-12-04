@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manage capacity · Audit log</title>
+
+<!-- Design system, in the order the kit requires: tokens + .sc-* primitives
+     first, then the Rocketlane .rl-* product layer on top. -->
+<link rel="stylesheet" href="ds/styles.css">
+<link rel="stylesheet" href="ds/rocketlane.css">
+
+<style>
+/* ──────────────────────────────────────────────────────────────
+   Manage capacity — Audit log
+
+   The drawer is the product UI. Everything under "Prototype notes"
+   is a review harness and is deliberately styled to read as not-
+   the-product.
+
+   The kit covers the drawer shell (.rl-drawer-*), the buttons
+   (.rl-btn), the tags (.rl-tag + the 10-hue palette), the avatars
+   (.rl-avatar) and the list page (.acc-page / .acc-table). The two
+   things it does not draw are the drawer's grey header band with an
+   eyebrow above the title, and the two-up segmented tab control the
+   cost rate drawer uses — both are built here under .cap-*.
+   ────────────────────────────────────────────────────────────── */
+:root{
+  /* The product's accent. --primary in the kit is near-black, which is
+     right for buttons, but radios and selected states ship blue. One
+     override block, per the kit's guidance — do not fork the components. */
+  --cap-blue:#0F62FE;
+  --cap-head:oklch(0.975 0 0);     /* drawer header band */
+  --cap-card:oklch(0.975 0 0);     /* the form card inside the drawer */
+  --cap-line:oklch(0.930 0 0);
+  --cap-line-soft:oklch(0.955 0 0);
+}
+html,body{height:100%;}
+body{
+  margin:0;
+  background:var(--background);
+  color:var(--foreground);
+  font-family:var(--font-sans);
+  font-size:14px;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;}
+
+/* colors_and_type gives every h2 a prose underline; .rl-drawer-title is an
+   h2 and never resets it, so the kit drawer draws a stray rule under the
+   name. Reset it locally. */
+.rl-drawer-title{border-bottom:0;padding-bottom:0;}
+
+/* ── Page shell ───────────────────────────────────────────────── */
+.cap-wrap{max-width:1180px;margin:0 auto;padding:0 0 64px;}
+.cap-page-head{padding:26px 24px 14px;border-bottom:1px solid var(--cap-line);}
+.cap-page-title{margin:0;font-size:20px;font-weight:600;letter-spacing:-0.01em;border-bottom:0;padding-bottom:0;}
+.cap-page-sub{margin:4px 0 0;font-size:13px;color:var(--muted-foreground);}
+
+.acc-table tbody td{height:48px;}
+.cap-dots{
+  width:26px;height:26px;border-radius:var(--radius-md);border:0;background:transparent;
+  color:var(--muted-foreground);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.cap-dots:hover{background:oklch(0.93 0 0);color:var(--foreground);}
+.cap-mono{font-variant-numeric:tabular-nums;}
+
+/* ── Drawer ───────────────────────────────────────────────────── */
+.cap-drawer-root{display:none;}
+.cap-drawer-root.open{display:flex;}
+.rl-drawer-panel.cap-panel{width:560px;}
+
+.cap-head{
+  background:var(--cap-head);
+  border-bottom:1px solid var(--cap-line);
+  padding:16px 20px 18px;
+  display:flex;align-items:flex-start;gap:12px;flex-shrink:0;
+}
+.cap-head-titles{flex:1;min-width:0;}
+.cap-eyebrow{font-size:13px;color:var(--muted-foreground);line-height:1.3;}
+.cap-name{margin:2px 0 0;font-size:21px;font-weight:600;letter-spacing:-0.015em;line-height:1.25;}
+
+.cap-body{flex:1;min-height:0;overflow-y:auto;padding:18px 20px 24px;}
+
+/* ── Set-capacity card ────────────────────────────────────────── */
+.cap-card{
+  background:var(--cap-card);
+  border-radius:var(--radius-lg);
+  padding:18px 16px 16px;
+}
+.cap-modes{display:flex;align-items:center;gap:34px;margin-bottom:24px;}
+.cap-mode{display:inline-flex;align-items:center;gap:9px;font-size:14px;cursor:pointer;user-select:none;}
+/* the product paints the chosen radio blue, not --primary */
+.cap-mode .sc-radio{width:17px;height:17px;border-color:oklch(0.80 0 0);}
+.cap-mode .sc-radio.sc-radio--on{border-color:var(--cap-blue);border-width:1.5px;}
+.cap-mode .sc-radio.sc-radio--on::after{background:var(--cap-blue);inset:3px;}
+
+.cap-field{margin-bottom:18px;}
+.cap-label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;}
+.cap-req{color:oklch(0.60 0.21 25);margin-right:1px;}
+.cap-control{
+  width:100%;height:38px;padding:0 11px;
+  background:var(--background);
+  border:1px solid var(--cap-line);
+  border-radius:var(--radius-md);
+  font:inherit;font-size:14px;color:var(--foreground);outline:0;
+}
+.cap-control:focus{border-color:var(--cap-blue);box-shadow:0 0 0 3px color-mix(in oklab,var(--cap-blue) 16%,transparent);}
+.cap-control:disabled{color:var(--muted-foreground);background:oklch(0.97 0 0);cursor:not-allowed;}
+select.cap-control{
+  appearance:none;cursor:pointer;padding-right:34px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23525252' stroke-width='2' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 11px center;
+}
+.cap-dates{display:none;gap:10px;margin-top:10px;}
+.cap-dates.show{display:flex;}
+.cap-dates > div{flex:1;min-width:0;}
+.cap-dates .cap-label{font-weight:500;color:var(--muted-foreground);font-size:12px;}
+.cap-hint{font-size:12px;color:var(--muted-foreground);margin-top:6px;}
+.cap-err{font-size:12px;color:var(--destructive);margin-top:8px;display:none;}
+.cap-err.show{display:block;}
+.cap-card-actions{display:flex;justify-content:flex-end;margin-top:4px;}
+
+/* ── Segmented tabs — the control the cost rate drawer uses ───── */
+.cap-seg{
+  display:grid;grid-template-columns:1fr 1fr;
+  margin:22px 0 0;
+  border:1px solid var(--cap-line);
+  border-radius:3px;
+  overflow:hidden;
+}
+.cap-seg-tab{
+  height:42px;border:0;background:var(--background);
+  font-size:15px;color:var(--foreground);cursor:pointer;
+  transition:background 120ms ease,color 120ms ease;
+}
+.cap-seg-tab + .cap-seg-tab{border-left:1px solid var(--cap-line);}
+.cap-seg-tab:hover:not(.active){background:oklch(0.97 0 0);}
+.cap-seg-tab.active{background:var(--primary);color:var(--primary-foreground);}
+
+.cap-panel-body{margin-top:18px;}
+.cap-panel-body[hidden]{display:none;}
+
+/* ── Tables inside the drawer ─────────────────────────────────── */
+.cap-tbl{width:100%;border-collapse:collapse;font-size:14px;}
+.cap-tbl th{
+  text-align:left;font-size:13px;font-weight:600;color:var(--muted-foreground);
+  padding:0 14px 10px;border-bottom:1px solid var(--cap-line);white-space:nowrap;
+}
+.cap-tbl th + th{border-left:1px solid var(--cap-line-soft);}
+.cap-tbl th:first-child{padding-left:0;}
+.cap-tbl td{
+  padding:12px 14px;border-bottom:1px solid var(--cap-line-soft);vertical-align:top;
+}
+.cap-tbl td:first-child{padding-left:0;}
+.cap-tbl tbody tr:last-child td{border-bottom:0;}
+.cap-tbl .col-when{white-space:nowrap;color:var(--foreground);}
+.cap-tbl .col-who{white-space:nowrap;}
+
+.cap-line{line-height:1.4;}
+.cap-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;}
+.cap-note{font-size:12px;color:var(--muted-foreground);margin-top:5px;line-height:1.4;}
+.cap-case{
+  display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:3px;
+  background:oklch(0.94 0 0);color:var(--muted-foreground);
+  font-family:var(--font-mono);font-size:10px;letter-spacing:0.02em;
+  margin-right:7px;vertical-align:1px;
+}
+.cap-case[hidden]{display:none;}
+.cap-who{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}
+
+.cap-empty{padding:28px 0;text-align:center;font-size:13px;color:var(--muted-foreground);}
+
+/* ── Toast ────────────────────────────────────────────────────── */
+.cap-toast{
+  position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);
+  background:oklch(0.20 0 0);color:#fff;
+  padding:10px 16px;border-radius:var(--radius-md);
+  font-size:13px;box-shadow:0 8px 24px -6px oklch(0 0 0/0.35);
+  opacity:0;pointer-events:none;transition:opacity 160ms ease,transform 160ms ease;
+  z-index:200;
+}
+.cap-toast.show{opacity:1;transform:translate(-50%,0);}
+
+/* ── Prototype notes — review harness, not product UI ─────────── */
+.cap-notes{
+  margin:30px 24px 0;
+  border:1px dashed oklch(0.84 0 0);
+  border-radius:var(--radius-lg);
+  background:oklch(0.985 0 0);
+  padding:18px 20px 20px;
+}
+.cap-notes h3{
+  margin:0 0 2px;font-size:12px;font-weight:700;letter-spacing:0.07em;
+  text-transform:uppercase;color:var(--muted-foreground);
+  border-bottom:0;padding-bottom:0;
+}
+.cap-notes .lede{font-size:12.5px;color:var(--muted-foreground);margin:0 0 16px;}
+.cap-notes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));gap:18px 26px;}
+.cap-notes h4{
+  margin:0 0 7px;font-size:12px;font-weight:600;color:var(--foreground);
+  border-bottom:0;padding-bottom:0;
+}
+.cap-notes ul{margin:0;padding-left:16px;}
+.cap-notes li{font-size:12.5px;line-height:1.55;color:var(--muted-foreground);margin-bottom:5px;}
+.cap-notes li b{color:var(--foreground);font-weight:600;}
+.cap-notes code{
+  font-family:var(--font-mono);font-size:11.5px;
+  background:oklch(0.94 0 0);padding:1px 4px;border-radius:3px;color:var(--foreground);
+}
+.cap-notes-bar{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  margin-top:16px;padding-top:14px;border-top:1px dashed oklch(0.88 0 0);
+}
+.cap-toggle{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;user-select:none;}
+.cap-toggle .sc-switch--on{background:var(--cap-blue);}
+</style>
+</head>
+
+<body>
+
+<div class="cap-wrap">
+  <div class="acc-page">
+
+    <div class="cap-page-head">
+      <h1 class="cap-page-title">Team members</h1>
+      <p class="cap-page-sub">Open the <b>⋯</b> menu on any row and choose <b>Manage capacity</b>.</p>
+    </div>
+
+    <div class="acc-table-wrap" style="overflow:visible;">
+      <table class="acc-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th class="col-name"><span class="th-inner">Name</span></th>
+            <th>Role</th>
+            <th>Weekly capacity</th>
+            <th>Mode</th>
+            <th>Team</th>
+            <th style="width:56px;"></th>
+          </tr>
+        </thead>
+        <tbody id="people-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══ Prototype notes — review harness, not part of the product UI ══ -->
+  <section class="cap-notes">
+    <h3>Prototype notes</h3>
+    <p class="lede">Not part of the product UI. What this build decides, and where it departs from the current drawer.</p>
+
+    <div class="cap-notes-grid">
+      <div>
+        <h4>What changed in the drawer</h4>
+        <ul>
+          <li>The plain <b>Capacity history</b> heading becomes the two-up segmented control the cost rate drawer already uses: <b>Capacity history</b> · <b>Audit log</b>.</li>
+          <li>Audit columns match the doc: <b>Capacity updates</b> · <b>Updated on</b> · <b>Updated by</b>.</li>
+          <li>The effective-date dropdown gains <b>From a specific date</b> and <b>For a date range</b>, so every logged combination can actually be produced here.</li>
+        </ul>
+      </div>
+
+      <div>
+        <h4>Both UI notes from the doc, applied</h4>
+        <ul>
+          <li>Backdating is <b>amber, not red</b> — red reads as an error, and a backdated change is valid. Scheduled is blue, a date range is neutral grey.</li>
+          <li><b>Updated on</b> shows the year whenever it is not the current year — <code>04 Dec</code> for 2026, <code>20 Nov 2025</code> before that.</li>
+        </ul>
+      </div>
+
+      <div>
+        <h4>Cases that write no row</h4>
+        <ul>
+          <li><b>16 · No-op save.</b> Same mode, hours and date — try it: the drawer toasts and adds nothing.</li>
+          <li><b>17 · A scheduled change starting.</b> Nobody did it and the original row already says it. Only the <b>Current</b> tag in Capacity history moves.</li>
+          <li><b>18 · Time off and holidays.</b> They change availability, not the capacity setting.</li>
+        </ul>
+      </div>
+
+      <div>
+        <h4>Assumptions on the open questions</h4>
+        <ul>
+          <li><b>14 · Overlap.</b> A new value <b>stops at the next recorded change</b> rather than wiping it — somebody scheduled that deliberately. It wins everywhere inside its own window, and the log names every row it replaced, shortened or stopped for. Flip this to "replace everything after" and only <code>resolveWindow()</code> changes.</li>
+          <li><b>10 · Team default.</b> Assumed per team, so a team move changes the resolved default and is logged.</li>
+          <li><b>13 · Scheduled changes</b> are assumed editable and removable before they start.</li>
+          <li><b>12 · Sources</b> seeded as App, API, Bulk update, Team settings, Team move and an HRIS sync.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="cap-notes-bar">
+      <label class="cap-toggle" id="caseref-toggle">
+        <button class="sc-switch" id="caseref-switch" type="button" role="switch" aria-checked="false"><span class="sc-switch-thumb"></span></button>
+        Show doc case refs on each audit row
+      </label>
+      <span style="font-size:12px;color:var(--muted-foreground);">Seeded rows are illustrative. Changes you make in the drawer are real and update both tables, but nothing persists on reload.</span>
+    </div>
+  </section>
+</div>
+
+<!-- ══ Drawer ══════════════════════════════════════════════════ -->
+<div class="rl-drawer-root side-right cap-drawer-root" id="drawer-root" role="dialog" aria-modal="true" aria-labelledby="cap-name">
+  <div class="rl-drawer-scrim" id="drawer-scrim"></div>
+  <div class="rl-drawer-panel cap-panel">
+
+    <div class="cap-head">
+      <div class="cap-head-titles">
+        <div class="cap-eyebrow">Manage capacity</div>
+        <h2 class="rl-drawer-title cap-name" id="cap-name">—</h2>
+      </div>
+      <button class="rl-drawer-close" id="drawer-close" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="cap-body">
+
+      <!-- Set-capacity card -->
+      <div class="cap-card">
+        <div class="cap-modes" id="cap-modes">
+          <label class="cap-mode" data-mode="default">
+            <button class="sc-radio" type="button" role="radio" aria-checked="false"></button>
+            <span>Set to default team capacity</span>
+          </label>
+          <label class="cap-mode" data-mode="custom">
+            <button class="sc-radio" type="button" role="radio" aria-checked="true"></button>
+            <span>Custom</span>
+          </label>
+        </div>
+
+        <div class="cap-field">
+          <label class="cap-label" for="cap-hours"><span class="cap-req">*</span>Weekly capacity</label>
+          <input class="cap-control cap-mono" id="cap-hours" type="text" value="40h 00m" autocomplete="off">
+          <div class="cap-hint" id="cap-hours-hint" hidden>Follows the team default. Later changes to the team value will apply to this member.</div>
+        </div>
+
+        <div class="cap-field">
+          <label class="cap-label" for="cap-eff"><span class="cap-req">*</span>Effective date</label>
+          <select class="cap-control" id="cap-eff">
+            <option value="today">From today</option>
+            <option value="specific">From a specific date</option>
+            <option value="range">For a date range</option>
+          </select>
+
+          <div class="cap-dates" id="cap-dates-specific">
+            <div>
+              <label class="cap-label" for="cap-from">Effective from</label>
+              <input class="cap-control" id="cap-from" type="date">
+            </div>
+          </div>
+
+          <div class="cap-dates" id="cap-dates-range">
+            <div>
+              <label class="cap-label" for="cap-start">From</label>
+              <input class="cap-control" id="cap-start" type="date">
+            </div>
+            <div>
+              <label class="cap-label" for="cap-end">To</label>
+              <input class="cap-control" id="cap-end" type="date">
+            </div>
+          </div>
+
+          <div class="cap-err" id="cap-err"></div>
+        </div>
+
+        <div class="cap-card-actions">
+          <button class="rl-btn v-primary sz-lg" id="cap-set">Set capacity</button>
+        </div>
+      </div>
+
+      <!-- Segmented tabs -->
+      <div class="cap-seg" role="tablist">
+        <button class="cap-seg-tab active" role="tab" data-panel="history" aria-selected="true">Capacity history</button>
+        <button class="cap-seg-tab" role="tab" data-panel="audit" aria-selected="false">Audit log</button>
+      </div>
+
+      <!-- Capacity history -->
+      <div class="cap-panel-body" id="panel-history" role="tabpanel">
+        <table class="cap-tbl">
+          <thead>
+            <tr><th>Weekly capacity</th><th>Mode</th><th>Effective dates</th></tr>
+          </thead>
+          <tbody id="history-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Audit log -->
+      <div class="cap-panel-body" id="panel-audit" role="tabpanel" hidden>
+        <table class="cap-tbl">
+          <thead>
+            <tr><th>Capacity updates</th><th class="col-when">Updated on</th><th class="col-who">Updated by</th></tr>
+          </thead>
+          <tbody id="audit-tbody"></tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="cap-toast" id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ══════════════════════════════════════════════════════════════
+   Dates
+
+   Built from local components, never toISOString(): the date inputs
+   hand back local-midnight values, so a UTC round-trip slides every
+   boundary back a day for anyone east of Greenwich.
+   ══════════════════════════════════════════════════════════════ */
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const iso    = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parseD = v => new Date(v+'T00:00:00');
+const shift  = (v,n) => { const d=parseD(v); d.setDate(d.getDate()+n); return iso(d); };
+const lt     = (a,b) => parseD(a) < parseD(b);
+const gt     = (a,b) => parseD(a) > parseD(b);
+const TODAY  = iso(new Date());
+const THIS_YEAR = parseD(TODAY).getFullYear();
+
+/* "01 Sep 2025" — effective dates always carry the year. */
+const full = v => { const d=parseD(v);
+  return String(d.getDate()).padStart(2,'0')+' '+MONTHS[d.getMonth()]+' '+d.getFullYear(); };
+
+/* "04 Dec", or "20 Nov 2025" once it is not the current year.
+   Doc UI note: backdated changes reach back more than a year, so a
+   bare day-month in the Updated on column stops being readable. */
+const stamp = v => { const d=parseD(v);
+  const base = String(d.getDate()).padStart(2,'0')+' '+MONTHS[d.getMonth()];
+  return d.getFullYear() === THIS_YEAR ? base : base+' '+d.getFullYear(); };
+
+/* ── Hours ─────────────────────────────────────────────────────
+   Stored as minutes. Accepts "40h 00m", "37h30", "37.5" and "40". */
+function parseHours(raw){
+  const s = String(raw).trim().toLowerCase();
+  if(!s) return null;
+  let m = s.match(/^(\d+)\s*h\s*(\d+)?\s*m?$/);
+  if(m) return (+m[1])*60 + (+(m[2]||0));
+  m = s.match(/^(\d+(?:\.\d+)?)$/);
+  if(m) return Math.round(parseFloat(m[1])*60);
+  return null;
+}
+/* 0h must read correctly — a sabbatical range is a real case. */
+const fmtHours = mins => Math.floor(mins/60)+'h '+String(mins%60).padStart(2,'0')+'m';
+
+/* ══════════════════════════════════════════════════════════════
+   People
+   ══════════════════════════════════════════════════════════════ */
+const P = {
+  vivek:{n:'vivek shanmugasundaram', i:'VS', c:'#4D6BFE'},
+  riya: {n:'Riya K',  i:'RK', c:'#C2410C'},
+  sam:  {n:'Sam A',   i:'SA', c:'#0D9488'},
+  alex: {n:'Alex M',  i:'AM', c:'#7C3AED'},
+  priya:{n:'Priya N', i:'PN', c:'#9CA3AF', off:true}
+};
+const ME = P.vivek;
+
+/* ══════════════════════════════════════════════════════════════
+   Members
+
+   `segments` is the historized capacity: dated, non-overlapping,
+   oldest first, `to === null` meaning open-ended. Resolution at read
+   time is the segment that contains the date; a Default segment
+   resolves to the team default of the day.
+   ══════════════════════════════════════════════════════════════ */
+const members = [
+  {
+    id:'aadhithya', name:'Aadhithya K Praveen', role:'Implementation Manager',
+    initials:'AP', color:'#B91C1C', team:'Delivery — EU', teamDefault:2250,
+    segments:[
+      {from:'2023-07-03', to:'2025-08-31', mode:'default', mins:2400},
+      {from:'2025-09-01', to:'2026-02-08', mode:'custom',  mins:1800},
+      {from:'2026-02-09', to:'2026-05-13', mode:'default', mins:2250},
+      {from:'2026-05-14', to:'2026-11-30', mode:'custom',  mins:1800},
+      {from:'2026-12-01', to:null,         mode:'custom',  mins:2400}
+    ],
+    audit:[
+      {c:'13', line:'Removed scheduled change to 45h 00m',
+       tag:{t:'Was from 01 Jan 2027', tone:'gray'}, on:'2026-12-04', by:ME},
+
+      {c:'2',  line:'Updated to 45h 00m',
+       tag:{t:'Scheduled from 01 Jan 2027', tone:'blue'}, on:'2026-12-02', by:ME},
+
+      {c:'15', line:'Updated to 20h 00m',
+       tag:{t:'For 15 Dec 2026 to 24 Dec 2026', tone:'gray'},
+       note:'Shortened the range 01 Dec 2026 – 31 Dec 2026', on:'2026-11-30', by:ME},
+
+      {c:'3',  line:'Updated to 40h 00m',
+       tag:{t:'For 01 Dec 2026 to 31 Dec 2026', tone:'gray'}, on:'2026-11-28', by:P.riya},
+
+      {c:'12', line:'Updated to 37h 30m', on:'2026-10-02', by:null, src:'Workday sync'},
+
+      {c:'0h', line:'Updated to 0h 00m',
+       tag:{t:'For 01 Oct 2026 to 31 Oct 2026', tone:'gray'},
+       note:'Sabbatical', on:'2026-09-19', by:P.priya},
+
+      {c:'14', line:'Updated to 30h 00m',
+       tag:{t:'Backdated to 01 Sep 2026', tone:'amber'},
+       note:'Replaced the change from 01 Oct 2026', on:'2026-08-03', by:ME},
+
+      {c:'5',  line:'Changed from Default (37h 30m) to Custom (30h 00m)', on:'2026-05-14', by:ME},
+
+      {c:'6',  line:'Changed from Custom to Default (37h 30m)', on:'2026-02-09', by:ME},
+
+      {c:'8',  line:'Changed from Default (35h 00m) to Custom (30h 00m)',
+       tag:{t:'Backdated to 01 Sep 2025', tone:'amber'}, on:'2025-11-20', by:P.riya},
+
+      {c:'1',  line:'Updated to 30h 00m',
+       tag:{t:'Backdated to 01 Sep 2025', tone:'amber'}, on:'2025-11-12', by:ME},
+
+      {c:'12', line:'Updated to 45h 00m', on:'2025-06-18', by:P.sam, src:'Bulk update'},
+
+      {c:'10', line:'Moved to team Delivery — EU',
+       note:'Default team capacity is now 37h 30m', on:'2025-04-01', by:null, src:'Team move'},
+
+      {c:'9',  line:'Default team capacity updated to 35h 00m', on:'2025-02-05', by:P.sam, src:'Team settings'},
+
+      {c:'7',  line:'Changed from Custom (32h 00m) to Default (40h 00m)', on:'2025-01-10', by:P.alex, src:'API'},
+
+      {c:'—',  line:'Updated to 32h 00m', on:'2024-09-02', by:ME},
+
+      {c:'4',  line:'Changed from Default to Custom (40h 00m)', on:'2024-03-14', by:ME},
+
+      {c:'11', line:'Set to Default (40h 00m) at invite', on:'2023-07-03', by:ME}
+    ]
+  },
+  {
+    id:'maya', name:'Maya Iyer', role:'Solutions Consultant',
+    initials:'MI', color:'#0D9488', team:'Delivery — EU', teamDefault:2250,
+    segments:[{from:'2024-02-19', to:null, mode:'default', mins:2250}],
+    audit:[{c:'11', line:'Set to Default (40h 00m) at invite', on:'2024-02-19', by:ME}]
+  },
+  {
+    id:'tomas', name:'Tomás Herrera', role:'Project Manager',
+    initials:'TH', color:'#7C3AED', team:'Delivery — AMER', teamDefault:2400,
+    segments:[
+      {from:'2022-11-07', to:'2026-06-30', mode:'default', mins:2400},
+      {from:'2026-07-01', to:null,         mode:'custom',  mins:1950}
+    ],
+    audit:[
+      {c:'—',  line:'Changed from Default (40h 00m) to Custom (32h 30m)', on:'2026-07-01', by:P.riya},
+      {c:'11', line:'Set to Default (40h 00m) at invite', on:'2022-11-07', by:ME}
+    ]
+  }
+];
+
+/* ══════════════════════════════════════════════════════════════
+   Segment overlay
+
+   Lay a new segment over the existing ones. Saving never rewrites the
+   past wholesale: it clips, splits or drops only what the new window
+   actually covers, so a date outside the window keeps whatever applied
+   then — and a bounded range lets the previous value resume once it ends.
+
+   Open question 14, answered: an open-ended value STOPS where the next
+   already-recorded change takes over, rather than wiping it. A change
+   somebody scheduled deliberately is not collateral damage of a
+   backdated edit, and the same rule keeps a plain "from today" save
+   from silently cancelling a scheduled one. Everything the window did
+   take over is reported back so the audit row can name it.
+   ══════════════════════════════════════════════════════════════ */
+
+/* Where does an open-ended value actually end? At the day before the
+   next recorded change — `ceded` is that change, for the log. */
+function resolveWindow(segs, from, to){
+  if(to !== null) return {to, ceded:null};
+  const next = segs.filter(s => gt(s.from, from))
+                   .sort((a,b) => parseD(a.from) - parseD(b.from))[0];
+  return next ? {to: shift(next.from,-1), ceded: next} : {to:null, ceded:null};
+}
+
+function overlay(segs, add){
+  const out = [], dropped = [], clipped = [];
+  const aFrom = add.from, aTo = add.to;                 // aTo === null → open-ended
+
+  segs.forEach(s => {
+    const sEndsBefore  = s.to !== null && lt(s.to, aFrom);
+    const sStartsAfter = aTo !== null && gt(s.from, aTo);
+    if(sEndsBefore || sStartsAfter){ out.push(s); return; }   // no overlap
+
+    const headVisible = lt(s.from, aFrom);
+    const tailVisible = aTo !== null && (s.to === null || gt(s.to, aTo));
+
+    if(headVisible) out.push({...s, to: shift(aFrom,-1)});
+    if(tailVisible) out.push({...s, from: shift(aTo,1)});
+
+    if(headVisible || tailVisible) clipped.push(s); else dropped.push(s);
+  });
+
+  out.push({from:aFrom, to:aTo, mode:add.mode, mins:add.mins});
+  out.sort((a,b) => parseD(a.from) - parseD(b.from));
+  return {segments:out, dropped, clipped};
+}
+
+const currentSeg = m => m.segments.find(s =>
+  !lt(TODAY, s.from) && (s.to === null || !gt(TODAY, s.to))) || m.segments[m.segments.length-1];
+
+const segMins = (m,s) => s.mode === 'default' ? m.teamDefault : s.mins;
+
+/* Does [from, to] already resolve to exactly `want` across its whole
+   length? Used for case 16 — the save that must not write a row. */
+function resolvesSame(m, from, to, want){
+  const covered = m.segments.filter(s =>
+    !(s.to !== null && lt(s.to, from)) && !(to !== null && gt(s.from, to)));
+  if(!covered.length) return false;
+  if(gt(covered[0].from, from)) return false;             // gap at the start
+  const last = covered[covered.length-1];
+  if(to === null ? last.to !== null
+                 : (last.to !== null && lt(last.to, to))) return false;  // gap at the end
+  return covered.every(s => s.mode === want.mode && segMins(m,s) === want.mins);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Audit row copy — the doc's "Suggested text" table
+   ══════════════════════════════════════════════════════════════ */
+function describe(prev, next){
+  // Hours-only change. No old value, same as cost rate: a backdated
+  // change makes "old value" ambiguous — the value on the effective
+  // date, or today's?
+  if(prev.mode === next.mode) return 'Updated to '+fmtHours(next.mins);
+
+  if(prev.mode === 'default')
+    return prev.mins === next.mins
+      ? 'Changed from Default to Custom ('+fmtHours(next.mins)+')'
+      : 'Changed from Default ('+fmtHours(prev.mins)+') to Custom ('+fmtHours(next.mins)+')';
+
+  return prev.mins === next.mins
+    ? 'Changed from Custom to Default ('+fmtHours(next.mins)+')'
+    : 'Changed from Custom ('+fmtHours(prev.mins)+') to Default ('+fmtHours(next.mins)+')';
+}
+
+/* Amber for backdating, not red: red reads as an error and a
+   backdated change is valid. Blue for scheduled, grey for a range. */
+function effTag(from, to){
+  if(to) return {t:'For '+full(from)+' to '+full(to), tone:'gray'};
+  if(lt(from, TODAY)) return {t:'Backdated to '+full(from), tone:'amber'};
+  if(gt(from, TODAY)) return {t:'Scheduled from '+full(from), tone:'blue'};
+  return null;                                           // from today — no tag
+}
+
+const TONE = {amber:'c-orange', blue:'c-blue', gray:'c-gray'};
+
+/* ══════════════════════════════════════════════════════════════
+   Render
+   ══════════════════════════════════════════════════════════════ */
+const $  = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let active = null;          // the member the drawer is editing
+let showCaseRefs = false;
+
+function avatarHTML(p, size){
+  const cls = p.off ? 'rl-avatar '+size+' v-deleted' : 'rl-avatar '+size;
+  return '<span class="'+cls+'" style="background:'+p.c+';color:#fff">'+esc(p.i)+'</span>';
+}
+
+function whoHTML(row){
+  const bits = [];
+  if(row.by){
+    const label = row.by.n + (row.by.off ? ' (Deactivated)' : '');
+    bits.push('<span class="rl-tag s-md c-pink has-person">'+
+              '<span class="rl-tag-leading">'+avatarHTML(row.by,'xs')+'</span>'+
+              '<span class="rl-tag-text">'+esc(label)+'</span></span>');
+  }
+  // Doc case 12: anything that is not the app names its source here.
+  if(row.src && row.src !== 'App')
+    bits.push('<span class="rl-tag s-md c-gray"><span class="rl-tag-text">'+esc(row.src)+'</span></span>');
+  if(!bits.length) bits.push('<span style="color:var(--muted-foreground)">System</span>');
+  return '<span class="cap-who">'+bits.join('')+'</span>';
+}
+
+function renderPeople(){
+  $('#people-tbody').innerHTML = members.map(m => {
+    const s = currentSeg(m);
+    return '<tr data-id="'+m.id+'">'+
+      '<td class="col-name"><span class="acc-name-cell">'+
+        '<span class="rl-avatar sm" style="background:'+m.color+';color:#fff">'+esc(m.initials)+'</span>'+
+        '<span class="name">'+esc(m.name)+'</span></span></td>'+
+      '<td>'+esc(m.role)+'</td>'+
+      '<td class="cap-mono">'+fmtHours(segMins(m,s))+'</td>'+
+      '<td>'+(s.mode==='custom'?'Custom':'Default')+'</td>'+
+      '<td>'+esc(m.team)+'</td>'+
+      '<td style="text-align:right"><button class="cap-dots" aria-label="Manage capacity">'+
+        '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">'+
+        '<circle cx="7" cy="3" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="7" cy="11" r="1.2"/></svg>'+
+      '</button></td></tr>';
+  }).join('');
+}
+
+function renderHistory(){
+  const rows = active.segments.slice().reverse();
+  $('#history-tbody').innerHTML = rows.map(s => {
+    const isCurrent = s === currentSeg(active);
+    const when = s.to === null ? full(s.from)+' onwards' : full(s.from)+' – '+full(s.to);
+    return '<tr>'+
+      '<td class="cap-mono">'+fmtHours(segMins(active,s))+'</td>'+
+      '<td>'+(s.mode==='custom'?'Custom':'Default')+'</td>'+
+      '<td>'+when+(isCurrent
+        ? ' <span class="rl-tag s-sm c-orange" style="margin-left:6px"><span class="rl-tag-text">Current</span></span>'
+        : '')+'</td>'+
+    '</tr>';
+  }).join('');
+}
+
+function renderAudit(){
+  const log = active.audit;
+  if(!log.length){ $('#audit-tbody').innerHTML =
+    '<tr><td colspan="3" class="cap-empty">No capacity changes yet.</td></tr>'; return; }
+
+  $('#audit-tbody').innerHTML = log.map(r => {
+    const ref = '<span class="cap-case"'+(showCaseRefs?'':' hidden')+'>'+esc(r.c||'—')+'</span>';
+    const tag = r.tag
+      ? '<div class="cap-sub"><span class="rl-tag s-sm '+TONE[r.tag.tone]+'">'+
+        '<span class="rl-tag-text">'+esc(r.tag.t)+'</span></span></div>' : '';
+    const note = r.note ? '<div class="cap-note">'+esc(r.note)+'</div>' : '';
+    return '<tr>'+
+      '<td><div class="cap-line">'+ref+esc(r.line)+'</div>'+tag+note+'</td>'+
+      '<td class="col-when">'+stamp(r.on)+'</td>'+
+      '<td class="col-who">'+whoHTML(r)+'</td>'+
+    '</tr>';
+  }).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Drawer
+   ══════════════════════════════════════════════════════════════ */
+let formMode = 'custom';
+
+function syncForm(){
+  document.querySelectorAll('.cap-mode').forEach(el => {
+    const on = el.dataset.mode === formMode;
+    const r  = el.querySelector('.sc-radio');
+    r.classList.toggle('sc-radio--on', on);
+    r.setAttribute('aria-checked', String(on));
+  });
+  const hours = $('#cap-hours');
+  if(formMode === 'default'){
+    hours.value = fmtHours(active.teamDefault);
+    hours.disabled = true;
+    $('#cap-hours-hint').hidden = false;
+  } else {
+    hours.disabled = false;
+    $('#cap-hours-hint').hidden = true;
+  }
+}
+
+function syncDates(){
+  const v = $('#cap-eff').value;
+  $('#cap-dates-specific').classList.toggle('show', v === 'specific');
+  $('#cap-dates-range').classList.toggle('show', v === 'range');
+}
+
+function openDrawer(m){
+  active = m;
+  const s = currentSeg(m);
+  formMode = s.mode;
+  $('#cap-name').textContent = m.name;
+  $('#cap-hours').value = fmtHours(segMins(m,s));
+  $('#cap-eff').value = 'today';
+  $('#cap-from').value  = TODAY;
+  $('#cap-start').value = TODAY;
+  $('#cap-end').value   = shift(TODAY, 13);
+  $('#cap-err').classList.remove('show');
+  syncForm(); syncDates();
+  switchTab('history');
+  renderHistory(); renderAudit();
+  $('#drawer-root').classList.add('open');
+}
+function closeDrawer(){ $('#drawer-root').classList.remove('open'); }
+
+function switchTab(which){
+  document.querySelectorAll('.cap-seg-tab').forEach(t => {
+    const on = t.dataset.panel === which;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', String(on));
+  });
+  $('#panel-history').hidden = which !== 'history';
+  $('#panel-audit').hidden   = which !== 'audit';
+}
+
+let toastTimer;
+function toast(msg){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function fail(msg){
+  const el = $('#cap-err');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+
+/* ── Set capacity ──────────────────────────────────────────────
+   Produces exactly one audit row, or none at all (doc case 16). */
+function setCapacity(){
+  $('#cap-err').classList.remove('show');
+
+  const effKind = $('#cap-eff').value;
+  let from, to = null;
+
+  if(effKind === 'today'){ from = TODAY; }
+  else if(effKind === 'specific'){
+    from = $('#cap-from').value;
+    if(!from) return fail('Pick an effective date.');
+  } else {
+    from = $('#cap-start').value;
+    to   = $('#cap-end').value;
+    if(!from || !to) return fail('Pick both dates for the range.');
+    if(lt(to, from))  return fail('The end date must be on or after the start date.');
+  }
+
+  let mins;
+  if(formMode === 'default'){ mins = active.teamDefault; }
+  else {
+    mins = parseHours($('#cap-hours').value);
+    if(mins === null) return fail('Enter capacity as hours and minutes, for example 37h 30m.');
+    if(mins > 24*7*60) return fail('A week has 168 hours.');
+  }
+
+  const next = {mode:formMode, mins};
+
+  /* An open-ended value runs until the next recorded change takes over.
+     The tag still reports what was ASKED for — someone who backdated did
+     not ask for a date range — and the note carries where it stopped. */
+  const asked = to;
+  const win = resolveWindow(active.segments, from, to);
+  to = win.to;
+
+  /* Case 16 — a save that changes nothing writes nothing. The test is
+     not "did the form move" but "would anything inside this window
+     resolve differently": re-stating today's value, or backdating onto
+     a stretch that already holds it, are both no-ops. */
+  if(resolvesSame(active, from, to, next)){
+    toast('No change to save — this window already has that capacity.');
+    return;
+  }
+
+  /* The old value for the copy is whatever applied on the effective
+     date, which for a backdated change is not today's value. */
+  const onDate = active.segments.find(s =>
+    !lt(from, s.from) && (s.to === null || !gt(from, s.to)));
+  const prev = onDate
+    ? {mode:onDate.mode, mins:segMins(active,onDate)}
+    : {mode:'default',   mins:active.teamDefault};
+
+  const res = overlay(active.segments, {from, to, mode:formMode, mins});
+  active.segments = res.segments;
+
+  /* Cases 14 and 15 — the log must say which rows the new window took
+     over. Dropped rows are gone, clipped rows survive shortened, and a
+     ceded row is the scheduled change this value stops for. */
+  const parts = [];
+  if(res.dropped.length === 1)
+    parts.push('Replaced the change from '+full(res.dropped[0].from));
+  else if(res.dropped.length > 1)
+    parts.push('Replaced '+res.dropped.length+' changes from '+full(res.dropped[0].from)+' onwards');
+  if(res.clipped.length)
+    parts.push('Shortened the change from '+full(res.clipped[0].from));
+  if(win.ceded)
+    parts.push('The change from '+full(win.ceded.from)+' still applies');
+
+  active.audit.unshift({
+    c:'new',
+    line: describe(prev, next),
+    tag:  effTag(from, asked),
+    note: parts.join(' · ') || undefined,
+    on:   TODAY,
+    by:   ME
+  });
+
+  renderHistory(); renderAudit(); renderPeople();
+  switchTab('audit');
+  toast('Capacity updated. The change is in the audit log.');
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Wiring
+   ══════════════════════════════════════════════════════════════ */
+$('#people-tbody').addEventListener('click', e => {
+  const tr = e.target.closest('tr');
+  if(!tr) return;
+  openDrawer(members.find(m => m.id === tr.dataset.id));
+});
+$('#drawer-close').addEventListener('click', closeDrawer);
+$('#drawer-scrim').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeDrawer(); });
+
+document.querySelectorAll('.cap-mode').forEach(el =>
+  el.addEventListener('click', e => { e.preventDefault(); formMode = el.dataset.mode; syncForm(); }));
+
+$('#cap-eff').addEventListener('change', syncDates);
+$('#cap-set').addEventListener('click', setCapacity);
+
+document.querySelectorAll('.cap-seg-tab').forEach(t =>
+  t.addEventListener('click', () => switchTab(t.dataset.panel)));
+
+/* Normalise what was typed into "40h 00m" on blur. */
+$('#cap-hours').addEventListener('blur', () => {
+  const m = parseHours($('#cap-hours').value);
+  if(m !== null) $('#cap-hours').value = fmtHours(m);
+});
+
+$('#caseref-toggle').addEventListener('click', e => {
+  e.preventDefault();
+  showCaseRefs = !showCaseRefs;
+  const sw = $('#caseref-switch');
+  sw.classList.toggle('sc-switch--on', showCaseRefs);
+  sw.setAttribute('aria-checked', String(showCaseRefs));
+  if(active) renderAudit();
+});
+
+renderPeople();
+})();
+</script>
+</body>
+</html>
