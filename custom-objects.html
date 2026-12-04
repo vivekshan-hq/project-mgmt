@@ -495,6 +495,7 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    gap a field block would have had. */
 .co-req-lead{ margin-bottom:14px; }
 .co-lk-gap{ height:18px; }
+.co-tabbar{ padding:0 16px 14px; margin-bottom:0; border-bottom:1px solid var(--border); padding-top:2px; }
 
 /* ── Choosing picker columns ─────────────────────────────────────── */
 .co-ms{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
@@ -1222,6 +1223,7 @@ const ICO = {
   search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
   building:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 012-2h7a2 2 0 012 2v16"/><path d="M15 9h3a2 2 0 012 2v10M2 21h20M8 7h2M8 11h2M8 15h2"/></svg>',
   folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+  link:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.5.5l3-3a5 5 0 00-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 00-7.5-.5l-3 3a5 5 0 007 7l1.7-1.7"/></svg>',
   filter:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg>',
   columns:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>',
   dash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 12h12"/></svg>',
@@ -1515,6 +1517,16 @@ const PLACE_FIELDS = {
     ['Invoice Frequency', 'SELECT',   a => pfOne(a.name + 'if', ['Monthly', 'Quarterly', 'Annually'])],
     ['Reseller',          'TEXT',     a => pfOne(a.name + 'rs', ['', 'Nordic Partners AB', 'Iberia Digital'])],
   ],
+  BUDGET: [
+    ['Project',   'TEXT',     x => x.project],
+    ['Budget type', 'SELECT', x => x.kind],
+  ],
+  TASK: [
+    ['Project',   'TEXT',     x => x.project],
+  ],
+  PHASE: [
+    ['Project',   'TEXT',     x => x.project],
+  ],
   PROJECT: [
     ['Customer',        'TEXT',     x => x.account],
     ['Project Owner',   'USER',     x => x.owner],
@@ -1530,8 +1542,26 @@ const PLACE_FIELDS = {
     ['Template',        'TEXT',     x => pfOne(x.name + 'tp', ['Standard Rollout', 'Enterprise Onboarding'])],
   ],
 };
+/* A budget, a task and a phase all sit inside a project, so a record
+   that points at one is in that project too -- §3.1's second row. They
+   are generated from the projects rather than listed, since what
+   matters here is the parent, not the detail. */
+const PLACE_PARENT = {BUDGET:'PROJECT', TASK:'PROJECT', PHASE:'PROJECT'};
+const BUDGET_ROWS = PROJECT_ROWS.flatMap(x =>
+  ['Implementation', 'Change requests'].map(k => ({name:`${x.name} — ${k}`, project:x.name, kind:k})));
+const TASK_ROWS = PROJECT_ROWS.flatMap(x =>
+  ['Kickoff workshop', 'Data migration', 'UAT sign-off'].map(k => ({name:`${k} (${x.name})`, project:x.name})));
+const PHASE_ROWS = PROJECT_ROWS.flatMap(x =>
+  ['Discovery', 'Build', 'Hypercare'].map(k => ({name:`${k} — ${x.name}`, project:x.name})));
+
 const placeField = (target, label) => (PLACE_FIELDS[target] || []).find(f => f[0] === label);
-const placeSource = target => target === 'ACCOUNT' ? ACCOUNT_ROWS : target === 'PROJECT' ? PROJECT_ROWS : [];
+const placeSource = target => ({ACCOUNT:ACCOUNT_ROWS, PROJECT:PROJECT_ROWS,
+  BUDGET:BUDGET_ROWS, TASK:TASK_ROWS, PHASE:PHASE_ROWS})[target] || [];
+/* Which project a budget, task or phase belongs to. */
+const placeParentName = (target, name) => {
+  const row = placeSource(target).find(r => r.name === name);
+  return row ? row.project : '';
+};
 
 const findAccount = id => ACCOUNT_ROWS.find(a => a.id === id || a.name === id);
 const findProject = id => PROJECT_ROWS.find(p => p.id === id || p.name === id);
@@ -1606,37 +1636,85 @@ const placeLookup = (o, target) => o.fields.find(f => f.type === 'LOOKUP' && f.s
    Returns the chain of lookups to walk, nearest first, or null when
    there is no way through: a product is a catalogue entry and belongs
    to no account at all. */
-function placePath(o, target, seen){
+/* §3.1: "A record shows if either lookup points to it." An object can
+   reach the same account or project more than one way -- two lookups, a
+   lookup and a multi-select, a lookup at one of its budgets -- so every
+   route is collected and the rows are the union. Taking only the first
+   route silently hid records that were plainly there. */
+function placeRoutes(o, target, seen){
   seen = seen || new Set();
-  if(seen.has(o.id)) return null;      // lookups may point in circles
-  seen.add(o.id);
-  const direct = placeLookup(o, target);
-  if(direct) return [{obj:o, field:direct}];
-  const multi = o.fields.find(f => f.type === 'MSLOOKUP' && f.settings.target === target);
-  if(multi) return [{obj:o, field:multi, multi:true}];
-  for(const f of o.fields){
-    if(f.type !== 'LOOKUP' || !obj(f.settings.target)) continue;
-    const rest = placePath(obj(f.settings.target), target, seen);
-    if(rest) return [{obj:o, field:f}, ...rest];
-  }
-  return null;
+  if(seen.has(o.id)) return [];        // lookups may point in circles
+  const out = [];
+
+  o.fields.forEach(f => {
+    if(f.settings.target !== target) return;
+    if(f.type === 'LOOKUP') out.push([{obj:o, field:f}]);
+    if(f.type === 'MSLOOKUP') out.push([{obj:o, field:f, multi:true}]);
+  });
+  if(out.length) return out;
+
+  /* A lookup at a budget, task or phase of the project counts as being
+     in that project. */
+  o.fields.forEach(f => {
+    if(!['LOOKUP','MSLOOKUP'].includes(f.type)) return;
+    if(PLACE_PARENT[f.settings.target] !== target) return;
+    out.push([{obj:o, field:f, multi:f.type === 'MSLOOKUP', viaPlace:f.settings.target}]);
+  });
+  if(out.length) return out;
+
+  const next = new Set(seen); next.add(o.id);
+  o.fields.forEach(f => {
+    if(f.type !== 'LOOKUP' || !obj(f.settings.target)) return;
+    placeRoutes(obj(f.settings.target), target, next)
+      .forEach(r => out.push([{obj:o, field:f}, ...r]));
+  });
+  return out;
 }
-const objectsFor = target => state.objects.filter(o => !isLinking(o) && placePath(o, target));
+/* The shortest route, for saying how an object gets here. */
+function placePath(o, target){
+  const rs = placeRoutes(o, target);
+  if(!rs.length) return null;
+  return rs.slice().sort((a, b) => a.length - b.length)[0];
+}
+/* §3.1: shown only if the user's permission set gives View on it. */
+const canView = objId => {
+  const ps = actingSet();
+  return !!(ps && ps.objects[objId] && has(ps.objects[objId].view));
+};
+const objectsFor = target => state.objects.filter(o =>
+  !isLinking(o) && canView(o.id) && placeRoutes(o, target).length);
 
 /* Walk the chain from the far end: the records on this account, then
    the records that point at those, and so on back to the object asked
    about. */
 function rowsHere(o, target, name){
-  const path = placePath(o, target);
-  if(!path) return [];
-  const last = path[path.length - 1];
+  const seen = new Set(), out = [];
+  placeRoutes(o, target).forEach(route => {
+    routeRows(route, target, name).forEach(r => {
+      if(seen.has(r.id)) return;
+      seen.add(r.id); out.push(r);
+    });
+  });
+  return out;
+}
+/* Walk one route from the far end back: the records touching this
+   place, then the records pointing at those. */
+function routeRows(route, target, name){
+  const last = route[route.length - 1];
+  /* A route through a budget, task or phase lands on whichever of them
+     belongs to this project. */
+  const wanted = last.viaPlace
+    ? new Set(placeSource(last.viaPlace).filter(r => r.project === name).map(r => r.name))
+    : new Set([name]);
+
   let rows = last.multi
-    ? (() => { const want = new Set(msNamesReverse(last.obj, last.field, name));
-               return (last.obj.rows || []).filter(r => want.has(r.name)); })()
-    : (last.obj.rows || []).filter(r => r.values[last.field.id] === name);
-  for(let i = path.length - 2; i >= 0; i--){
+    ? (last.obj.rows || []).filter(r =>
+        msNames(last.obj, last.field, r).some(n => wanted.has(n)))
+    : (last.obj.rows || []).filter(r => wanted.has(r.values[last.field.id]));
+
+  for(let i = route.length - 2; i >= 0; i--){
     const names = new Set(rows.map(r => r.name));
-    rows = (path[i].obj.rows || []).filter(r => names.has(r.values[path[i].field.id]));
+    rows = (route[i].obj.rows || []).filter(r => names.has(r.values[route[i].field.id]));
   }
   return rows;
 }
@@ -1786,7 +1864,17 @@ function viewPlace(kind){
   const sel = objects.find(o => o.id === placeObj) || objects[0];
   const rows = rowsHere(sel, kind, place.name);
   const lk = placeLookup(sel, kind);
+  /* A multi-select lookup to this place means an existing record can be
+     linked here, not only created here. */
+  const ms = sel.fields.find(f => f.type === 'MSLOOKUP' && f.settings.target === kind);
   const cols = listColumns(sel).filter(f => !lk || f.id !== lk.id);
+  /* Section 4's bar, on its own state so filtering here does not reach
+     into the Objects page. The account or project condition is fixed
+     and never appears among the conditions. */
+  const key = sel.id + '@' + place.id;
+  const st = listState(key);
+  const nFilters = activeFilterCount(sel, key);
+  const shown = visibleRows(sel, rows, key);
 
   return head + `<main class="pd-body">
       <div class="co-split">
@@ -1805,13 +1893,36 @@ function viewPlace(kind){
           <div class="pd-card">
             <div class="pd-card-head">
               <div><div class="pd-card-title">${esc(sel.plural)}</div>
-                <div class="pd-card-sub">${rows.length} on this ${isAcct ? 'account' : 'project'}</div></div>
+                <div class="pd-card-sub">${shown.length === rows.length
+                  ? `${rows.length} on this ${isAcct ? 'account' : 'project'}`
+                  : `${shown.length} of ${rows.length} on this ${isAcct ? 'account' : 'project'}`}</div></div>
+              <div style="display:flex;align-items:center;gap:8px">
+              ${ms ? `<button class="rl-btn v-outline sz-sm" onclick="openLinkExisting('${sel.id}','${ms.id}','${esc(place.name)}')">
+                ${ICO.link}<span class="rl-btn-label">Link existing</span></button>` : ''}
               ${lk ? `<button class="rl-btn v-primary sz-sm"
                 onclick="openRecordDrawer('${sel.id}', null, '${lk.id}', '${esc(place.name)}')">
                 <span class="rl-btn-label">New ${esc(sel.label.toLowerCase())}</span>${ICO.plus}</button>`
               /* Nothing to pre-fill: the link runs through another
                  object, so the record is added from its parent. */
               : ''}
+              </div>
+            </div>
+
+            <div class="co-listbar co-tabbar">
+              <select class="co-input co-viewsel" onchange="setListView('${key}', this.value)">
+                <option value="all" ${st.view === 'all' ? 'selected' : ''}>All ${esc(sel.plural.toLowerCase())}</option>
+                ${savedViews(sel.id).map(v => `<option value="${v.id}" ${st.view === v.id ? 'selected' : ''}>${esc(v.name)}${v.mine ? '' : ' (shared)'}</option>`).join('')}
+              </select>
+              <button class="rl-btn v-outline sz-md" onclick="openListFilter('${key}')">
+                ${ICO.filter}<span class="rl-btn-label">Filter${nFilters ? ` · ${nFilters}` : ''}</span></button>
+              ${nFilters ? `<button class="co-icon-btn" title="Clear the filter" onclick="clearListFilter('${key}')">${ICO.x}</button>` : ''}
+              <select class="co-input co-groupsel" onchange="setListGroup('${key}', this.value)">
+                <option value="">Group by…</option>
+                ${sel.fields.filter(f => ['SELECT','USER','LOOKUP'].includes(f.type))
+                  .map(f => `<option value="${f.id}" ${st.group === f.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
+              </select>
+              <input class="co-input co-listsearch" placeholder="Search ${esc(sel.recordNameLabel.toLowerCase())}"
+                     value="${esc(st.q || '')}" oninput="setListQuery('${key}', this.value)">
             </div>
             <div class="pd-table-wrap">
               <table class="pd-table">
@@ -1819,11 +1930,14 @@ function viewPlace(kind){
                   ${cols.map(f => `<th>${esc(f.label)}</th>`).join('')}
                   <th style="width:44px"></th></tr></thead>
                 <tbody>
-                  ${rows.length ? rows.map(rec => `<tr class="is-click" onclick="go('record','${sel.id}','${rec.id}')">
+                  ${shown.length ? shown.map(rec => `<tr class="is-click" onclick="go('record','${sel.id}','${rec.id}')">
                       <td><a>${esc(rec.name)}</a></td>
                       ${cols.map(f => `<td>${cellText(sel, f, rec) ? esc(cellText(sel, f, rec)) : emDash}</td>`).join('')}
                       <td><button class="co-menu-btn" onclick="event.stopPropagation();recordMenu(event,'${sel.id}','${rec.id}')">${ICO.dots}</button></td>
                     </tr>`).join('')
+                  : rows.length
+                  ? `<tr><td colspan="${cols.length + 2}" class="pd-muted" style="padding:24px 16px;white-space:normal">
+                      None of the ${rows.length} ${esc(sel.plural.toLowerCase())} here match.</td></tr>`
                   : `<tr><td colspan="${cols.length + 2}" class="pd-muted" style="padding:24px 16px;white-space:normal">
                       No ${esc(sel.plural.toLowerCase())} on ${esc(place.name)} yet.${lk
                         ? ` “New ${esc(sel.label.toLowerCase())}” fills the ${isAcct ? 'Account' : 'Project'} in for you.`
@@ -1837,6 +1951,80 @@ function viewPlace(kind){
     </main>`;
 }
 function setPlaceObj(id){ placeObj = id; render(); }
+
+/* §3.1: "users can also link an existing record and remove a link."
+   The picker is the one the field uses, pointed the other way round --
+   here the place is fixed and the records are chosen. */
+function openLinkExisting(objId, fieldId, placeName){
+  const o = obj(objId), f = o.fields.find(x => x.id === fieldId);
+  lx = {objId, fieldId, placeName, q:'',
+        sel:msNamesReverse(o, f, placeName).slice()};
+  lxRender();
+}
+let lx = null;
+function closeLx(){ lx = null; closeDialog(); }
+function lxQ(q){ lx.q = q; lxRender(); }
+function lxToggle(name){
+  lx.sel = lx.sel.includes(name) ? lx.sel.filter(n => n !== name) : [...lx.sel, name];
+  lxRender();
+}
+function lxSave(){
+  const o = obj(lx.objId), f = o.fields.find(x => x.id === lx.fieldId);
+  const want = new Set(lx.sel);
+  (o.rows || []).forEach(r => {
+    const had = msNames(o, f, r).includes(lx.placeName);
+    if(had === want.has(r.name)) return;
+    const names = msNames(o, f, r).filter(n => n !== lx.placeName);
+    if(want.has(r.name)) names.push(lx.placeName);
+    msSetNames(o, f, r.name, names);
+  });
+  const n = lx.sel.length;
+  closeLx(); save(); render();
+  toast(`${n} ${n === 1 ? o.label.toLowerCase() : o.plural.toLowerCase()} linked.`);
+}
+function lxRender(){
+  const o = obj(lx.objId);
+  const q = lx.q.trim().toLowerCase();
+  const all = (o.rows || []);
+  const rows = q ? all.filter(r => r.name.toLowerCase().includes(q)) : all;
+  const cols = listColumns(o).slice(0, 2);
+
+  document.getElementById('dialog-host').innerHTML = `
+    <div class="sc-dialog-overlay" onclick="if(event.target===this) closeLx()">
+      <div class="sc-dialog co-pick" role="dialog" aria-modal="true">
+        <div class="co-pick-head">
+          <div class="sc-dialog-title">Link ${esc(o.plural.toLowerCase())} to ${esc(lx.placeName)}</div>
+          <button class="rl-drawer-close" onclick="closeLx()" aria-label="Close">${ICO.x}</button>
+        </div>
+        <div class="co-pick-bar">
+          <div class="co-pick-search">${ICO.search}
+            <input class="co-input" placeholder="Search ${esc(o.recordNameLabel.toLowerCase())}"
+              value="${esc(lx.q)}" oninput="lxQ(this.value)"></div>
+        </div>
+        <div class="co-pick-wrap">
+          <table class="co-table co-pick-table">
+            <thead><tr><th style="width:44px"></th><th>${esc(o.recordNameLabel)}</th>
+              ${cols.map(c => `<th>${esc(c.label)}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${rows.length ? rows.map(r => `
+                <tr class="is-clickable${lx.sel.includes(r.name) ? ' on' : ''}" onclick="lxToggle('${esc(r.name).replace(/'/g, "\\'")}')">
+                  <td><span class="sc-check${lx.sel.includes(r.name) ? ' sc-check--on' : ''}" style="margin-left:8px">${lx.sel.includes(r.name) ? ICO.check : ''}</span></td>
+                  <td><span class="co-pick-name">${esc(r.name)}</span></td>
+                  ${cols.map(c => `<td style="color:var(--muted-foreground)">${esc(cellText(o, c, r)) || '—'}</td>`).join('')}
+                </tr>`).join('')
+              : `<tr><td colspan="${cols.length + 2}" style="padding:26px 16px;color:var(--muted-foreground)">
+                  Nothing matches “${esc(lx.q)}”.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        <div class="co-pick-foot">
+          <span class="co-pick-sel">${lx.sel.length} linked. Unticking removes the link only.</span>
+          <button class="rl-btn v-outline sz-md" onclick="closeLx()"><span class="rl-btn-label">Cancel</span></button>
+          <button class="rl-btn v-primary sz-md" onclick="lxSave()"><span class="rl-btn-label">Save</span></button>
+        </div>
+      </div>
+    </div>`;
+}
 
 /* ══ Objects — the product side ═════════════════════════════════════
    One Objects entry in the rail, never one per object. The page is the
@@ -1908,19 +2096,19 @@ function rowMatches(o, rec, cond){
   return cond.match === 'ANY' ? cond.rows.some(test) : cond.rows.every(test);
 }
 
-function visibleRows(o){
-  const st = listState(o.id);
+function visibleRows(o, rows0, key){
+  const st = listState(key || o.id);
   const view = savedViews(o.id).find(v => v.id === st.view);
   const cond = view ? view.filter : st.filter;
-  let rows = (o.rows || []).filter(rec => rowMatches(o, rec, cond));
+  let rows = (rows0 || o.rows || []).filter(rec => rowMatches(o, rec, cond));
   if(st.q){
     const q = st.q.toLowerCase();
     rows = rows.filter(rec => rec.name.toLowerCase().includes(q));
   }
   return rows;
 }
-const activeFilterCount = o => {
-  const st = listState(o.id);
+const activeFilterCount = (o, key) => {
+  const st = listState(key || o.id);
   return st.view === 'all' ? st.filter.rows.length : 0;
 };
 
@@ -2030,7 +2218,17 @@ function setListView(id, v){ listState(id).view = v; render(); }
 function setListGroup(id, g){ listState(id).group = g; render(); }
 function setListQuery(id, q){
   listState(id).q = q;
-  const o = obj(id);
+  /* On an account or project tab the key is object@place, which is not
+     an object -- there is no single card to swap, so redraw and put the
+     caret back where it was. */
+  if(!obj(id)){
+    const el = document.querySelector('.co-tabbar .co-listsearch');
+    const pos = el ? el.selectionStart : null;
+    render();
+    const el2 = document.querySelector('.co-tabbar .co-listsearch');
+    if(el2){ el2.focus(); if(pos != null) el2.setSelectionRange(pos, pos); }
+    return;
+  }
   /* Retype without a full render so the caret stays in the box. */
   const card = document.querySelector('.co-card');
   if(card) card.outerHTML = viewObjects().split('<div class="co-card">')[1]
@@ -2040,7 +2238,7 @@ function clearListFilter(id){ listState(id).filter.rows = []; render(); }
 
 /* The filter is the condition builder, pointed at the list. */
 function openListFilter(id){
-  const o = obj(id), st = listState(id);
+  const o = obj(String(id).split('@')[0]), st = listState(id);
   CB = {root:() => st.filter, render:() => openListFilter(id)};
   showDrawer(
     drawerHead(`Filter ${esc(o.plural.toLowerCase())}`) + `
