@@ -3,405 +3,466 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Manage capacity · Audit log</title>
-
-<!-- Design system, in the order the kit requires: tokens + .sc-* primitives
-     first, then the Rocketlane .rl-* product layer on top. -->
+<title>Team members · Settings</title>
 <link rel="stylesheet" href="ds/styles.css">
-<link rel="stylesheet" href="ds/rocketlane.css">
-
+<!-- the kit's tag palette, for the audit log's date + source chips -->
+<link rel="stylesheet" href="ds/rl/tag.css">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 <style>
-/* ──────────────────────────────────────────────────────────────
-   Manage capacity — Audit log
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans);font-size:14px;color:var(--foreground);background:var(--background);height:100vh;overflow:hidden}
+.shell{display:flex;height:100vh;overflow:hidden}
 
-   The drawer is the product UI. Everything under "Prototype notes"
-   is a review harness and is deliberately styled to read as not-
-   the-product.
+/* Rail */
+.rail{width:48px;background:oklch(0.145 0 0);display:flex;flex-direction:column;align-items:center;padding:10px 0 14px;flex-shrink:0;gap:2px}
+.rail-logo{width:30px;height:30px;border-radius:8px;background:#2563eb;display:grid;place-items:center;margin-bottom:8px;color:#fff;font-weight:700;font-size:13px}
+.rail-i{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:oklch(0.5 0 0);cursor:pointer;border:none;background:transparent}
+.rail-i:hover{background:oklch(0.22 0 0);color:oklch(0.85 0 0)}
+.rail-i.on{background:oklch(0.26 0 0);color:#fff}
+.rail-i svg{width:16px;height:16px}
+.rail-sp{flex:1}
+.rail-av{width:26px;height:26px;border-radius:50%;background:oklch(0.55 0.18 290);color:#fff;font-size:9px;font-weight:600;display:grid;place-items:center;margin-top:6px}
 
-   The kit covers the drawer shell (.rl-drawer-*), the buttons
-   (.rl-btn), the tags (.rl-tag + the 10-hue palette), the avatars
-   (.rl-avatar) and the list page (.acc-page / .acc-table). The two
-   things it does not draw are the drawer's grey header band with an
-   eyebrow above the title, and the two-up segmented tab control the
-   cost rate drawer uses — both are built here under .cap-*.
-   ────────────────────────────────────────────────────────────── */
-:root{
-  /* The product's accent. --primary in the kit is near-black, which is
-     right for buttons, but radios and selected states ship blue. One
-     override block, per the kit's guidance — do not fork the components. */
-  --cap-blue:#0F62FE;
-  --cap-head:oklch(0.975 0 0);     /* drawer header band */
-  --cap-card:oklch(0.975 0 0);     /* the form card inside the drawer */
-  --cap-line:oklch(0.930 0 0);
-  --cap-line-soft:oklch(0.955 0 0);
-}
-html,body{height:100%;}
-body{
-  margin:0;
-  background:var(--background);
-  color:var(--foreground);
-  font-family:var(--font-sans);
-  font-size:14px;
-  -webkit-font-smoothing:antialiased;
-}
-button{font-family:inherit;}
+/* Settings sidebar */
+.sb{width:300px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sb-hd{padding:18px 20px 12px}
+.sb-ttl{font-size:21px;font-weight:600;letter-spacing:-0.02em}
+.sb-s{margin:0 20px 10px}
+.sb-s input{width:100%;height:36px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--background);font-family:inherit;font-size:13.5px;outline:none;color:var(--foreground)}
+.sb-s input:focus{border-color:var(--ring)}
+.sb-nav{flex:1;overflow-y:auto;padding:4px 12px 16px}
+.grp{font-size:12px;font-weight:600;color:var(--muted-foreground);padding:14px 8px 5px}
+.ni{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;cursor:pointer;color:var(--foreground);font-size:13.5px;text-decoration:none}
+.ni:hover{background:var(--muted)}
+.ni.on{background:#EEF0FF;font-weight:500}
+.ni.sub{padding-left:22px}
+.ni-ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;flex-shrink:0;color:#fff}
+.ni-ic svg{width:12px;height:12px}
+.ni-ar{margin-left:auto;color:var(--muted-foreground);display:none}
+.ni.on .ni-ar{display:block}
+.ni-ar svg{width:14px;height:14px}
 
-/* colors_and_type gives every h2 a prose underline; .rl-drawer-title is an
-   h2 and never resets it, so the kit drawer draws a stray rule under the
-   name. Reset it locally. */
-.rl-drawer-title{border-bottom:0;padding-bottom:0;}
+/* Main */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.pg-hd{padding:20px 26px 0;flex-shrink:0}
+.pg-ttl{display:flex;align-items:center;gap:9px;font-size:21px;font-weight:600;letter-spacing:-0.02em}
+.pg-ttl svg{width:19px;height:19px;color:var(--muted-foreground)}
+.body{flex:1;overflow:auto;padding:16px 26px 26px}
 
-/* ── Page shell ───────────────────────────────────────────────── */
-.cap-wrap{max-width:1180px;margin:0 auto;padding:0 0 64px;}
-.cap-page-head{padding:26px 24px 14px;border-bottom:1px solid var(--cap-line);}
-.cap-page-title{margin:0;font-size:20px;font-weight:600;letter-spacing:-0.01em;border-bottom:0;padding-bottom:0;}
-.cap-page-sub{margin:4px 0 0;font-size:13px;color:var(--muted-foreground);}
+/* License cards */
+.lic{display:grid;grid-template-columns:1fr 1.25fr 1fr;border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:18px}
+.lc{padding:14px 18px;border-right:1px solid var(--border)}
+.lc:last-child{border-right:none;padding:0}
+.lc-lb{font-size:13px;color:var(--muted-foreground)}
+.lc-n{font-size:21px;font-weight:600;margin-top:4px}
+.lc-cap{font-size:12px;color:var(--muted-foreground);margin-top:22px}
+.lc-row{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--border)}
+.lc-row:last-child{border-bottom:none}
+.lc-row b{font-size:15px;font-weight:600}
+.lc-top{display:flex;align-items:baseline;justify-content:space-between}
+.lc-top b{font-size:21px;font-weight:600}
 
-.acc-table tbody td{height:48px;}
-.cap-dots{
-  width:26px;height:26px;border-radius:var(--radius-md);border:0;background:transparent;
-  color:var(--muted-foreground);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
-}
-.cap-dots:hover{background:oklch(0.93 0 0);color:var(--foreground);}
-.cap-mono{font-variant-numeric:tabular-nums;}
+/* Tabs + actions */
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.tabs{display:flex;gap:2px;background:var(--muted);border-radius:var(--radius-md);padding:3px}
+.tb{padding:5px 12px;border:none;background:transparent;border-radius:6px;font-family:inherit;font-size:13.5px;color:var(--muted-foreground);cursor:pointer}
+.tb.on{background:var(--background);color:#2563eb;font-weight:500;box-shadow:var(--shadow-sm)}
+.ic-btn{width:32px;height:32px;border:none;background:transparent;border-radius:7px;cursor:pointer;color:var(--muted-foreground);display:grid;place-items:center}
+.ic-btn:hover{background:var(--muted)}
+.ic-btn svg{width:16px;height:16px}
 
-/* ── Drawer ───────────────────────────────────────────────────── */
-.cap-drawer-root{display:none;}
-.cap-drawer-root.open{display:flex;}
-.rl-drawer-panel.cap-panel{width:560px;}
+/* Table */
+.tw{border:1px solid var(--border);border-radius:var(--radius-lg);overflow:visible}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:13px;font-weight:500;color:var(--foreground);padding:11px 14px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);white-space:nowrap}
+th:last-child{border-right:none}
+td{padding:9px 14px;border-bottom:1px solid var(--border);font-size:13.5px;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:color-mix(in oklab,var(--muted) 45%,transparent)}
+.who{display:flex;align-items:center;gap:9px}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:600;color:#fff;flex-shrink:0;background:#F87171}
+.muted{color:var(--muted-foreground)}
+.rchip{display:inline-block;padding:3px 9px;border-radius:6px;font-size:12.5px;font-weight:500}
+.cb{width:17px;height:17px;border:1.5px solid var(--border-strong);border-radius:4px;background:var(--background);cursor:pointer;display:grid;place-items:center;padding:0}
+.cb.on{background:#2563eb;border-color:#2563eb}
+.cb svg{width:11px;height:11px;color:#fff;display:none}
+.cb.on svg{display:block}
+.w-cb{width:160px}
+.w-act{width:46px}
+.dots{width:28px;height:28px;border:none;background:transparent;border-radius:6px;cursor:pointer;color:var(--muted-foreground);display:grid;place-items:center}
+.dots:hover{background:var(--muted)}
+.dots svg{width:15px;height:15px}
+.cert-dot{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#C2410C;margin-left:7px}
+.cert-dot svg{width:11px;height:11px}
 
-.cap-head{
-  background:var(--cap-head);
-  border-bottom:1px solid var(--cap-line);
-  padding:16px 20px 18px;
-  display:flex;align-items:flex-start;gap:12px;flex-shrink:0;
-}
-.cap-head-titles{flex:1;min-width:0;}
-.cap-eyebrow{font-size:13px;color:var(--muted-foreground);line-height:1.3;}
-.cap-name{margin:2px 0 0;font-size:21px;font-weight:600;letter-spacing:-0.015em;line-height:1.25;}
+/* Row menu */
+.menu{position:fixed;z-index:1200;background:var(--popover);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:6px;min-width:210px;display:none}
+.menu.on{display:block}
+.mi{display:flex;align-items:center;gap:9px;width:100%;padding:9px 11px;border:none;background:transparent;border-radius:7px;font-family:inherit;font-size:14px;color:var(--foreground);cursor:pointer;text-align:left}
+.mi:hover{background:var(--muted)}
+.mi svg{width:15px;height:15px;color:var(--muted-foreground)}
+.mi.danger{color:var(--destructive)}
+.mi.danger svg{color:var(--destructive)}
+.msep{height:1px;background:var(--border);margin:5px 0}
 
-.cap-body{flex:1;min-height:0;overflow-y:auto;padding:18px 20px 24px;}
+/* Drawer */
+.ovl{position:fixed;inset:0;background:rgb(0 0 0 / .35);opacity:0;pointer-events:none;transition:opacity .22s;z-index:900}
+.ovl.on{opacity:1;pointer-events:auto}
+.dr{position:fixed;top:0;right:0;bottom:0;width:620px;max-width:95vw;background:var(--background);border-left:1px solid var(--border);box-shadow:var(--shadow-2xl);transform:translateX(100%);transition:transform .26s cubic-bezier(.4,0,.2,1);z-index:901;display:flex;flex-direction:column}
+.dr.on{transform:translateX(0)}
+.dr-hd{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid var(--border);flex-shrink:0}
+.dr-av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;color:#fff;background:#F87171;flex-shrink:0}
+.dr-ttl{font-size:16px;font-weight:600;letter-spacing:-0.01em}
+.dr-sub{font-size:13px;color:var(--muted-foreground)}
+.dr-bd{flex:1;overflow-y:auto;padding:18px 22px}
+.dr-ft{display:flex;justify-content:flex-end;gap:10px;padding:14px 22px;border-top:1px solid var(--border);flex-shrink:0}
+.sec-lb{font-size:12px;font-weight:600;color:var(--muted-foreground);text-transform:uppercase;letter-spacing:.05em;margin-bottom:9px}
 
-/* ── Set-capacity card ────────────────────────────────────────── */
-.cap-card{
-  background:var(--cap-card);
-  border-radius:var(--radius-lg);
-  padding:18px 16px 16px;
-}
-.cap-modes{display:flex;align-items:center;gap:34px;margin-bottom:24px;}
-.cap-mode{display:inline-flex;align-items:center;gap:9px;font-size:14px;cursor:pointer;user-select:none;}
-/* the product paints the chosen radio blue, not --primary */
-.cap-mode .sc-radio{width:17px;height:17px;border-color:oklch(0.80 0 0);}
-.cap-mode .sc-radio.sc-radio--on{border-color:var(--cap-blue);border-width:1.5px;}
-.cap-mode .sc-radio.sc-radio--on::after{background:var(--cap-blue);inset:3px;}
 
-.cap-field{margin-bottom:18px;}
-.cap-label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;}
-.cap-req{color:oklch(0.60 0.21 25);margin-right:1px;}
-.cap-control{
-  width:100%;height:38px;padding:0 11px;
-  background:var(--background);
-  border:1px solid var(--cap-line);
-  border-radius:var(--radius-md);
-  font:inherit;font-size:14px;color:var(--foreground);outline:0;
-}
-.cap-control:focus{border-color:var(--cap-blue);box-shadow:0 0 0 3px color-mix(in oklab,var(--cap-blue) 16%,transparent);}
-.cap-control:disabled{color:var(--muted-foreground);background:oklch(0.97 0 0);cursor:not-allowed;}
-select.cap-control{
-  appearance:none;cursor:pointer;padding-right:34px;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23525252' stroke-width='2' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:right 11px center;
-}
-.cap-dates{display:none;gap:10px;margin-top:10px;}
-.cap-dates.show{display:flex;}
-.cap-dates > div{flex:1;min-width:0;}
-.cap-dates .cap-label{font-weight:500;color:var(--muted-foreground);font-size:12px;}
-.cap-hint{font-size:12px;color:var(--muted-foreground);margin-top:6px;}
-.cap-err{font-size:12px;color:var(--destructive);margin-top:8px;display:none;}
-.cap-err.show{display:block;}
-.cap-card-actions{display:flex;justify-content:flex-end;margin-top:4px;}
+/* ══ Manage capacity drawer ══════════════════════════════════════
+   The drawer's own type scale is larger than the table behind it,
+   matching the shipping Manage cost rate / Manage capacity sheets. */
+.dr-head{background:#F7F7F8;border-bottom:1px solid var(--border);padding:17px 24px 19px;display:flex;align-items:flex-start;gap:12px;flex-shrink:0}
+.dr-eyebrow{font-size:15px;color:var(--muted-foreground);line-height:1.3}
+.dr-name{font-size:24px;font-weight:600;letter-spacing:-0.02em;line-height:1.25;margin-top:3px}
+.dr-x{width:30px;height:30px;border:none;background:transparent;border-radius:7px;cursor:pointer;color:var(--muted-foreground);display:grid;place-items:center;flex-shrink:0;margin:-2px -6px 0 0}
+.dr-x:hover{background:oklch(0.93 0 0);color:var(--foreground)}
+.dr-x svg{width:19px;height:19px}
+.cap-body{flex:1;overflow-y:auto;padding:20px 24px 28px}
 
-/* ── Segmented tabs — the control the cost rate drawer uses ───── */
-.cap-seg{
-  display:grid;grid-template-columns:1fr 1fr;
-  margin:22px 0 0;
-  border:1px solid var(--cap-line);
-  border-radius:3px;
-  overflow:hidden;
-}
-.cap-seg-tab{
-  height:42px;border:0;background:var(--background);
-  font-size:15px;color:var(--foreground);cursor:pointer;
-  transition:background 120ms ease,color 120ms ease;
-}
-.cap-seg-tab + .cap-seg-tab{border-left:1px solid var(--cap-line);}
-.cap-seg-tab:hover:not(.active){background:oklch(0.97 0 0);}
-.cap-seg-tab.active{background:var(--primary);color:var(--primary-foreground);}
+/* Set-capacity card */
+.cap-card{background:#F7F7F8;border-radius:10px;padding:20px 20px 18px}
+.cap-modes{display:flex;align-items:center;gap:36px;margin-bottom:26px}
+.cap-mode{display:inline-flex;align-items:center;gap:10px;font-size:15px;cursor:pointer;user-select:none}
+.cap-radio{width:18px;height:18px;border:1.5px solid oklch(0.80 0 0);border-radius:50%;background:#fff;padding:0;cursor:pointer;position:relative;flex-shrink:0}
+.cap-radio.on{border-color:#0F62FE}
+.cap-radio.on::after{content:"";position:absolute;inset:3px;border-radius:50%;background:#0F62FE}
+.cap-field{margin-bottom:20px}
+.cap-field:last-of-type{margin-bottom:16px}
+.cap-lb{display:block;font-size:14px;font-weight:600;margin-bottom:8px}
+.cap-rq{color:#DA1E28;margin-right:2px}
+.cap-ctl{width:100%;height:44px;padding:0 13px;background:#fff;border:1px solid #E3E3E6;border-radius:6px;font-family:inherit;font-size:15px;color:var(--foreground);outline:none}
+.cap-ctl:focus{border-color:#0F62FE;box-shadow:0 0 0 3px rgb(15 98 254 / .15)}
+.cap-ctl:disabled{color:var(--muted-foreground);background:#F2F2F4;cursor:not-allowed}
+select.cap-ctl{appearance:none;cursor:pointer;padding-right:36px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%23525252' stroke-width='2' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 13px center}
+.cap-dates{display:none;gap:12px;margin-top:12px}
+.cap-dates.on{display:flex}
+.cap-dates>div{flex:1;min-width:0}
+.cap-dates .cap-lb{font-size:13px;font-weight:500;color:var(--muted-foreground)}
+.cap-hint{font-size:13px;color:var(--muted-foreground);margin-top:8px}
+.cap-err{font-size:13px;color:var(--destructive);margin-top:10px;display:none}
+.cap-err.on{display:block}
+.cap-act{display:flex;justify-content:flex-end}
+.cap-set{height:40px;padding:0 18px;border:none;border-radius:7px;background:var(--primary);color:var(--primary-foreground);font-family:inherit;font-size:15px;font-weight:500;cursor:pointer}
+.cap-set:hover{background:oklch(0.27 0 0)}
 
-.cap-panel-body{margin-top:18px;}
-.cap-panel-body[hidden]{display:none;}
+/* Segmented tabs — the control the Manage cost rate drawer uses */
+.cap-seg{display:grid;grid-template-columns:1fr 1fr;margin-top:26px;border:1px solid #E3E3E6;border-radius:3px;overflow:hidden}
+.cap-seg-tab{height:52px;border:none;background:#fff;font-family:inherit;font-size:16px;color:var(--foreground);cursor:pointer;transition:background .12s,color .12s}
+.cap-seg-tab+.cap-seg-tab{border-left:1px solid #E3E3E6}
+.cap-seg-tab:hover:not(.on){background:#FAFAFA}
+.cap-seg-tab.on{background:var(--primary);color:var(--primary-foreground)}
+.cap-pane{margin-top:20px}
+.cap-pane[hidden]{display:none}
 
-/* ── Tables inside the drawer ─────────────────────────────────── */
-.cap-tbl{width:100%;border-collapse:collapse;font-size:14px;}
-.cap-tbl th{
-  text-align:left;font-size:13px;font-weight:600;color:var(--muted-foreground);
-  padding:0 14px 10px;border-bottom:1px solid var(--cap-line);white-space:nowrap;
-}
-.cap-tbl th + th{border-left:1px solid var(--cap-line-soft);}
-.cap-tbl th:first-child{padding-left:0;}
-.cap-tbl td{
-  padding:12px 14px;border-bottom:1px solid var(--cap-line-soft);vertical-align:top;
-}
-.cap-tbl td:first-child{padding-left:0;}
-.cap-tbl tbody tr:last-child td{border-bottom:0;}
-.cap-tbl .col-when{white-space:nowrap;color:var(--foreground);}
-.cap-tbl .col-who{white-space:nowrap;}
+/* Drawer tables — override the page-level bare th/td rules */
+.cap-tbl{width:100%;border-collapse:collapse}
+.cap-tbl th{text-align:left;font-size:15px;font-weight:600;color:var(--muted-foreground);
+  padding:0 16px 12px;border-bottom:1px solid var(--border);border-right:none;white-space:nowrap}
+.cap-tbl th+th{border-left:1px solid var(--border)}
+.cap-tbl th:first-child{padding-left:0}
+.cap-tbl td{padding:15px 16px;border-bottom:1px solid oklch(0.955 0 0);font-size:15px;vertical-align:top}
+.cap-tbl td:first-child{padding-left:0}
+.cap-tbl tbody tr:last-child td{border-bottom:none}
+.cap-tbl tbody tr:hover td{background:transparent}
+.cap-when,.cap-whocol{white-space:nowrap}
+.cap-line{line-height:1.4}
+.cap-sub{margin-top:8px}
+.cap-note{font-size:13px;color:var(--muted-foreground);margin-top:7px;line-height:1.45}
+.cap-who{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cap-av{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:8px;font-weight:700;color:#fff;flex-shrink:0}
+.cap-av.off{opacity:.55}
+.cap-num{font-variant-numeric:tabular-nums}
 
-.cap-line{line-height:1.4;}
-.cap-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;}
-.cap-note{font-size:12px;color:var(--muted-foreground);margin-top:5px;line-height:1.4;}
-.cap-case{
-  display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:3px;
-  background:oklch(0.94 0 0);color:var(--muted-foreground);
-  font-family:var(--font-mono);font-size:10px;letter-spacing:0.02em;
-  margin-right:7px;vertical-align:1px;
-}
-.cap-case[hidden]{display:none;}
-.cap-who{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}
-
-.cap-empty{padding:28px 0;text-align:center;font-size:13px;color:var(--muted-foreground);}
-
-/* ── Toast ────────────────────────────────────────────────────── */
-.cap-toast{
-  position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);
-  background:oklch(0.20 0 0);color:#fff;
-  padding:10px 16px;border-radius:var(--radius-md);
-  font-size:13px;box-shadow:0 8px 24px -6px oklch(0 0 0/0.35);
-  opacity:0;pointer-events:none;transition:opacity 160ms ease,transform 160ms ease;
-  z-index:200;
-}
-.cap-toast.show{opacity:1;transform:translate(-50%,0);}
-
-/* ── Prototype notes — review harness, not product UI ─────────── */
-.cap-notes{
-  margin:30px 24px 0;
-  border:1px dashed oklch(0.84 0 0);
-  border-radius:var(--radius-lg);
-  background:oklch(0.985 0 0);
-  padding:18px 20px 20px;
-}
-.cap-notes h3{
-  margin:0 0 2px;font-size:12px;font-weight:700;letter-spacing:0.07em;
-  text-transform:uppercase;color:var(--muted-foreground);
-  border-bottom:0;padding-bottom:0;
-}
-.cap-notes .lede{font-size:12.5px;color:var(--muted-foreground);margin:0 0 16px;}
-.cap-notes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));gap:18px 26px;}
-.cap-notes h4{
-  margin:0 0 7px;font-size:12px;font-weight:600;color:var(--foreground);
-  border-bottom:0;padding-bottom:0;
-}
-.cap-notes ul{margin:0;padding-left:16px;}
-.cap-notes li{font-size:12.5px;line-height:1.55;color:var(--muted-foreground);margin-bottom:5px;}
-.cap-notes li b{color:var(--foreground);font-weight:600;}
-.cap-notes code{
-  font-family:var(--font-mono);font-size:11.5px;
-  background:oklch(0.94 0 0);padding:1px 4px;border-radius:3px;color:var(--foreground);
-}
-.cap-notes-bar{
-  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-  margin-top:16px;padding-top:14px;border-top:1px dashed oklch(0.88 0 0);
-}
-.cap-toggle{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;user-select:none;}
-.cap-toggle .sc-switch--on{background:var(--cap-blue);}
+/* Toast */
+.cap-toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,12px);background:oklch(0.20 0 0);color:#fff;
+  padding:11px 18px;border-radius:8px;font-size:14px;box-shadow:0 10px 28px -8px rgb(0 0 0 / .4);
+  opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:1300}
+.cap-toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
-
 <body>
 
-<div class="cap-wrap">
-  <div class="acc-page">
+<div class="shell">
+  <nav class="rail">
+    <div class="rail-logo">A</div>
+    <button class="rail-i"><i data-lucide="search"></i></button>
+    <button class="rail-i"><i data-lucide="bell"></i></button>
+    <button class="rail-i on"><i data-lucide="house"></i></button>
+    <button class="rail-i"><i data-lucide="image"></i></button>
+    <button class="rail-i"><i data-lucide="calendar"></i></button>
+    <button class="rail-i"><i data-lucide="clipboard-check"></i></button>
+    <button class="rail-i"><i data-lucide="list-checks"></i></button>
+    <button class="rail-i"><i data-lucide="users"></i></button>
+    <button class="rail-i"><i data-lucide="layout-grid"></i></button>
+    <button class="rail-i"><i data-lucide="sparkles"></i></button>
+    <div class="rail-sp"></div>
+    <div class="rail-av">VS</div>
+  </nav>
 
-    <div class="cap-page-head">
-      <h1 class="cap-page-title">Team members</h1>
-      <p class="cap-page-sub">Open the <b>⋯</b> menu on any row and choose <b>Manage capacity</b>.</p>
+  <aside class="sb">
+    <div class="sb-hd"><div class="sb-ttl">Settings</div></div>
+    <div class="sb-s"><input type="text" placeholder="Search"></div>
+    <nav class="sb-nav" id="sb-nav"></nav>
+  </aside>
+
+  <div class="main">
+    <div class="pg-hd">
+      <div class="pg-ttl"><i data-lucide="users"></i>Team members</div>
     </div>
 
-    <div class="acc-table-wrap" style="overflow:visible;">
-      <table class="acc-table" style="width:100%;">
-        <thead>
-          <tr>
-            <th class="col-name"><span class="th-inner">Name</span></th>
-            <th>Role</th>
-            <th>Weekly capacity</th>
-            <th>Mode</th>
-            <th>Team</th>
-            <th style="width:56px;"></th>
-          </tr>
-        </thead>
-        <tbody id="people-tbody"></tbody>
+    <div class="body">
+      <!-- Licence summary -->
+      <div class="lic">
+        <div class="lc">
+          <div class="lc-lb">Total licenses</div>
+          <div class="lc-n">300</div>
+          <div class="lc-cap">Number of licenses purchased, including add-ons.</div>
+        </div>
+        <div class="lc">
+          <div class="lc-top"><span class="lc-lb">Available user licenses</span><b>209</b></div>
+          <div class="lc-cap" style="margin-top:12px">New licenses will be purchased only when the available licenses are exceeded.</div>
+        </div>
+        <div class="lc">
+          <div class="lc-row"><span class="lc-lb">Used by Acme</span><b>47</b></div>
+          <div class="lc-row"><span class="lc-lb">Used by Partners</span><b>31</b></div>
+          <div class="lc-row"><span class="lc-lb">Used by client partners</span><b>13</b></div>
+        </div>
+      </div>
+
+      <!-- Tabs + actions -->
+      <div class="bar">
+        <div class="tabs">
+          <button class="tb on">Active (458)</button>
+          <button class="tb">Invited (96)</button>
+          <button class="tb">Deactivated (79)</button>
+        </div>
+        <button class="sc-btn sc-btn--outline sc-btn--size-sm" style="height:32px">Filter</button>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:4px">
+          <button class="ic-btn"><i data-lucide="search"></i></button>
+          <button class="ic-btn"><i data-lucide="upload"></i></button>
+          <button class="sc-btn sc-btn--default sc-btn--size-sm" style="height:34px;margin-left:6px">
+            Invite members
+            <i data-lucide="plus" style="width:14px;height:14px"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Team member (458) <i data-lucide="arrow-up" style="width:12px;height:12px;vertical-align:-1px"></i></th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Permission</th>
+              <th class="w-cb">Record meetings for AI</th>
+              <th class="w-cb">Record</th>
+              <th class="w-act"></th>
+            </tr>
+          </thead>
+          <tbody id="tb"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row menu -->
+<div class="menu" id="menu">
+  <button class="mi" onclick="closeMenu()"><i data-lucide="eye"></i>View Details</button>
+  <button class="mi" onclick="closeMenu()"><i data-lucide="banknote"></i>Manage cost rate</button>
+  <button class="mi" onclick="openDrawer()"><i data-lucide="clock"></i>Manage capacity</button>
+  <div class="msep"></div>
+  <button class="mi danger" onclick="closeMenu()"><i data-lucide="user-x"></i>Deactivate</button>
+</div>
+
+<!-- Manage capacity drawer -->
+<div class="ovl" id="ovl" onclick="closeDrawer()"></div>
+<aside class="dr" id="dr" role="dialog" aria-modal="true" aria-labelledby="d-name">
+  <div class="dr-head">
+    <div style="flex:1;min-width:0">
+      <div class="dr-eyebrow">Manage capacity</div>
+      <div class="dr-name" id="d-name">—</div>
+    </div>
+    <button class="dr-x" onclick="closeDrawer()" aria-label="Close"><i data-lucide="x"></i></button>
+  </div>
+
+  <div class="cap-body">
+
+    <div class="cap-card">
+      <div class="cap-modes">
+        <label class="cap-mode" data-mode="default">
+          <button class="cap-radio" type="button" role="radio" aria-checked="false"></button>
+          <span>Set to default team capacity</span>
+        </label>
+        <label class="cap-mode" data-mode="custom">
+          <button class="cap-radio" type="button" role="radio" aria-checked="true"></button>
+          <span>Custom</span>
+        </label>
+      </div>
+
+      <div class="cap-field">
+        <label class="cap-lb" for="cap-hours"><span class="cap-rq">*</span>Weekly capacity</label>
+        <input class="cap-ctl cap-num" id="cap-hours" type="text" value="40h 00m" autocomplete="off">
+        <div class="cap-hint" id="cap-hours-hint" hidden>Follows the team default. Later changes to the team value will apply to this member.</div>
+      </div>
+
+      <div class="cap-field">
+        <label class="cap-lb" for="cap-eff"><span class="cap-rq">*</span>Effective date</label>
+        <select class="cap-ctl" id="cap-eff">
+          <option value="today">From today</option>
+          <option value="specific">From a specific date</option>
+          <option value="range">For a date range</option>
+        </select>
+
+        <div class="cap-dates" id="cap-d-specific">
+          <div><label class="cap-lb" for="cap-from">Effective from</label>
+            <input class="cap-ctl" id="cap-from" type="date"></div>
+        </div>
+        <div class="cap-dates" id="cap-d-range">
+          <div><label class="cap-lb" for="cap-start">From</label>
+            <input class="cap-ctl" id="cap-start" type="date"></div>
+          <div><label class="cap-lb" for="cap-end">To</label>
+            <input class="cap-ctl" id="cap-end" type="date"></div>
+        </div>
+
+        <div class="cap-err" id="cap-err"></div>
+      </div>
+
+      <div class="cap-act"><button class="cap-set" id="cap-save">Set capacity</button></div>
+    </div>
+
+    <div class="cap-seg" role="tablist">
+      <button class="cap-seg-tab on" role="tab" data-pane="history" aria-selected="true">Capacity history</button>
+      <button class="cap-seg-tab"    role="tab" data-pane="audit"   aria-selected="false">Audit log</button>
+    </div>
+
+    <div class="cap-pane" id="pane-history" role="tabpanel">
+      <table class="cap-tbl">
+        <thead><tr><th>Weekly capacity</th><th>Mode</th><th>Effective dates</th></tr></thead>
+        <tbody id="hist-tb"></tbody>
       </table>
     </div>
+
+    <div class="cap-pane" id="pane-audit" role="tabpanel" hidden>
+      <table class="cap-tbl">
+        <thead><tr><th>Capacity updates</th><th class="cap-when">Updated on</th><th class="cap-whocol">Updated by</th></tr></thead>
+        <tbody id="audit-tb"></tbody>
+      </table>
+    </div>
+
   </div>
-
-  <!-- ══ Prototype notes — review harness, not part of the product UI ══ -->
-  <section class="cap-notes">
-    <h3>Prototype notes</h3>
-    <p class="lede">Not part of the product UI. What this build decides, and where it departs from the current drawer.</p>
-
-    <div class="cap-notes-grid">
-      <div>
-        <h4>What changed in the drawer</h4>
-        <ul>
-          <li>The plain <b>Capacity history</b> heading becomes the two-up segmented control the cost rate drawer already uses: <b>Capacity history</b> · <b>Audit log</b>.</li>
-          <li>Audit columns match the doc: <b>Capacity updates</b> · <b>Updated on</b> · <b>Updated by</b>.</li>
-          <li>The effective-date dropdown gains <b>From a specific date</b> and <b>For a date range</b>, so every logged combination can actually be produced here.</li>
-        </ul>
-      </div>
-
-      <div>
-        <h4>Both UI notes from the doc, applied</h4>
-        <ul>
-          <li>Backdating is <b>amber, not red</b> — red reads as an error, and a backdated change is valid. Scheduled is blue, a date range is neutral grey.</li>
-          <li><b>Updated on</b> shows the year whenever it is not the current year — <code>04 Dec</code> for 2026, <code>20 Nov 2025</code> before that.</li>
-        </ul>
-      </div>
-
-      <div>
-        <h4>Cases that write no row</h4>
-        <ul>
-          <li><b>16 · No-op save.</b> Same mode, hours and date — try it: the drawer toasts and adds nothing.</li>
-          <li><b>17 · A scheduled change starting.</b> Nobody did it and the original row already says it. Only the <b>Current</b> tag in Capacity history moves.</li>
-          <li><b>18 · Time off and holidays.</b> They change availability, not the capacity setting.</li>
-        </ul>
-      </div>
-
-      <div>
-        <h4>Assumptions on the open questions</h4>
-        <ul>
-          <li><b>14 · Overlap.</b> A new value <b>stops at the next recorded change</b> rather than wiping it — somebody scheduled that deliberately. It wins everywhere inside its own window, and the log names every row it replaced, shortened or stopped for. Flip this to "replace everything after" and only <code>resolveWindow()</code> changes.</li>
-          <li><b>10 · Team default.</b> Assumed per team, so a team move changes the resolved default and is logged.</li>
-          <li><b>13 · Scheduled changes</b> are assumed editable and removable before they start.</li>
-          <li><b>12 · Sources</b> seeded as App, API, Bulk update, Team settings, Team move and an HRIS sync.</li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="cap-notes-bar">
-      <label class="cap-toggle" id="caseref-toggle">
-        <button class="sc-switch" id="caseref-switch" type="button" role="switch" aria-checked="false"><span class="sc-switch-thumb"></span></button>
-        Show doc case refs on each audit row
-      </label>
-      <span style="font-size:12px;color:var(--muted-foreground);">Seeded rows are illustrative. Changes you make in the drawer are real and update both tables, but nothing persists on reload.</span>
-    </div>
-  </section>
-</div>
-
-<!-- ══ Drawer ══════════════════════════════════════════════════ -->
-<div class="rl-drawer-root side-right cap-drawer-root" id="drawer-root" role="dialog" aria-modal="true" aria-labelledby="cap-name">
-  <div class="rl-drawer-scrim" id="drawer-scrim"></div>
-  <div class="rl-drawer-panel cap-panel">
-
-    <div class="cap-head">
-      <div class="cap-head-titles">
-        <div class="cap-eyebrow">Manage capacity</div>
-        <h2 class="rl-drawer-title cap-name" id="cap-name">—</h2>
-      </div>
-      <button class="rl-drawer-close" id="drawer-close" aria-label="Close">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </div>
-
-    <div class="cap-body">
-
-      <!-- Set-capacity card -->
-      <div class="cap-card">
-        <div class="cap-modes" id="cap-modes">
-          <label class="cap-mode" data-mode="default">
-            <button class="sc-radio" type="button" role="radio" aria-checked="false"></button>
-            <span>Set to default team capacity</span>
-          </label>
-          <label class="cap-mode" data-mode="custom">
-            <button class="sc-radio" type="button" role="radio" aria-checked="true"></button>
-            <span>Custom</span>
-          </label>
-        </div>
-
-        <div class="cap-field">
-          <label class="cap-label" for="cap-hours"><span class="cap-req">*</span>Weekly capacity</label>
-          <input class="cap-control cap-mono" id="cap-hours" type="text" value="40h 00m" autocomplete="off">
-          <div class="cap-hint" id="cap-hours-hint" hidden>Follows the team default. Later changes to the team value will apply to this member.</div>
-        </div>
-
-        <div class="cap-field">
-          <label class="cap-label" for="cap-eff"><span class="cap-req">*</span>Effective date</label>
-          <select class="cap-control" id="cap-eff">
-            <option value="today">From today</option>
-            <option value="specific">From a specific date</option>
-            <option value="range">For a date range</option>
-          </select>
-
-          <div class="cap-dates" id="cap-dates-specific">
-            <div>
-              <label class="cap-label" for="cap-from">Effective from</label>
-              <input class="cap-control" id="cap-from" type="date">
-            </div>
-          </div>
-
-          <div class="cap-dates" id="cap-dates-range">
-            <div>
-              <label class="cap-label" for="cap-start">From</label>
-              <input class="cap-control" id="cap-start" type="date">
-            </div>
-            <div>
-              <label class="cap-label" for="cap-end">To</label>
-              <input class="cap-control" id="cap-end" type="date">
-            </div>
-          </div>
-
-          <div class="cap-err" id="cap-err"></div>
-        </div>
-
-        <div class="cap-card-actions">
-          <button class="rl-btn v-primary sz-lg" id="cap-set">Set capacity</button>
-        </div>
-      </div>
-
-      <!-- Segmented tabs -->
-      <div class="cap-seg" role="tablist">
-        <button class="cap-seg-tab active" role="tab" data-panel="history" aria-selected="true">Capacity history</button>
-        <button class="cap-seg-tab" role="tab" data-panel="audit" aria-selected="false">Audit log</button>
-      </div>
-
-      <!-- Capacity history -->
-      <div class="cap-panel-body" id="panel-history" role="tabpanel">
-        <table class="cap-tbl">
-          <thead>
-            <tr><th>Weekly capacity</th><th>Mode</th><th>Effective dates</th></tr>
-          </thead>
-          <tbody id="history-tbody"></tbody>
-        </table>
-      </div>
-
-      <!-- Audit log -->
-      <div class="cap-panel-body" id="panel-audit" role="tabpanel" hidden>
-        <table class="cap-tbl">
-          <thead>
-            <tr><th>Capacity updates</th><th class="col-when">Updated on</th><th class="col-who">Updated by</th></tr>
-          </thead>
-          <tbody id="audit-tbody"></tbody>
-        </table>
-      </div>
-
-    </div>
-  </div>
-</div>
+</aside>
 
 <div class="cap-toast" id="toast"></div>
 
 <script>
-(function(){
-'use strict';
+
+/* Settings nav, rendered from data to keep the markup short */
+const NAV = [
+  ['', [
+    ['New customer portal','monitor','#3b82f6',0],
+    ['Customer portal invite configuration','user-plus','#8b5cf6',1],
+    ['Customer portal theme','palette','#06b6d4',1],
+    ['Embed customer portal','code','#6366f1',1],
+  ]],
+  ['Account', [
+    ['Preferences','settings','#ec4899',0], ['Account addresses','map-pin','#f43f5e',0],
+    ['Holiday calendar','calendar-days','#22c55e',0], ['Out of office','plane','#3b82f6',0],
+    ['Plans & Billing','credit-card','#8b5cf6',0], ['Team members','users','#6366f1',0],
+    ['Skills matrix','grid-3x3','#f59e0b',0], ['Groups','boxes','#14b8a6',0],
+    ['Roles & Placeholders','id-card','#ec4899',0], ['Permissions','lock','#ef4444',0],
+    ['Customer portal configuration','sliders-horizontal','#0ea5e9',0],
+    ['Partners','handshake','#f97316',0], ['Integrations','plug','#64748b',0],
+    ['Vault','shield','#22c55e',0],
+  ]],
+  ['Meeting intelligence', [
+    ['Capture','video','#64748b',0], ['AI Fills','sparkles','#3b82f6',0], ['Meeting signals','activity','#ef4444',0],
+  ]],
+];
+
+document.getElementById('sb-nav').innerHTML = NAV.map(([grp, items]) =>
+  (grp ? `<div class="grp">${grp}</div>` : '') + items.map(([label, icon, color, sub]) => {
+    const on = label === 'Team members';
+    return `<a class="ni${on ? ' on' : ''}${sub ? ' sub' : ''}" href="#">
+      <span class="ni-ic" style="background:${color}"><i data-lucide="${icon}"></i></span>
+      ${label}
+      <span class="ni-ar"><i data-lucide="arrow-right"></i></span>
+    </a>`;
+  }).join('')
+).join('');
+
+const RC = {
+  'Engineer':['#FCE7F3','#9D174D'], 'Finance Team':['#DCFCE7','#166534'],
+  'Assistant Manager':['#F1F5F9','#334155'], 'Account Executive':['#DBEAFE','#1E40AF'],
+  'Implementation Consultant':['#FFE4E6','#9F1239'], 'Customer Success Engineer':['#FEF3C7','#92400E'],
+  'Implementation Manager':['#DBEAFE','#1E40AF'], 'Consultant':['#FCE7F3','#9D174D'],
+  'Project Manager':['#E0E7FF','#3730A3'], 'Solutions Architect':['#CCFBF1','#115E59'],
+  'Network Engineer':['#F1F5F9','#334155'], 'Business Analyst':['#FEF3C7','#92400E'],
+};
+
+/* Members on this account. `since` is the invite date, which gives every
+   audit log a start point (doc case 11). */
+const M = [
+  { n:'Aadhithya K Praveen', e:'aadhithya@rocketlane.com', r:'Implementation Manager', p:'Account Admin', ai:true, rec:false, since:'2023-07-03' },
+  { n:'abhishek reddy L',    e:'abhishek@rocketlane.com',  r:'Account Executive',      p:'Account Admin', ai:true, rec:false, since:'2024-01-22' },
+  { n:'Adithya Gopi',        e:'adithya@rocketlane.com',   r:'Implementation Consultant', p:'Account Admin', ai:true, rec:true,  since:'2024-03-04' },
+  { n:'aishwaryarv',         e:'aishwaryarv@rocketlane.com', r:'Consultant',           p:'Account Admin', ai:true, rec:true,  since:'2024-05-13' },
+  { n:'esswarapandian',      e:'esswara@rocketlane.com',   r:'Solutions Architect',    p:'Account Admin', ai:true, rec:false, since:'2023-09-18', team:'Delivery — AMER', teamDefault:2400 },
+  { n:'heather Pertel',      e:'heather@rocketlane.com',   r:'Project Manager',        p:'Account Admin', ai:true, rec:false, since:'2023-11-06', team:'Delivery — AMER', teamDefault:2400 },
+  { n:'Jhonty Rhodes',       e:'jhonty@rocketlane.com',    r:'Project Manager',        p:'Test Access',   ai:true, rec:false, since:'2024-07-29' },
+  { n:'Pav Michalak',        e:'pav@rocketlane.com',       r:'Network Engineer',       p:'Account Admin', ai:true, rec:false, since:'2024-02-12' },
+  { n:'V K',                 e:'vk@rocketlane.com',        r:'Project Manager',        p:'Account Admin', ai:true, rec:false, since:'2025-01-07' },
+  { n:'vivekananth1 nm',     e:'vivekananth+1@rocketlane.com', r:'Business Analyst',   p:'No financials', ai:true, rec:false, since:'2025-04-21' },
+];
+
+const initials = n => n.trim().split(/\s+/).map(w => w[0]).slice(0,2).join('').toUpperCase();
+let cur = -1;
+
+function render() {
+  document.getElementById('tb').innerHTML = M.map((m, i) => {
+    const [bg, fg] = RC[m.r] || ['#F1F5F9','#334155'];
+    return `<tr>
+      <td><div class="who"><span class="av">${initials(m.n)}</span>${m.n}</div></td>
+      <td class="muted">${m.e}</td>
+      <td><span class="rchip" style="background:${bg};color:${fg}">${m.r}</span></td>
+      <td>${m.p}</td>
+      <td><button class="cb${m.ai ? ' on' : ''}" onclick="flip(${i},'ai')"><i data-lucide="check"></i></button></td>
+      <td><button class="cb${m.rec ? ' on' : ''}" onclick="flip(${i},'rec')"><i data-lucide="check"></i></button></td>
+      <td><button class="dots" onclick="openMenu(event,${i})"><i data-lucide="ellipsis-vertical"></i></button></td>
+    </tr>`;
+  }).join('');
+  lucide.createIcons();
+}
+function flip(i, k) { M[i][k] = !M[i][k]; render(); }
+
+/* Row menu */
+function openMenu(e, i) {
+  e.stopPropagation();
+  cur = i;
+  const menu = document.getElementById('menu');
+  const r = e.currentTarget.getBoundingClientRect();
+  menu.classList.add('on');
+  const h = menu.offsetHeight;
+  // Flip above the button when there is not enough room below
+  menu.style.top = (r.bottom + h + 8 > innerHeight ? r.top - h - 4 : r.bottom + 4) + 'px';
+  menu.style.left = Math.max(8, r.right - 210) + 'px';
+}
+function closeMenu() { document.getElementById('menu').classList.remove('on'); }
+document.addEventListener('click', e => { if (!e.target.closest('#menu')) closeMenu(); });
 
 /* ══════════════════════════════════════════════════════════════
    Dates
@@ -410,28 +471,28 @@ select.cap-control{
    hand back local-midnight values, so a UTC round-trip slides every
    boundary back a day for anyone east of Greenwich.
    ══════════════════════════════════════════════════════════════ */
-const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MON2 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const iso    = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const parseD = v => new Date(v+'T00:00:00');
 const shift  = (v,n) => { const d=parseD(v); d.setDate(d.getDate()+n); return iso(d); };
-const lt     = (a,b) => parseD(a) < parseD(b);
-const gt     = (a,b) => parseD(a) > parseD(b);
-const TODAY  = iso(new Date());
+const lt = (a,b) => parseD(a) < parseD(b);
+const gt = (a,b) => parseD(a) > parseD(b);
+const TODAY = iso(new Date());
 const THIS_YEAR = parseD(TODAY).getFullYear();
 
 /* "01 Sep 2025" — effective dates always carry the year. */
 const full = v => { const d=parseD(v);
-  return String(d.getDate()).padStart(2,'0')+' '+MONTHS[d.getMonth()]+' '+d.getFullYear(); };
+  return String(d.getDate()).padStart(2,'0')+' '+MON2[d.getMonth()]+' '+d.getFullYear(); };
 
-/* "04 Dec", or "20 Nov 2025" once it is not the current year.
-   Doc UI note: backdated changes reach back more than a year, so a
-   bare day-month in the Updated on column stops being readable. */
+/* "04 Dec", or "20 Nov 2025" once it is not the current year. Doc UI
+   note: backdated changes reach back more than a year, so a bare
+   day-month in the Updated on column stops being readable. */
 const stamp = v => { const d=parseD(v);
-  const base = String(d.getDate()).padStart(2,'0')+' '+MONTHS[d.getMonth()];
+  const base = String(d.getDate()).padStart(2,'0')+' '+MON2[d.getMonth()];
   return d.getFullYear() === THIS_YEAR ? base : base+' '+d.getFullYear(); };
 
-/* ── Hours ─────────────────────────────────────────────────────
-   Stored as minutes. Accepts "40h 00m", "37h30", "37.5" and "40". */
+/* Hours are stored as minutes. "40h 00m", "37h30", "37.5" and "40" all parse.
+   0h must read correctly — a sabbatical range is a real case. */
 function parseHours(raw){
   const s = String(raw).trim().toLowerCase();
   if(!s) return null;
@@ -441,11 +502,10 @@ function parseHours(raw){
   if(m) return Math.round(parseFloat(m[1])*60);
   return null;
 }
-/* 0h must read correctly — a sabbatical range is a real case. */
 const fmtHours = mins => Math.floor(mins/60)+'h '+String(mins%60).padStart(2,'0')+'m';
 
 /* ══════════════════════════════════════════════════════════════
-   People
+   People who appear in the Updated by column
    ══════════════════════════════════════════════════════════════ */
 const P = {
   vivek:{n:'vivek shanmugasundaram', i:'VS', c:'#4D6BFE'},
@@ -457,101 +517,84 @@ const P = {
 const ME = P.vivek;
 
 /* ══════════════════════════════════════════════════════════════
-   Members
+   Capacity model
 
    `segments` is the historized capacity: dated, non-overlapping,
-   oldest first, `to === null` meaning open-ended. Resolution at read
-   time is the segment that contains the date; a Default segment
+   oldest first, `to === null` meaning open-ended. A Default segment
    resolves to the team default of the day.
    ══════════════════════════════════════════════════════════════ */
-const members = [
-  {
-    id:'aadhithya', name:'Aadhithya K Praveen', role:'Implementation Manager',
-    initials:'AP', color:'#B91C1C', team:'Delivery — EU', teamDefault:2250,
-    segments:[
-      {from:'2023-07-03', to:'2025-08-31', mode:'default', mins:2400},
-      {from:'2025-09-01', to:'2026-02-08', mode:'custom',  mins:1800},
-      {from:'2026-02-09', to:'2026-05-13', mode:'default', mins:2250},
-      {from:'2026-05-14', to:'2026-11-30', mode:'custom',  mins:1800},
-      {from:'2026-12-01', to:null,         mode:'custom',  mins:2400}
-    ],
-    audit:[
-      {c:'13', line:'Removed scheduled change to 45h 00m',
-       tag:{t:'Was from 01 Jan 2027', tone:'gray'}, on:'2026-12-04', by:ME},
+Object.assign(M[0], {
+  team:'Delivery — EU', teamDefault:2250,
+  segments:[
+    {from:'2023-07-03', to:'2025-08-31', mode:'default', mins:2400},
+    {from:'2025-09-01', to:'2026-02-08', mode:'custom',  mins:1800},
+    {from:'2026-02-09', to:'2026-05-13', mode:'default', mins:2250},
+    {from:'2026-05-14', to:'2026-11-30', mode:'custom',  mins:1800},
+    {from:'2026-12-01', to:null,         mode:'custom',  mins:2400}
+  ],
+  audit:[
+    {c:'13', line:'Removed scheduled change to 45h 00m',
+     tag:{t:'Was from 01 Jan 2027', tone:'gray'}, on:'2026-12-04', by:ME},
 
-      {c:'2',  line:'Updated to 45h 00m',
-       tag:{t:'Scheduled from 01 Jan 2027', tone:'blue'}, on:'2026-12-02', by:ME},
+    {c:'2',  line:'Updated to 45h 00m',
+     tag:{t:'Scheduled from 01 Jan 2027', tone:'blue'}, on:'2026-12-02', by:ME},
 
-      {c:'15', line:'Updated to 20h 00m',
-       tag:{t:'For 15 Dec 2026 to 24 Dec 2026', tone:'gray'},
-       note:'Shortened the range 01 Dec 2026 – 31 Dec 2026', on:'2026-11-30', by:ME},
+    {c:'15', line:'Updated to 20h 00m',
+     tag:{t:'For 15 Dec 2026 to 24 Dec 2026', tone:'gray'},
+     note:'Shortened the range 01 Dec 2026 – 31 Dec 2026', on:'2026-11-30', by:ME},
 
-      {c:'3',  line:'Updated to 40h 00m',
-       tag:{t:'For 01 Dec 2026 to 31 Dec 2026', tone:'gray'}, on:'2026-11-28', by:P.riya},
+    {c:'3',  line:'Updated to 40h 00m',
+     tag:{t:'For 01 Dec 2026 to 31 Dec 2026', tone:'gray'}, on:'2026-11-28', by:P.riya},
 
-      {c:'12', line:'Updated to 37h 30m', on:'2026-10-02', by:null, src:'Workday sync'},
+    {c:'12', line:'Updated to 37h 30m', on:'2026-10-02', by:null, src:'Workday sync'},
 
-      {c:'0h', line:'Updated to 0h 00m',
-       tag:{t:'For 01 Oct 2026 to 31 Oct 2026', tone:'gray'},
-       note:'Sabbatical', on:'2026-09-19', by:P.priya},
+    {c:'0h', line:'Updated to 0h 00m',
+     tag:{t:'For 01 Oct 2026 to 31 Oct 2026', tone:'gray'},
+     note:'Sabbatical', on:'2026-09-19', by:P.priya},
 
-      {c:'14', line:'Updated to 30h 00m',
-       tag:{t:'Backdated to 01 Sep 2026', tone:'amber'},
-       note:'Replaced the change from 01 Oct 2026', on:'2026-08-03', by:ME},
+    {c:'14', line:'Updated to 30h 00m',
+     tag:{t:'Backdated to 01 Sep 2026', tone:'amber'},
+     note:'Replaced the change from 01 Oct 2026', on:'2026-08-03', by:ME},
 
-      {c:'5',  line:'Changed from Default (37h 30m) to Custom (30h 00m)', on:'2026-05-14', by:ME},
+    {c:'5',  line:'Changed from Default (37h 30m) to Custom (30h 00m)', on:'2026-05-14', by:ME},
+    {c:'6',  line:'Changed from Custom to Default (37h 30m)', on:'2026-02-09', by:ME},
 
-      {c:'6',  line:'Changed from Custom to Default (37h 30m)', on:'2026-02-09', by:ME},
+    {c:'8',  line:'Changed from Default (35h 00m) to Custom (30h 00m)',
+     tag:{t:'Backdated to 01 Sep 2025', tone:'amber'}, on:'2025-11-20', by:P.riya},
 
-      {c:'8',  line:'Changed from Default (35h 00m) to Custom (30h 00m)',
-       tag:{t:'Backdated to 01 Sep 2025', tone:'amber'}, on:'2025-11-20', by:P.riya},
+    {c:'1',  line:'Updated to 30h 00m',
+     tag:{t:'Backdated to 01 Sep 2025', tone:'amber'}, on:'2025-11-12', by:ME},
 
-      {c:'1',  line:'Updated to 30h 00m',
-       tag:{t:'Backdated to 01 Sep 2025', tone:'amber'}, on:'2025-11-12', by:ME},
+    {c:'12', line:'Updated to 45h 00m', on:'2025-06-18', by:P.sam, src:'Bulk update'},
 
-      {c:'12', line:'Updated to 45h 00m', on:'2025-06-18', by:P.sam, src:'Bulk update'},
+    {c:'10', line:'Moved to team Delivery — EU',
+     note:'Default team capacity is now 37h 30m', on:'2025-04-01', by:null, src:'Team move'},
 
-      {c:'10', line:'Moved to team Delivery — EU',
-       note:'Default team capacity is now 37h 30m', on:'2025-04-01', by:null, src:'Team move'},
+    {c:'9',  line:'Default team capacity updated to 35h 00m', on:'2025-02-05', by:P.sam, src:'Team settings'},
+    {c:'7',  line:'Changed from Custom (32h 00m) to Default (40h 00m)', on:'2025-01-10', by:P.alex, src:'API'},
+    {c:'',   line:'Updated to 32h 00m', on:'2024-09-02', by:ME},
+    {c:'4',  line:'Changed from Default to Custom (40h 00m)', on:'2024-03-14', by:ME},
+    {c:'11', line:'Set to Default (40h 00m) at invite', on:'2023-07-03', by:ME}
+  ]
+});
 
-      {c:'9',  line:'Default team capacity updated to 35h 00m', on:'2025-02-05', by:P.sam, src:'Team settings'},
-
-      {c:'7',  line:'Changed from Custom (32h 00m) to Default (40h 00m)', on:'2025-01-10', by:P.alex, src:'API'},
-
-      {c:'—',  line:'Updated to 32h 00m', on:'2024-09-02', by:ME},
-
-      {c:'4',  line:'Changed from Default to Custom (40h 00m)', on:'2024-03-14', by:ME},
-
-      {c:'11', line:'Set to Default (40h 00m) at invite', on:'2023-07-03', by:ME}
-    ]
-  },
-  {
-    id:'maya', name:'Maya Iyer', role:'Solutions Consultant',
-    initials:'MI', color:'#0D9488', team:'Delivery — EU', teamDefault:2250,
-    segments:[{from:'2024-02-19', to:null, mode:'default', mins:2250}],
-    audit:[{c:'11', line:'Set to Default (40h 00m) at invite', on:'2024-02-19', by:ME}]
-  },
-  {
-    id:'tomas', name:'Tomás Herrera', role:'Project Manager',
-    initials:'TH', color:'#7C3AED', team:'Delivery — AMER', teamDefault:2400,
-    segments:[
-      {from:'2022-11-07', to:'2026-06-30', mode:'default', mins:2400},
-      {from:'2026-07-01', to:null,         mode:'custom',  mins:1950}
-    ],
-    audit:[
-      {c:'—',  line:'Changed from Default (40h 00m) to Custom (32h 30m)', on:'2026-07-01', by:P.riya},
-      {c:'11', line:'Set to Default (40h 00m) at invite', on:'2022-11-07', by:ME}
-    ]
-  }
-];
+/* Everyone else sits on their team default from their invite date, so
+   every row in the table opens onto a log with a start point (case 11). */
+M.forEach(m => {
+  if(m.segments) return;
+  m.team = m.team || 'Delivery — EU';
+  m.teamDefault = m.teamDefault || 2400;
+  m.segments = [{from:m.since, to:null, mode:'default', mins:m.teamDefault}];
+  m.audit = [{c:'11', line:'Set to Default ('+fmtHours(m.teamDefault)+') at invite', on:m.since, by:ME}];
+});
 
 /* ══════════════════════════════════════════════════════════════
    Segment overlay
 
-   Lay a new segment over the existing ones. Saving never rewrites the
-   past wholesale: it clips, splits or drops only what the new window
-   actually covers, so a date outside the window keeps whatever applied
-   then — and a bounded range lets the previous value resume once it ends.
+   Saving never rewrites the past wholesale: it clips, splits or drops
+   only what the new window actually covers, so a date outside the
+   window keeps whatever applied then — and a bounded range lets the
+   previous value resume once it ends.
 
    Open question 14, answered: an open-ended value STOPS where the next
    already-recorded change takes over, rather than wiping it. A change
@@ -575,17 +618,16 @@ function overlay(segs, add){
   const aFrom = add.from, aTo = add.to;                 // aTo === null → open-ended
 
   segs.forEach(s => {
-    const sEndsBefore  = s.to !== null && lt(s.to, aFrom);
-    const sStartsAfter = aTo !== null && gt(s.from, aTo);
-    if(sEndsBefore || sStartsAfter){ out.push(s); return; }   // no overlap
+    const endsBefore  = s.to !== null && lt(s.to, aFrom);
+    const startsAfter = aTo !== null && gt(s.from, aTo);
+    if(endsBefore || startsAfter){ out.push(s); return; }      // no overlap
 
-    const headVisible = lt(s.from, aFrom);
-    const tailVisible = aTo !== null && (s.to === null || gt(s.to, aTo));
+    const head = lt(s.from, aFrom);
+    const tail = aTo !== null && (s.to === null || gt(s.to, aTo));
 
-    if(headVisible) out.push({...s, to: shift(aFrom,-1)});
-    if(tailVisible) out.push({...s, from: shift(aTo,1)});
-
-    if(headVisible || tailVisible) clipped.push(s); else dropped.push(s);
+    if(head) out.push({...s, to: shift(aFrom,-1)});
+    if(tail) out.push({...s, from: shift(aTo,1)});
+    if(head || tail) clipped.push(s); else dropped.push(s);
   });
 
   out.push({from:aFrom, to:aTo, mode:add.mode, mins:add.mins});
@@ -599,15 +641,15 @@ const currentSeg = m => m.segments.find(s =>
 const segMins = (m,s) => s.mode === 'default' ? m.teamDefault : s.mins;
 
 /* Does [from, to] already resolve to exactly `want` across its whole
-   length? Used for case 16 — the save that must not write a row. */
+   length? This is case 16 — the save that must not write a row. */
 function resolvesSame(m, from, to, want){
   const covered = m.segments.filter(s =>
     !(s.to !== null && lt(s.to, from)) && !(to !== null && gt(s.from, to)));
   if(!covered.length) return false;
-  if(gt(covered[0].from, from)) return false;             // gap at the start
+  if(gt(covered[0].from, from)) return false;                       // gap at the start
   const last = covered[covered.length-1];
   if(to === null ? last.to !== null
-                 : (last.to !== null && lt(last.to, to))) return false;  // gap at the end
+                 : (last.to !== null && lt(last.to, to))) return false;   // gap at the end
   return covered.every(s => s.mode === want.mode && segMins(m,s) === want.mins);
 }
 
@@ -615,9 +657,9 @@ function resolvesSame(m, from, to, want){
    Audit row copy — the doc's "Suggested text" table
    ══════════════════════════════════════════════════════════════ */
 function describe(prev, next){
-  // Hours-only change. No old value, same as cost rate: a backdated
-  // change makes "old value" ambiguous — the value on the effective
-  // date, or today's?
+  /* Hours-only change: no old value, same as cost rate. A backdated
+     change makes "the old value" ambiguous — the value on the
+     effective date, or today's? */
   if(prev.mode === next.mode) return 'Updated to '+fmtHours(next.mins);
 
   if(prev.mode === 'default')
@@ -630,195 +672,146 @@ function describe(prev, next){
     : 'Changed from Custom ('+fmtHours(prev.mins)+') to Default ('+fmtHours(next.mins)+')';
 }
 
-/* Amber for backdating, not red: red reads as an error and a
-   backdated change is valid. Blue for scheduled, grey for a range. */
+/* Amber for backdating, not red: red reads as an error and a backdated
+   change is valid. Blue for scheduled, grey for a bounded range. */
 function effTag(from, to){
   if(to) return {t:'For '+full(from)+' to '+full(to), tone:'gray'};
   if(lt(from, TODAY)) return {t:'Backdated to '+full(from), tone:'amber'};
   if(gt(from, TODAY)) return {t:'Scheduled from '+full(from), tone:'blue'};
   return null;                                           // from today — no tag
 }
-
 const TONE = {amber:'c-orange', blue:'c-blue', gray:'c-gray'};
-
-/* ══════════════════════════════════════════════════════════════
-   Render
-   ══════════════════════════════════════════════════════════════ */
-const $  = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-
-let active = null;          // the member the drawer is editing
-let showCaseRefs = false;
-
-function avatarHTML(p, size){
-  const cls = p.off ? 'rl-avatar '+size+' v-deleted' : 'rl-avatar '+size;
-  return '<span class="'+cls+'" style="background:'+p.c+';color:#fff">'+esc(p.i)+'</span>';
-}
-
-function whoHTML(row){
-  const bits = [];
-  if(row.by){
-    const label = row.by.n + (row.by.off ? ' (Deactivated)' : '');
-    bits.push('<span class="rl-tag s-md c-pink has-person">'+
-              '<span class="rl-tag-leading">'+avatarHTML(row.by,'xs')+'</span>'+
-              '<span class="rl-tag-text">'+esc(label)+'</span></span>');
-  }
-  // Doc case 12: anything that is not the app names its source here.
-  if(row.src && row.src !== 'App')
-    bits.push('<span class="rl-tag s-md c-gray"><span class="rl-tag-text">'+esc(row.src)+'</span></span>');
-  if(!bits.length) bits.push('<span style="color:var(--muted-foreground)">System</span>');
-  return '<span class="cap-who">'+bits.join('')+'</span>';
-}
-
-function renderPeople(){
-  $('#people-tbody').innerHTML = members.map(m => {
-    const s = currentSeg(m);
-    return '<tr data-id="'+m.id+'">'+
-      '<td class="col-name"><span class="acc-name-cell">'+
-        '<span class="rl-avatar sm" style="background:'+m.color+';color:#fff">'+esc(m.initials)+'</span>'+
-        '<span class="name">'+esc(m.name)+'</span></span></td>'+
-      '<td>'+esc(m.role)+'</td>'+
-      '<td class="cap-mono">'+fmtHours(segMins(m,s))+'</td>'+
-      '<td>'+(s.mode==='custom'?'Custom':'Default')+'</td>'+
-      '<td>'+esc(m.team)+'</td>'+
-      '<td style="text-align:right"><button class="cap-dots" aria-label="Manage capacity">'+
-        '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">'+
-        '<circle cx="7" cy="3" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="7" cy="11" r="1.2"/></svg>'+
-      '</button></td></tr>';
-  }).join('');
-}
-
-function renderHistory(){
-  const rows = active.segments.slice().reverse();
-  $('#history-tbody').innerHTML = rows.map(s => {
-    const isCurrent = s === currentSeg(active);
-    const when = s.to === null ? full(s.from)+' onwards' : full(s.from)+' – '+full(s.to);
-    return '<tr>'+
-      '<td class="cap-mono">'+fmtHours(segMins(active,s))+'</td>'+
-      '<td>'+(s.mode==='custom'?'Custom':'Default')+'</td>'+
-      '<td>'+when+(isCurrent
-        ? ' <span class="rl-tag s-sm c-orange" style="margin-left:6px"><span class="rl-tag-text">Current</span></span>'
-        : '')+'</td>'+
-    '</tr>';
-  }).join('');
-}
-
-function renderAudit(){
-  const log = active.audit;
-  if(!log.length){ $('#audit-tbody').innerHTML =
-    '<tr><td colspan="3" class="cap-empty">No capacity changes yet.</td></tr>'; return; }
-
-  $('#audit-tbody').innerHTML = log.map(r => {
-    const ref = '<span class="cap-case"'+(showCaseRefs?'':' hidden')+'>'+esc(r.c||'—')+'</span>';
-    const tag = r.tag
-      ? '<div class="cap-sub"><span class="rl-tag s-sm '+TONE[r.tag.tone]+'">'+
-        '<span class="rl-tag-text">'+esc(r.tag.t)+'</span></span></div>' : '';
-    const note = r.note ? '<div class="cap-note">'+esc(r.note)+'</div>' : '';
-    return '<tr>'+
-      '<td><div class="cap-line">'+ref+esc(r.line)+'</div>'+tag+note+'</td>'+
-      '<td class="col-when">'+stamp(r.on)+'</td>'+
-      '<td class="col-who">'+whoHTML(r)+'</td>'+
-    '</tr>';
-  }).join('');
-}
 
 /* ══════════════════════════════════════════════════════════════
    Drawer
    ══════════════════════════════════════════════════════════════ */
-let formMode = 'custom';
+const $ = s => document.getElementById(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let active = null, formMode = 'custom';
+
+function whoHTML(r){
+  const bits = [];
+  if(r.by){
+    const label = r.by.n + (r.by.off ? ' (Deactivated)' : '');
+    bits.push('<span class="rl-tag s-md c-pink" style="padding-left:3px">'+
+      '<span class="cap-av'+(r.by.off?' off':'')+'" style="background:'+r.by.c+'">'+esc(r.by.i)+'</span>'+
+      '<span class="rl-tag-text">'+esc(label)+'</span></span>');
+  }
+  // Case 12: anything that is not the app names its source here.
+  if(r.src && r.src !== 'App')
+    bits.push('<span class="rl-tag s-md c-gray"><span class="rl-tag-text">'+esc(r.src)+'</span></span>');
+  if(!bits.length) bits.push('<span class="muted">System</span>');
+  return '<span class="cap-who">'+bits.join('')+'</span>';
+}
+
+function renderHistory(){
+  $('hist-tb').innerHTML = active.segments.slice().reverse().map(s => {
+    const now  = s === currentSeg(active);
+    const when = s.to === null ? full(s.from)+' onwards' : full(s.from)+' – '+full(s.to);
+    return '<tr><td class="cap-num">'+fmtHours(segMins(active,s))+'</td>'+
+      '<td>'+(s.mode==='custom'?'Custom':'Default')+'</td>'+
+      '<td>'+when+(now ? ' <span class="rl-tag s-sm c-orange" style="margin-left:8px">'+
+        '<span class="rl-tag-text">Current</span></span>' : '')+'</td></tr>';
+  }).join('');
+}
+
+function renderAudit(){
+  if(!active.audit.length){
+    $('audit-tb').innerHTML = '<tr><td colspan="3" class="muted" style="padding:30px 0;text-align:center">No capacity changes yet.</td></tr>';
+    return;
+  }
+  $('audit-tb').innerHTML = active.audit.map(r => {
+    const tag = r.tag ? '<div class="cap-sub"><span class="rl-tag s-sm '+TONE[r.tag.tone]+'">'+
+                        '<span class="rl-tag-text">'+esc(r.tag.t)+'</span></span></div>' : '';
+    const note = r.note ? '<div class="cap-note">'+esc(r.note)+'</div>' : '';
+    return '<tr><td><div class="cap-line">'+esc(r.line)+'</div>'+tag+note+'</td>'+
+      '<td class="cap-when">'+stamp(r.on)+'</td>'+
+      '<td class="cap-whocol">'+whoHTML(r)+'</td></tr>';
+  }).join('');
+}
 
 function syncForm(){
   document.querySelectorAll('.cap-mode').forEach(el => {
     const on = el.dataset.mode === formMode;
-    const r  = el.querySelector('.sc-radio');
-    r.classList.toggle('sc-radio--on', on);
+    const r = el.querySelector('.cap-radio');
+    r.classList.toggle('on', on);
     r.setAttribute('aria-checked', String(on));
   });
-  const hours = $('#cap-hours');
-  if(formMode === 'default'){
-    hours.value = fmtHours(active.teamDefault);
-    hours.disabled = true;
-    $('#cap-hours-hint').hidden = false;
-  } else {
-    hours.disabled = false;
-    $('#cap-hours-hint').hidden = true;
-  }
+  const h = $('cap-hours');
+  if(formMode === 'default'){ h.value = fmtHours(active.teamDefault); h.disabled = true;  $('cap-hours-hint').hidden = false; }
+  else                      {                                        h.disabled = false; $('cap-hours-hint').hidden = true;  }
 }
-
 function syncDates(){
-  const v = $('#cap-eff').value;
-  $('#cap-dates-specific').classList.toggle('show', v === 'specific');
-  $('#cap-dates-range').classList.toggle('show', v === 'range');
+  const v = $('cap-eff').value;
+  $('cap-d-specific').classList.toggle('on', v === 'specific');
+  $('cap-d-range').classList.toggle('on', v === 'range');
 }
-
-function openDrawer(m){
-  active = m;
-  const s = currentSeg(m);
-  formMode = s.mode;
-  $('#cap-name').textContent = m.name;
-  $('#cap-hours').value = fmtHours(segMins(m,s));
-  $('#cap-eff').value = 'today';
-  $('#cap-from').value  = TODAY;
-  $('#cap-start').value = TODAY;
-  $('#cap-end').value   = shift(TODAY, 13);
-  $('#cap-err').classList.remove('show');
-  syncForm(); syncDates();
-  switchTab('history');
-  renderHistory(); renderAudit();
-  $('#drawer-root').classList.add('open');
-}
-function closeDrawer(){ $('#drawer-root').classList.remove('open'); }
-
-function switchTab(which){
+function switchPane(which){
   document.querySelectorAll('.cap-seg-tab').forEach(t => {
-    const on = t.dataset.panel === which;
-    t.classList.toggle('active', on);
+    const on = t.dataset.pane === which;
+    t.classList.toggle('on', on);
     t.setAttribute('aria-selected', String(on));
   });
-  $('#panel-history').hidden = which !== 'history';
-  $('#panel-audit').hidden   = which !== 'audit';
+  $('pane-history').hidden = which !== 'history';
+  $('pane-audit').hidden   = which !== 'audit';
+}
+
+function openDrawer(){
+  closeMenu();
+  active = M[cur];
+  const s = currentSeg(active);
+  formMode = s.mode;
+  $('d-name').textContent = active.n;
+  $('cap-hours').value = fmtHours(segMins(active, s));
+  $('cap-eff').value = 'today';
+  $('cap-from').value = TODAY;
+  $('cap-start').value = TODAY;
+  $('cap-end').value = shift(TODAY, 13);
+  $('cap-err').classList.remove('on');
+  syncForm(); syncDates(); switchPane('history');
+  renderHistory(); renderAudit();
+  $('ovl').classList.add('on');
+  $('dr').classList.add('on');
+  lucide.createIcons();
+}
+function closeDrawer(){
+  $('ovl').classList.remove('on');
+  $('dr').classList.remove('on');
 }
 
 let toastTimer;
 function toast(msg){
-  const el = $('#toast');
-  el.textContent = msg;
-  el.classList.add('show');
+  const el = $('toast');
+  el.textContent = msg; el.classList.add('on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 2800);
 }
+function fail(msg){ const el = $('cap-err'); el.textContent = msg; el.classList.add('on'); }
 
-function fail(msg){
-  const el = $('#cap-err');
-  el.textContent = msg;
-  el.classList.add('show');
-}
-
-/* ── Set capacity ──────────────────────────────────────────────
-   Produces exactly one audit row, or none at all (doc case 16). */
+/* Produces exactly one audit row, or none at all (case 16). */
 function setCapacity(){
-  $('#cap-err').classList.remove('show');
+  $('cap-err').classList.remove('on');
 
-  const effKind = $('#cap-eff').value;
+  const kind = $('cap-eff').value;
   let from, to = null;
-
-  if(effKind === 'today'){ from = TODAY; }
-  else if(effKind === 'specific'){
-    from = $('#cap-from').value;
+  if(kind === 'today') from = TODAY;
+  else if(kind === 'specific'){
+    from = $('cap-from').value;
     if(!from) return fail('Pick an effective date.');
   } else {
-    from = $('#cap-start').value;
-    to   = $('#cap-end').value;
+    from = $('cap-start').value;
+    to   = $('cap-end').value;
     if(!from || !to) return fail('Pick both dates for the range.');
-    if(lt(to, from))  return fail('The end date must be on or after the start date.');
+    if(lt(to, from)) return fail('The end date must be on or after the start date.');
   }
 
   let mins;
-  if(formMode === 'default'){ mins = active.teamDefault; }
+  if(formMode === 'default') mins = active.teamDefault;
   else {
-    mins = parseHours($('#cap-hours').value);
-    if(mins === null) return fail('Enter capacity as hours and minutes, for example 37h 30m.');
-    if(mins > 24*7*60) return fail('A week has 168 hours.');
+    mins = parseHours($('cap-hours').value);
+    if(mins === null)   return fail('Enter capacity as hours and minutes, for example 37h 30m.');
+    if(mins > 24*7*60)  return fail('A week has 168 hours.');
   }
 
   const next = {mode:formMode, mins};
@@ -830,10 +823,9 @@ function setCapacity(){
   const win = resolveWindow(active.segments, from, to);
   to = win.to;
 
-  /* Case 16 — a save that changes nothing writes nothing. The test is
-     not "did the form move" but "would anything inside this window
-     resolve differently": re-stating today's value, or backdating onto
-     a stretch that already holds it, are both no-ops. */
+  /* Case 16 — the test is not "did the form move" but "would anything
+     inside this window resolve differently": re-stating today's value,
+     or backdating onto a stretch that already holds it, are both no-ops. */
   if(resolvesSame(active, from, to, next)){
     toast('No change to save — this window already has that capacity.');
     return;
@@ -843,9 +835,8 @@ function setCapacity(){
      date, which for a backdated change is not today's value. */
   const onDate = active.segments.find(s =>
     !lt(from, s.from) && (s.to === null || !gt(from, s.to)));
-  const prev = onDate
-    ? {mode:onDate.mode, mins:segMins(active,onDate)}
-    : {mode:'default',   mins:active.teamDefault};
+  const prev = onDate ? {mode:onDate.mode, mins:segMins(active,onDate)}
+                      : {mode:'default',   mins:active.teamDefault};
 
   const res = overlay(active.segments, {from, to, mode:formMode, mins});
   active.segments = res.segments;
@@ -864,7 +855,6 @@ function setCapacity(){
     parts.push('The change from '+full(win.ceded.from)+' still applies');
 
   active.audit.unshift({
-    c:'new',
     line: describe(prev, next),
     tag:  effTag(from, asked),
     note: parts.join(' · ') || undefined,
@@ -872,49 +862,27 @@ function setCapacity(){
     by:   ME
   });
 
-  renderHistory(); renderAudit(); renderPeople();
-  switchTab('audit');
+  renderHistory(); renderAudit(); switchPane('audit');
   toast('Capacity updated. The change is in the audit log.');
 }
 
-/* ══════════════════════════════════════════════════════════════
-   Wiring
-   ══════════════════════════════════════════════════════════════ */
-$('#people-tbody').addEventListener('click', e => {
-  const tr = e.target.closest('tr');
-  if(!tr) return;
-  openDrawer(members.find(m => m.id === tr.dataset.id));
-});
-$('#drawer-close').addEventListener('click', closeDrawer);
-$('#drawer-scrim').addEventListener('click', closeDrawer);
-document.addEventListener('keydown', e => { if(e.key === 'Escape') closeDrawer(); });
-
 document.querySelectorAll('.cap-mode').forEach(el =>
   el.addEventListener('click', e => { e.preventDefault(); formMode = el.dataset.mode; syncForm(); }));
-
-$('#cap-eff').addEventListener('change', syncDates);
-$('#cap-set').addEventListener('click', setCapacity);
-
+$('cap-eff').addEventListener('change', syncDates);
+$('cap-save').addEventListener('click', setCapacity);
 document.querySelectorAll('.cap-seg-tab').forEach(t =>
-  t.addEventListener('click', () => switchTab(t.dataset.panel)));
+  t.addEventListener('click', () => switchPane(t.dataset.pane)));
 
 /* Normalise what was typed into "40h 00m" on blur. */
-$('#cap-hours').addEventListener('blur', () => {
-  const m = parseHours($('#cap-hours').value);
-  if(m !== null) $('#cap-hours').value = fmtHours(m);
+$('cap-hours').addEventListener('blur', () => {
+  const m = parseHours($('cap-hours').value);
+  if(m !== null) $('cap-hours').value = fmtHours(m);
 });
 
-$('#caseref-toggle').addEventListener('click', e => {
-  e.preventDefault();
-  showCaseRefs = !showCaseRefs;
-  const sw = $('#caseref-switch');
-  sw.classList.toggle('sc-switch--on', showCaseRefs);
-  sw.setAttribute('aria-checked', String(showCaseRefs));
-  if(active) renderAudit();
-});
+document.addEventListener('keydown', e => { if(e.key === 'Escape'){ closeMenu(); closeDrawer(); } });
 
-renderPeople();
-})();
+render();
+lucide.createIcons();
 </script>
 </body>
 </html>
