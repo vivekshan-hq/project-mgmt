@@ -497,12 +497,22 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-lk-gap{ height:18px; }
 
 /* ── Choosing picker columns ─────────────────────────────────────── */
+.co-ms{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+.co-ms-add{
+  display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 11px;
+  border:1px dashed var(--border); border-radius:var(--radius-md);
+  font-size:13.5px; color:var(--muted-foreground);
+}
+.co-ms-add:hover{ border-color:var(--co-blue); color:var(--co-blue); }
+.co-ms-add svg{ width:13px; height:13px; }
 .co-chips{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:10px; }
 .co-chip{
   display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 6px 0 11px;
   border-radius:999px; font-size:13px;
   background:color-mix(in oklab, var(--co-blue) 9%, transparent); color:#11325E;
 }
+.co-chip.co-chip-more{ padding:0 11px; background:transparent; color:var(--co-blue); }
+.co-chip.co-chip-more:hover{ background:color-mix(in oklab, var(--co-blue) 9%, transparent); }
 .co-chip button{ display:grid; place-items:center; color:inherit; opacity:.6; }
 .co-chip button:hover{ opacity:1; }
 .co-chip svg{ width:12px; height:12px; }
@@ -783,7 +793,7 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    type that rides on a lookup rather than a privilege of master-detail.
    ══════════════════════════════════════════════════════════════════════ */
 
-const STORE_KEY = 'rl.customObjects.v6';
+const STORE_KEY = 'rl.customObjects.v7';
 
 /* ── Data types ───────────────────────────────────────────────────────
    One shared list, which is the recommendation in both docs: the same
@@ -802,6 +812,7 @@ const TYPES = {
   USER:        {label:'User',            glyph:'@',  cls:'g-rel',    group:'rel',    desc:'One or more Rocketlane users.'},
   LOOKUP:      {label:'Lookup Relationship', glyph:'↗', cls:'g-rel',  group:'rel',    desc:'Points at a record on another object.'},
   FORMULA:     {label:'Formula',         glyph:'ƒx', cls:'g-calc',   group:'calc',   desc:'Calculated from other fields on this record.'},
+  MSLOOKUP:    {label:'Multi-select Lookup', glyph:'⇄', cls:'g-rel',  group:'rel',    desc:'Links to many records, both ways.'},
   MIRROR:      {label:'Lookup field',     glyph:'↘',  cls:'g-rel',    group:'later',  desc:'Shows a field from the looked-up record.'},
   ROLLUP:      {label:'Roll-up',         glyph:'Σ',  cls:'g-calc',   group:'calc',   desc:'Aggregates child records across a lookup.', proposal:true},
   /* Release-1 scope stops here. The rest are in the docs as "Later" and are
@@ -872,10 +883,10 @@ function seed(){
         {id:'so_exc', label:'Exception Approved', type:'CHECKBOX',
          description:'Required when margin is below 20%.', help:'', required:false, showInReports:true,
          settings:{checkDefault:false}},
-        {id:'so_proj', label:'Project', type:'LOOKUP',
-         description:'Set when delivery creates the project.', help:'', required:false, showInReports:true,
-         settings:{target:'PROJECT', relatedListLabel:'Project Sales Orders', onDelete:'CLEAR',
-           pickerFields:['Customer','Status']}},
+        {id:'so_proj', label:'Projects', type:'MSLOOKUP',
+         description:'One order can be delivered through several projects.', help:'', required:false, showInReports:true,
+         settings:{target:'PROJECT', relatedLabel:'Sales Orders',
+           linkLabel:'Sales Order × Project', link:'lnk_sp', requireOne:false}},
         {id:'so_total', label:'Total Sales Value', type:'ROLLUP',
          description:'Sum of every live line on this order.', help:'', showInReports:true,
          settings:{child:'li', childLookup:'li_so', fn:'SUM', aggField:'li_net',
@@ -970,6 +981,21 @@ function seed(){
       ],
     },
     {
+      id:'lnk_sp', label:'Sales Order × Project', plural:'Sales Order × Project',
+      description:'Links sales orders and projects. One record per link.',
+      linking:true,
+      recordNameLabel:'Link', recordNameType:'TEXT',
+      autoFormat:'', autoStart:1, autoNext:1,
+      reports:true, fieldHistory:true, search:false, updated:'21 Nov 2026',
+      fields:[
+        {id:'lsp_so', label:'Sales Order', type:'LOOKUP', description:'', help:'', required:true, showInReports:true,
+         settings:{target:'so', relatedListLabel:'Sales Order links', onDelete:'CASCADE', pickerFields:[], mappings:[]}},
+        {id:'lsp_prj', label:'Project', type:'LOOKUP', description:'', help:'', required:true, showInReports:true,
+         settings:{target:'PROJECT', relatedListLabel:'Project links', onDelete:'CASCADE', pickerFields:[], mappings:[]}},
+      ],
+      rules:[], rows:[],
+    },
+    {
       id:'prod', label:'Product', plural:'Products',
       description:'Master catalogue of what we sell, with a default price.',
       recordNameLabel:'Product Name', recordNameType:'TEXT',
@@ -998,26 +1024,26 @@ function seed(){
   permSets: [
     {id:'ps_admin', scope:'ACCOUNT', name:'Super User', users:4, system:true, default:true,
      description:'Full control of the workspace.', manage:true,
-     objects:{ so:P('GLOBAL',1,'GLOBAL','GLOBAL'), li:P('GLOBAL',1,'GLOBAL','GLOBAL'), prod:P('GLOBAL',1,'GLOBAL','GLOBAL') }},
+     objects:{ so:P('GLOBAL',1,'GLOBAL','GLOBAL'), li:P('GLOBAL',1,'GLOBAL','GLOBAL'), prod:P('GLOBAL',1,'GLOBAL','GLOBAL'), lnk_sp:P('GLOBAL',1,'GLOBAL','GLOBAL') }},
     {id:'ps_salesops', scope:'ACCOUNT', name:'Sales Ops', users:7,
      description:'Owns orders and line items from the CRM handoff.', manage:false,
-     objects:{ so:P('PARTICIPANT',1,'PARTICIPANT','PARTICIPANT'), li:P('PARTICIPANT',1,'PARTICIPANT','NONE'), prod:P('GLOBAL',0,'NONE','NONE') }},
+     objects:{ so:P('PARTICIPANT',1,'PARTICIPANT','PARTICIPANT'), li:P('PARTICIPANT',1,'PARTICIPANT','NONE'), prod:P('GLOBAL',0,'NONE','NONE'), lnk_sp:P('PARTICIPANT',1,'PARTICIPANT','PARTICIPANT') }},
     {id:'ps_pm', scope:'ACCOUNT', name:'Project Manager', users:23,
      description:'Delivers projects. Reads commercial data, does not change it.', manage:false,
-     objects:{ so:P('PARTICIPANT',0,'NONE','NONE'), li:P('PARTICIPANT',0,'NONE','NONE'), prod:P('GLOBAL',0,'NONE','NONE') }},
+     objects:{ so:P('PARTICIPANT',0,'NONE','NONE'), li:P('PARTICIPANT',0,'NONE','NONE'), prod:P('GLOBAL',0,'NONE','NONE'), lnk_sp:P('PARTICIPANT',0,'NONE','NONE') }},
     {id:'ps_collab', scope:'ACCOUNT', name:'Collaborator', users:64,
      description:'Works on assigned tasks.', manage:false,
-     objects:{ so:P('NONE',0,'NONE','NONE'), li:P('NONE',0,'NONE','NONE'), prod:P('GLOBAL',0,'NONE','NONE') }},
+     objects:{ so:P('NONE',0,'NONE','NONE'), li:P('NONE',0,'NONE','NONE'), prod:P('GLOBAL',0,'NONE','NONE'), lnk_sp:P('NONE',0,'NONE','NONE') }},
 
     {id:'ps_powner', scope:'PROJECT', name:'Project Owner', users:19, system:true, default:true,
      description:'Runs the project.',
-     objects:{ so:P(0,0,0,0), li:P(0,0,0,0), prod:P(0,0,0,0) }},
+     objects:{ so:P(0,0,0,0), li:P(0,0,0,0), prod:P(0,0,0,0), lnk_sp:P(0,0,0,0) }},
     {id:'ps_pmember', scope:'PROJECT', name:'Project Member', users:88,
      description:'Works inside the project.',
-     objects:{ so:P(0,0,0,0), li:P(0,0,0,0), prod:P(0,0,0,0) }},
+     objects:{ so:P(0,0,0,0), li:P(0,0,0,0), prod:P(0,0,0,0), lnk_sp:P(0,0,0,0) }},
     {id:'ps_pviewer', scope:'PROJECT', name:'Project Viewer', users:12,
      description:'Read-only access to the project.',
-     objects:{ so:P(0,0,0,0), li:P(0,0,0,0), prod:P(0,0,0,0) }},
+     objects:{ so:P(0,0,0,0), li:P(0,0,0,0), prod:P(0,0,0,0), lnk_sp:P(0,0,0,0) }},
   ]};
 }
 /* One object permission line: view, create, edit, delete. Account sets
@@ -1102,6 +1128,7 @@ const TYPE_ICON = {
   MULTISELECT:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l2 2 3-3M3 13l2 2 3-3M3 20l2 2 3-3M12 7h9M12 14h9M12 21h9"/></svg>',
   USER:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M19 21v-2a4 4 0 00-4-4H9a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
   LOOKUP:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>',
+  MSLOOKUP:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
   EMAIL:'@', URL:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 13a5 5 0 007.5.5l3-3a5 5 0 00-7-7L11.8 5"/><path d="M14 11a5 5 0 00-7.5-.5l-3 3a5 5 0 007 7L12.2 19"/></svg>',
   PHONE:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8.1 9.9a16 16 0 006 6l1.3-1.2a2 2 0 012.1-.5c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z"/></svg>',
   DATETIME:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -1134,10 +1161,12 @@ function targetPlural(t){
 }
 /* Every lookup on any object that points at `id` — i.e. the related lists
    that appear on this object, and what blocks its deletion. */
-function incoming(id){
+function incoming(id, withLinks){
   const out = [];
   state.objects.forEach(o => o.fields.forEach(f => {
-    if(f.type === 'LOOKUP' && f.settings.target === id) out.push({obj:o, field:f});
+    if(f.type !== 'LOOKUP' || f.settings.target !== id) return;
+    if(isLinking(o) && !withLinks) return;
+    out.push({obj:o, field:f});
   }));
   return out;
 }
@@ -1277,9 +1306,11 @@ function seedRecords(state){
   }));
 
   const soStatus = opts(so, 'Status'), soType = opts(so, 'Order Type');
+  const soProjects = [];
   so.rows = Array.from({length: 12}, (_, i) => {
     const start = 40 + i * 18;
-    const proj = r() > 0.45 ? pick(r, PROJECT_ROWS) : null;
+    const proj = r() > 0.2 ? pick(r, PROJECT_ROWS) : null;
+    soProjects[i] = proj;
     return {
       id: 'rec_s' + i, name: 'SO-' + String(1031 + i).padStart(7, '0'),
       values: {
@@ -1296,10 +1327,32 @@ function seedRecords(state){
         so_owner: pick(r, PEOPLE),
         so_regions: [pick(r, ['EMEA','Americas','APAC'])],
         so_exc: r() > 0.8,
-        so_proj: proj ? proj.name : '',
       },
       createdAt: dateStr(r, start, 4), createdBy: pick(r, PEOPLE),
     };
+  });
+
+  /* The many-to-many the doc describes: most orders fund one project,
+     some fund two, and a project carries orders from more than one. */
+  const lnk = byId('lnk_sp');
+  lnk.rows = [];
+  so.rows.forEach((row, i) => {
+    const first = soProjects[i];
+    if(!first) return;
+    const names = [first.name];
+    /* Some orders fund two, which is the half of the relationship a
+       plain lookup could never hold. Prefer a project on the same
+       account, since that is how a change order actually lands. */
+    if(i % 3 === 1){
+      const second = PROJECT_ROWS.find(x => x.account === first.account && x.name !== first.name)
+        || PROJECT_ROWS.find(x => x.name !== first.name);
+      if(second) names.push(second.name);
+    }
+    names.forEach(n => lnk.rows.push({
+      id:'rec_l' + lnk.rows.length, name:linkRowName(row.name, n),
+      values:{lsp_so:row.name, lsp_prj:n},
+      createdAt:row.createdAt, createdBy:row.createdBy,
+    }));
   });
 
   const liBilling = opts(li, 'Billing Type');
@@ -1334,6 +1387,7 @@ function seedRecords(state){
 function cellText(o, f, rec){
   const v = rec.values ? rec.values[f.id] : undefined;
   if(f.type === 'FORMULA') return formulaValue(o, f, rec);
+  if(f.type === 'MSLOOKUP') return msNames(o, f, rec).join(', ');
   if(f.type === 'MIRROR') return mirrorValue(o, f, rec);
   if(f.type === 'ROLLUP') return rollupValue(o, f, rec);
   if(v === undefined || v === '' || v === null) return '';
@@ -1483,6 +1537,64 @@ const findAccount = id => ACCOUNT_ROWS.find(a => a.id === id || a.name === id);
 const findProject = id => PROJECT_ROWS.find(p => p.id === id || p.name === id);
 
 /* The lookup an object uses to reach a place, if it has one. */
+/* ══ Multi-select lookup (B9) ════════════════════════════════════════
+   One record to many, both ways. The links are not stored on either
+   record: Rocketlane makes a linking object with one required lookup to
+   each side and one row per link, which is what lets the same pair be
+   read from whichever end you are standing at -- and what leaves room
+   for fields on the link itself later.
+
+   A linking object is a real object. It is in the catalogue, marked,
+   and reportable; it is only kept out of the places that would treat it
+   as something to fill in by hand. */
+const isLinking = o => !!(o && o.linking);
+const linkObj = f => obj(f.settings.link);
+/* Which of the linking object's two lookups faces which way. */
+const linkSide = (L, target) => (L.fields || []).find(x => x.settings.target === target);
+function msSides(o, f){
+  const L = linkObj(f);
+  if(!L) return null;
+  const mine = linkSide(L, o.id), other = linkSide(L, f.settings.target);
+  return mine && other ? {L, mine, other} : null;
+}
+/* The records this one links to, by name. */
+function msNames(o, f, rec){
+  const sd = msSides(o, f);
+  if(!sd || !rec || !rec.name) return [];
+  return (sd.L.rows || []).filter(r => r.values[sd.mine.id] === rec.name)
+    .map(r => r.values[sd.other.id]);
+}
+/* And the same question from the other end: which records of `o` link
+   to this account, project or record. */
+function msNamesReverse(o, f, otherName){
+  const sd = msSides(o, f);
+  if(!sd) return [];
+  return (sd.L.rows || []).filter(r => r.values[sd.other.id] === otherName)
+    .map(r => r.values[sd.mine.id]);
+}
+const linkRowName = (a, b) => `${a} · ${b}`;
+/* Replace one record's links wholesale -- the picker hands back the set
+   it wants, not a diff. */
+function msSetNames(o, f, recName, names){
+  const sd = msSides(o, f);
+  if(!sd || !recName) return;
+  sd.L.rows = (sd.L.rows || []).filter(r => r.values[sd.mine.id] !== recName);
+  names.forEach(n => sd.L.rows.push({
+    id:uid('rec'), name:linkRowName(recName, n),
+    values:{[sd.mine.id]:recName, [sd.other.id]:n},
+    createdAt:'2026-12-04', createdBy:'Vivek S',
+  }));
+}
+/* A rename on either side has to carry its links with it, since a link
+   row holds names. */
+function msRenameEverywhere(objId, from, to){
+  state.objects.filter(isLinking).forEach(L => (L.rows || []).forEach(r => {
+    L.fields.forEach(x => { if(x.settings.target === objId && r.values[x.id] === from) r.values[x.id] = to; });
+    const vals = L.fields.map(x => r.values[x.id]);
+    r.name = linkRowName(vals[0], vals[1]);
+  }));
+}
+
 const placeLookup = (o, target) => o.fields.find(f => f.type === 'LOOKUP' && f.settings.target === target);
 
 /* How an object reaches an account or a project. Either it points
@@ -1500,6 +1612,8 @@ function placePath(o, target, seen){
   seen.add(o.id);
   const direct = placeLookup(o, target);
   if(direct) return [{obj:o, field:direct}];
+  const multi = o.fields.find(f => f.type === 'MSLOOKUP' && f.settings.target === target);
+  if(multi) return [{obj:o, field:multi, multi:true}];
   for(const f of o.fields){
     if(f.type !== 'LOOKUP' || !obj(f.settings.target)) continue;
     const rest = placePath(obj(f.settings.target), target, seen);
@@ -1507,7 +1621,7 @@ function placePath(o, target, seen){
   }
   return null;
 }
-const objectsFor = target => state.objects.filter(o => placePath(o, target));
+const objectsFor = target => state.objects.filter(o => !isLinking(o) && placePath(o, target));
 
 /* Walk the chain from the far end: the records on this account, then
    the records that point at those, and so on back to the object asked
@@ -1516,7 +1630,10 @@ function rowsHere(o, target, name){
   const path = placePath(o, target);
   if(!path) return [];
   const last = path[path.length - 1];
-  let rows = (last.obj.rows || []).filter(r => r.values[last.field.id] === name);
+  let rows = last.multi
+    ? (() => { const want = new Set(msNamesReverse(last.obj, last.field, name));
+               return (last.obj.rows || []).filter(r => want.has(r.name)); })()
+    : (last.obj.rows || []).filter(r => r.values[last.field.id] === name);
   for(let i = path.length - 2; i >= 0; i--){
     const names = new Set(rows.map(r => r.name));
     rows = (path[i].obj.rows || []).filter(r => names.has(r.values[path[i].field.id]));
@@ -1814,7 +1931,7 @@ const activeFilterCount = o => {
 function listColumns(o){
   const rank = f => ['LOOKUP','SELECT','USER'].includes(f.type) ? 0
     : ['CURRENCY','DATE','ROLLUP','NUMBER','PERCENT'].includes(f.type) ? 1 : 2;
-  return o.fields.filter(f => !['MULTILINE','FORMULA'].includes(f.type))
+  return o.fields.filter(f => !['MULTILINE','FORMULA','MSLOOKUP'].includes(f.type))
     .map((f, i) => ({f, i})).sort((a, b) => rank(a.f) - rank(b.f) || a.i - b.i)
     .slice(0, 5).sort((a, b) => a.i - b.i).map(x => x.f);
 }
@@ -1901,6 +2018,14 @@ function viewObjects(){
     </div>`;
 }
 
+/* Removing a link removes the link, never the record at either end. */
+function unlinkRecord(objId, fieldId, recName, otherName){
+  const o = obj(objId), f = o.fields.find(x => x.id === fieldId);
+  msSetNames(o, f, recName, msNames(o, f, {name:recName}).filter(n => n !== otherName));
+  save(); render();
+  toast(`${otherName} unlinked. Both records are untouched.`);
+}
+
 function setListView(id, v){ listState(id).view = v; render(); }
 function setListGroup(id, g){ listState(id).group = g; render(); }
 function setListQuery(id, q){
@@ -1937,6 +2062,33 @@ function viewRecord(){
   const highlight = o.fields.filter(f => ['LOOKUP','SELECT','CURRENCY','USER','ROLLUP'].includes(f.type)).slice(0, 4);
   const detail = o.fields.filter(f => !highlight.includes(f));
   const related = incoming(o.id);
+  /* Each multi-select lookup gets its own list of the records on the
+     other side -- the links read as what they join, never as the rows
+     that join them. */
+  const msLists = o.fields.filter(f => f.type === 'MSLOOKUP').map(f => {
+    const names = msNames(o, f, rec);
+    const t = obj(f.settings.target);
+    const sub = n => t ? (t.rows || []).find(x => x.name === n) : null;
+    return `<div class="co-card" style="margin-top:16px">
+      <div class="co-band"><span class="co-band-t">${esc(f.label)}</span>
+        <span class="co-band-n">(${names.length})</span></div>
+      <table class="co-table">
+        <tbody>
+          ${names.length ? names.map(n => {
+            const r2 = sub(n);
+            return `<tr${r2 ? ` class="is-clickable" onclick="go('record','${t.id}','${r2.id}')"` : ''}>
+              <td style="padding-left:20px"><span class="co-fname" style="color:var(--co-blue)">${esc(n)}</span></td>
+              <td class="col-menu"><button class="co-icon-btn"
+                onclick="event.stopPropagation();unlinkRecord('${o.id}','${f.id}','${esc(rec.name).replace(/'/g, "\\'")}','${esc(n).replace(/'/g, "\\'")}')"
+                title="Remove link">${ICO.x}</button></td>
+            </tr>`;
+          }).join('')
+          : `<tr><td style="padding:22px 20px;color:var(--muted-foreground)">
+              No ${esc(targetPlural(f.settings.target).toLowerCase())} linked yet.</td></tr>`}
+        </tbody>
+      </table>
+    </div>`;
+  }).join('');
 
   return `
     <div class="co-head">
@@ -2003,8 +2155,9 @@ function viewRecord(){
               </table>
             </div>`;
           }).join('')
-          : `<div class="co-card"><div style="padding:22px 20px;color:var(--muted-foreground)">
-              Nothing links to ${esc(o.label.toLowerCase())} records yet.</div></div>`}
+          : (msLists ? '' : `<div class="co-card"><div style="padding:22px 20px;color:var(--muted-foreground)">
+              Nothing links to ${esc(o.label.toLowerCase())} records yet.</div></div>`)}
+          ${msLists}
         </div>
       </div>
     </div>`;
@@ -2036,13 +2189,21 @@ function deletePlan(objId, recName){
     const key = oId + ' ' + name;
     if(seen.has(key)) return;        // lookups may point in circles
     seen.add(key);
-    incoming(oId).forEach(({obj:child, field:lk}) => {
+    incoming(oId, true).forEach(({obj:child, field:lk}) => {
       const rows = (child.rows || []).filter(c => c.values[lk.id] === name);
       if(!rows.length) return;
       const mode = lk.settings.onDelete;
 
       if(mode === 'BLOCK'){ blocked.push({obj:child, field:lk, rows}); return; }
 
+      if(mode === 'CASCADE' && isLinking(child)){
+        /* Links go when either end goes. They are not records anyone
+           chose to make, so the dialog does not count them. */
+        let e = cascade.find(x => x.obj.id === child.id);
+        if(!e) cascade.push(e = {obj:child, rows:[], silent:true});
+        rows.forEach(r => { if(!e.rows.includes(r)) e.rows.push(r); });
+        return;
+      }
       if(mode === 'CASCADE'){
         let e = cascade.find(x => x.obj.id === child.id);
         if(!e) cascade.push(e = {obj:child, rows:[]});
@@ -2089,7 +2250,8 @@ function confirmDeleteRecord(objId, recId){
     return;
   }
 
-  const alsoDeletes = plan.cascade.map(c => `${c.rows.length} ${esc(plural(c.obj, c.rows.length))}`);
+  const alsoDeletes = plan.cascade.filter(c => !c.silent)
+    .map(c => `${c.rows.length} ${esc(plural(c.obj, c.rows.length))}`);
   const willClear = plan.cleared.map(c => `${c.n} ${esc(plural(c.obj, c.n))}`);
   const clearedFields = plan.cleared.map(c => `<b>${esc(c.field.label)}</b>`)
     .filter((x, i, arr) => arr.indexOf(x) === i);
@@ -2116,7 +2278,7 @@ function confirmDeleteRecord(objId, recId){
       o.rows = o.rows.filter(r => r.id !== recId);
       save();
       if(route.view === 'record') go('objects', o.id); else render();
-      const n = now.cascade.reduce((t, c) => t + c.rows.length, 0);
+      const n = now.cascade.filter(c => !c.silent).reduce((t, c) => t + c.rows.length, 0);
       toast(`${rec.name} deleted${n ? ` with ${n} linked record${n === 1 ? '' : 's'}` : ''}.`);
     },
   });
@@ -2135,10 +2297,17 @@ let rd = null;
 function openRecordDrawer(objId, recId, presetField, presetValue){
   const o = obj(objId);
   const rec = recId ? (o.rows || []).find(r => r.id === recId) : null;
-  rd = {objId, recId: recId || null, err:{}, ruleErrors:[],
+  rd = {objId, recId: recId || null, err:{}, ruleErrors:[], msDraft:{},
     d: rec ? JSON.parse(JSON.stringify(rec))
            : {name:'', values:{}, createdAt:'2026-12-03', createdBy:'Vivek S'}};
-  if(!rec && presetField) rd.d.values[presetField] = presetValue;
+  o.fields.filter(f => f.type === 'MSLOOKUP').forEach(f => {
+    rd.msDraft[f.id] = rec ? msNames(o, f, rec) : [];
+  });
+  if(!rec && presetField){
+    const pf = o.fields.find(x => x.id === presetField);
+    if(pf && pf.type === 'MSLOOKUP') rd.msDraft[presetField] = [presetValue];
+    else rd.d.values[presetField] = presetValue;
+  }
   rdRender();
 }
 
@@ -2180,6 +2349,30 @@ function rdInput(o, f){
         ${v ? `<button class="co-lk-x" onclick="rdSet('${f.id}','')" title="Clear">${ICO.x}</button>` : ''}
         <button class="co-lk-btn" onclick="openPicker('${f.id}')"
           title="Choose a ${esc(name.toLowerCase())}">${TYPE_ICON.LOOKUP}</button>
+      </div>`;
+  }
+  /* Links are chips, because there is no one value to show and the set
+     is the point. They are held on rd until save, since a new record
+     has no name yet to hang a link row on. */
+  if(f.type === 'MSLOOKUP'){
+    const all = rd.msDraft[f.id] || [];
+    const tgt = targetLabel(f.settings.target);
+    /* A long list of chips buries the form, so it stops at five until
+       asked. */
+    const names = rd.msAll === f.id ? all : all.slice(0, 5);
+    return `<div class="co-ms">
+        ${all.length ? `<div class="co-chips">${names.map(n => `
+          <span class="co-chip">${esc(n)}
+            <button onclick="rdMsRemove('${f.id}','${esc(n).replace(/'/g, "\\'")}')" aria-label="Remove">${ICO.x}</button>
+          </span>`).join('')}
+          ${all.length > names.length
+            ? `<button class="co-chip co-chip-more" onclick="rd.msAll='${f.id}'; rdRender()">+${all.length - names.length} more</button>`
+            : (rd.msAll === f.id && all.length > 5
+              ? `<button class="co-chip co-chip-more" onclick="rd.msAll=null; rdRender()">Show fewer</button>` : '')}
+        </div>` : ''}
+        <button class="co-ms-add" onclick="openPicker('${f.id}', true)">
+          ${ICO.plus}<span>${names.length ? `Link another ${esc(tgt.toLowerCase())}` : `Link ${esc(tgt.toLowerCase())}s`}</span>
+        </button>
       </div>`;
   }
   if(f.type === 'MULTILINE')
@@ -2259,18 +2452,25 @@ function pickRows(target){
 }
 
 let pk = null;   // {fieldId, q, sel}
-function openPicker(fieldId){
+function openPicker(fieldId, multi){
   const o = obj(rd.objId), f = o.fields.find(x => x.id === fieldId);
-  pk = {fieldId, target:f.settings.target, q:'', sel:rd.d.values[fieldId] || ''};
+  pk = {fieldId, target:f.settings.target, q:'', multi:!!multi,
+        sel:multi ? (rd.msDraft[fieldId] || []).slice() : (rd.d.values[fieldId] || '')};
   pickRender();
 }
 function closePicker(){ pk = null; closeDialog(); }
-function pickSet(name){ pk.sel = name; pickRender(); }
+function pickSet(name){
+  if(!pk.multi){ pk.sel = name; pickRender(); return; }
+  pk.sel = pk.sel.includes(name) ? pk.sel.filter(n => n !== name) : [...pk.sel, name];
+  pickRender();
+}
+const pickHas = name => pk.multi ? pk.sel.includes(name) : pk.sel === name;
 function pickQ(q){ pk.q = q; pickRender(); }
 function pickApply(){
-  const id = pk.fieldId, v = pk.sel;
+  const id = pk.fieldId, v = pk.sel, multi = pk.multi;
   closePicker();
-  rdSet(id, v);
+  if(multi){ rd.msDraft[id] = v; rdRender(); }
+  else rdSet(id, v);
 }
 
 function pickRender(){
@@ -2290,7 +2490,7 @@ function pickRender(){
     <div class="sc-dialog-overlay" onclick="if(event.target===this) closePicker()">
       <div class="sc-dialog co-pick" role="dialog" aria-modal="true" aria-label="Choose ${esc(name)}">
         <div class="co-pick-head">
-          <div class="sc-dialog-title">Choose ${esc(name)}</div>
+          <div class="sc-dialog-title">${pk.multi ? `Link ${esc(targetPlural(pk.target).toLowerCase())}` : `Choose ${esc(name)}`}</div>
           <button class="rl-drawer-close" onclick="closePicker()" aria-label="Close">${ICO.x}</button>
         </div>
         <div class="co-pick-bar">
@@ -2307,8 +2507,10 @@ function pickRender(){
               ${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
             <tbody>
               ${rows.length ? rows.map(r => `
-                <tr class="is-clickable${pk.sel === r.name ? ' on' : ''}" onclick="pickSet('${esc(r.name).replace(/'/g, "\\'")}')">
-                  <td><span class="co-radio${pk.sel === r.name ? ' on' : ''}"></span></td>
+                <tr class="is-clickable${pickHas(r.name) ? ' on' : ''}" onclick="pickSet('${esc(r.name).replace(/'/g, "\\'")}')">
+                  <td>${pk.multi
+                    ? `<span class="sc-check${pickHas(r.name) ? ' sc-check--on' : ''}" style="margin-left:8px">${pickHas(r.name) ? ICO.check : ''}</span>`
+                    : `<span class="co-radio${pickHas(r.name) ? ' on' : ''}"></span>`}</td>
                   <td><span class="co-pick-name">${esc(r.name)}</span></td>
                   ${cols.map(c => `<td style="color:var(--muted-foreground)">${esc(r.cells[c] || '') || '—'}</td>`).join('')}
                 </tr>`).join('')
@@ -2318,10 +2520,12 @@ function pickRender(){
           </table>
         </div>
         <div class="co-pick-foot">
-          <span class="co-pick-sel">${pk.sel ? `Selected ${esc(name.toLowerCase())}: <b>${esc(pk.sel)}</b>` : 'Nothing selected yet'}</span>
+          <span class="co-pick-sel">${pk.multi
+            ? (pk.sel.length ? `${pk.sel.length} ${esc(pk.sel.length === 1 ? name.toLowerCase() : targetPlural(pk.target).toLowerCase())} selected` : 'Nothing selected yet')
+            : (pk.sel ? `Selected ${esc(name.toLowerCase())}: <b>${esc(pk.sel)}</b>` : 'Nothing selected yet')}</span>
           <button class="rl-btn v-outline sz-md" onclick="closePicker()"><span class="rl-btn-label">Cancel</span></button>
-          <button class="rl-btn v-primary sz-md" onclick="pickApply()" ${pk.sel ? '' : 'disabled'}>
-            <span class="rl-btn-label">Select</span></button>
+          <button class="rl-btn v-primary sz-md" onclick="pickApply()" ${pk.multi || pk.sel ? '' : 'disabled'}>
+            <span class="rl-btn-label">${pk.multi ? 'Done' : 'Select'}</span></button>
         </div>
       </div>
     </div>`;
@@ -2345,10 +2549,20 @@ function rdResume(createdName){
   drawerKey = null;
   rdRender();
 }
+function rdMsRemove(fieldId, name){
+  rd.msDraft[fieldId] = (rd.msDraft[fieldId] || []).filter(n => n !== name);
+  rdRender();
+}
 function rdToggle(fieldId, label){
   const cur = Array.isArray(rd.d.values[fieldId]) ? rd.d.values[fieldId] : [];
   rd.d.values[fieldId] = cur.includes(label) ? cur.filter(x => x !== label) : [...cur, label];
   rdRender();
+}
+
+/* The draft set becomes link rows once the record has a name. */
+function msCommit(o, rec){
+  o.fields.filter(f => f.type === 'MSLOOKUP')
+    .forEach(f => msSetNames(o, f, rec.name, rd.msDraft[f.id] || []));
 }
 
 function rdSave(){
@@ -2356,10 +2570,13 @@ function rdSave(){
   rd.err = {}; rd.ruleErrors = [];
   const auto = o.recordNameType === 'AUTONUMBER';
   if(!auto && !(d.name || '').trim()) rd.err.name = `Give the ${o.label.toLowerCase()} a ${o.recordNameLabel.toLowerCase()}.`;
-  o.fields.filter(f => f.required).forEach(f => {
+  o.fields.filter(f => f.required && f.type !== 'MSLOOKUP').forEach(f => {
     const v = d.values[f.id];
     if(v === undefined || v === '' || v === null || (Array.isArray(v) && !v.length))
       rd.err['f_' + f.id] = 'Required.';
+  });
+  o.fields.filter(f => f.type === 'MSLOOKUP' && f.settings.requireOne).forEach(f => {
+    if(!(rd.msDraft[f.id] || []).length) rd.err['f_' + f.id] = 'Link at least one.';
   });
 
   /* The rules configured in Settings run here. An active rule whose
@@ -2376,12 +2593,16 @@ function rdSave(){
 
   if(rd.recId){
     const i = o.rows.findIndex(r => r.id === rd.recId);
+    const was = o.rows[i].name;
     o.rows[i] = Object.assign({}, o.rows[i], d);
+    if(was !== o.rows[i].name) msRenameEverywhere(o.id, was, o.rows[i].name);
+    msCommit(o, o.rows[i]);
     toast(`${o.rows[i].name} saved.`);
   }else{
     if(auto){ d.name = autoPreview(o.autoFormat, o.autoNext) || String(o.autoNext); o.autoNext++; }
     d.id = uid('rec');
     (o.rows || (o.rows = [])).push(d);
+    msCommit(o, d);
     toast(`${d.name} created.`);
     if(rdStack.length){ save(); render(); rdResume(d.name); return; }
   }
@@ -2409,7 +2630,8 @@ let objQ = '';
 function setObjQ(q){ objQ = q; renderSidebar(); }
 function sidebarObjects(){
   const sel = obj(route.id) || state.objects[0];
-  const list = state.objects.slice().sort((a, b) => a.plural.localeCompare(b.plural))
+  const list = state.objects.filter(o => !isLinking(o))
+    .sort((a, b) => a.plural.localeCompare(b.plural))
     .filter(o => !objQ || o.plural.toLowerCase().includes(objQ.toLowerCase()));
   return `
     <div class="co-side-title">Custom objects</div>
@@ -2537,7 +2759,7 @@ function viewList(){
     return `<tr class="is-clickable" onclick="go('object','${o.id}','fields')">
       <td class="col-grip">${ICO_GRIP}</td>
       <td>
-        <div class="co-fname">${esc(o.label)}</div>
+        <div class="co-fname">${esc(o.label)}${isLinking(o) ? ' ' + tag('Linking', 'purple', 'sm', 'Created by a multi-select lookup') : ''}</div>
       </td>
       <td>
         <span class="co-type">${typeIcon(o.recordNameType === 'AUTONUMBER' ? 'AUTONUMBER' : 'TEXT')}${esc(o.recordNameLabel)}</span>
@@ -3999,6 +4221,7 @@ function fdTypeSettings(o, d){
       </div></div>`;
 
     case 'LOOKUP': return fdLookupSettings(o, d);
+    case 'MSLOOKUP': return fdMsSettings(o, d);
     case 'FORMULA': return fdFormulaSettings(o, d);
     case 'ROLLUP': return fdRollupSettings(o, d);
     default: return '';
@@ -4060,6 +4283,79 @@ function fdLookupSettings(o, d){
       <div class="co-lk-gap"></div>
       ${fdPickerFields(o, s, picks, chosen)}
     ` : ''}`;
+}
+
+/* ── Multi-select lookup ──────────────────────────────────────────
+   Five answers: what it links to, what the field is called at each end,
+   what the linking object is called, and whether a link is compulsory.
+   The names on the far side and on the linking object are prefilled
+   from the two object names, which is what an admin would have typed. */
+const MS_LIMIT = 2;
+function msCount(o, exceptId){
+  return o.fields.filter(f => f.type === 'MSLOOKUP' && f.id !== exceptId).length;
+}
+function fdMsSettings(o, d){
+  const s = d.settings;
+  /* At least one side must be a custom object. This field is on one, so
+     the other end may be anything -- except another linking object. */
+  const targets = [
+    ['Default objects', ['ACCOUNT','PROJECT','BUDGET','TASK','PHASE']
+      .map(k => [k, targetLabel(k)])],
+    ['Custom objects', state.objects.filter(x => x.id !== o.id && !isLinking(x))
+      .map(x => [x.id, x.label])],
+  ];
+  const atLimit = !fd.fieldId && msCount(o) >= MS_LIMIT;
+
+  return `
+    ${atLimit ? `<div class="co-note warn">
+      <span class="co-note-ico">${ICO.warn}</span>
+      <div>${esc(o.label)} already has ${MS_LIMIT} multi-select lookups, which is the limit.</div>
+    </div>` : ''}
+
+    <div class="co-f"><div class="rl-field">
+      <label class="rl-field-label">Related object <span class="rl-field-required">*</span></label>
+      <select class="co-input" onchange="fdSetMsTarget(this.value)" ${fd.fieldId ? 'disabled' : ''}>
+        <option value="">Select an object…</option>
+        ${targets.map(([g, items]) => `<optgroup label="${g}">
+          ${items.map(([v, l]) => `<option value="${v}" ${s.target === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+        </optgroup>`).join('')}
+      </select>
+      ${fErr('target', fd.err)}
+      ${fd.fieldId ? '<div class="rl-field-hint">Cannot change after save.</div>' : ''}
+    </div></div>
+
+    ${s.target ? `
+      ${field(`Field label on ${esc(targetLabel(s.target))}`, true,
+        `<input class="co-input" value="${esc(s.relatedLabel)}" placeholder="${esc(o.plural)}"
+          oninput="fd.d.settings.relatedLabel = this.value; fd.touchedMS = true">`,
+        `Created on ${esc(targetLabel(s.target))} automatically, listing the ${esc(o.plural.toLowerCase())} linked to it.`)}
+
+      ${field('Linking object', true,
+        `<input class="co-input" value="${esc(s.linkLabel)}" placeholder="${esc(msLinkName(o, s.target))}"
+          oninput="fd.d.settings.linkLabel = this.value; fd.touchedML = true">`,
+        'One record per link, holding a required lookup to each side.')}
+
+      <div class="co-check" onclick="fd.d.settings.requireOne = !fd.d.settings.requireOne; fdRender()">
+        <span class="sc-check${s.requireOne?' sc-check--on':''}">${s.requireOne?ICO.check:''}</span>
+        <div><div class="co-ctl-t">At least one link</div>
+          <div class="co-ctl-d">The record cannot save with none.</div></div>
+      </div>
+      ${fdReportsSwitch(fd.d)}
+
+      <div class="co-note">
+        <span class="co-note-ico">${ICO.info}</span>
+        <div>No roll-ups, formulas or lookup filters read through a multi-select lookup.
+          Report on the linking object instead.</div>
+      </div>
+    ` : ''}`;
+}
+const msLinkName = (o, target) => `${o.label} × ${targetLabel(target)}`;
+function fdSetMsTarget(v){
+  fd.d.settings.target = v;
+  if(!fd.touchedMS) fd.d.settings.relatedLabel = v ? obj(fd.objId).plural : '';
+  if(!fd.touchedML) fd.d.settings.linkLabel = v ? msLinkName(obj(fd.objId), v) : '';
+  delete fd.err.target;
+  fdRender();
 }
 
 /* ── Formula ──────────────────────────────────────────────────────
@@ -4170,7 +4466,7 @@ const RULE_FNS = ['ISCHANGED(','PRIORVALUE(','TODAY()','REGEX(','ROUND(','ABS(']
    covers the cases in it while keeping the token readable; Line Item →
    Sales Order → Account would not be. */
 function relatedFieldSources(o){
-  return o.fields.filter(f => f.type === 'LOOKUP' && f.settings.target).map(f => {
+  return o.fields.filter(f => f.type === 'LOOKUP' && f.settings.target && !isLinking(obj(f.settings.target) || {})).map(f => {
     const t = f.settings.target;
     const target = obj(t);
     const fields = target
@@ -4678,7 +4974,8 @@ function fdRollupSettings(o, d){
   const s = d.settings;
   /* Only objects that already point at this one can be rolled up — the
      lookup is what the roll-up walks. */
-  const children = state.objects.filter(c => c.fields.some(f => f.type === 'LOOKUP' && f.settings.target === o.id));
+  const children = state.objects.filter(c => !isLinking(c)
+    && c.fields.some(f => f.type === 'LOOKUP' && f.settings.target === o.id));
   const child = obj(s.child);
   const lookups = child ? child.fields.filter(f => f.type === 'LOOKUP' && f.settings.target === o.id) : [];
   const numericIsh = f => NUMERIC.includes(f.type) || (f.type === 'FORMULA' && NUMERIC.includes(f.settings.returns));
@@ -4902,6 +5199,7 @@ function defaultSettings(type){
     case 'MULTISELECT': return {options:[{label:'',color:PALETTE[0]}], sort:'entered'};
     case 'USER':        return {userMode:'single', userDefault:'blank'};
     case 'LOOKUP':      return {target:'', relatedListLabel:'', onDelete:'CLEAR', pickerFields:[], mappings:[]};
+    case 'MSLOOKUP':    return {target:'', relatedLabel:'', linkLabel:'', link:'', requireOne:false};
     case 'FORMULA':     return {returns:'NUMBER', expr:''};
     case 'ROLLUP':      return {child:'', childLookup:'', fn:'SUM', aggField:'', filterField:'', filterOp:'eq', filterValue:''};
     default:            return {};
@@ -4988,7 +5286,7 @@ function fdCycleColour(i){
 function targetFieldLabels(target){
   if(PLACE_FIELDS[target]) return PLACE_FIELDS[target].map(f => f[0]);
   const t = obj(target); if(!t) return [];
-  return t.fields.filter(f => !['ROLLUP','MIRROR'].includes(f.type)).map(f => f.label);
+  return t.fields.filter(f => !['ROLLUP','MIRROR','MSLOOKUP'].includes(f.type)).map(f => f.label);
 }
 
 function fdSetTarget(v){
@@ -5066,6 +5364,11 @@ function fdSave(){
     fd.err.label = `“${label}” is the Record Name field on ${o.label}.`;
 
   if(d.type === 'LOOKUP' && !d.settings.target) fd.err.target = 'Choose what this points at.';
+  if(d.type === 'MSLOOKUP'){
+    if(!d.settings.target) fd.err.target = 'Choose what this links to.';
+    else if(!fd.fieldId && msCount(o) >= MS_LIMIT)
+      fd.err.target = `${o.label} already has ${MS_LIMIT} multi-select lookups.`;
+  }
   if(d.type === 'ROLLUP'){
     if(!d.settings.child) fd.err.child = 'Choose the object to aggregate.';
     else if(d.settings.fn !== 'COUNT' && !d.settings.aggField) fd.err.aggField = 'Choose the field to aggregate.';
@@ -5087,6 +5390,12 @@ function fdSave(){
   }else{
     d.id = uid('f');
     o.fields.push(d);
+    if(d.type === 'MSLOOKUP'){
+      createLinkObject(o, d);
+      route.tab = 'fields';
+      toast(`${label} created, with “${esc(d.settings.linkLabel)}” holding the links.`);
+      o.updated = 'Just now'; save(); closeDrawer(); render(); return;
+    }
     if(d.type === 'LOOKUP'){
       /* The lookup is a field, so Fields is where it appears. Land there
          rather than leaving the Relationships tab showing nothing new. */
@@ -5098,6 +5407,42 @@ function fdSave(){
   }
   o.updated = 'Just now';
   save(); closeDrawer(); render();
+}
+
+/* Everything B9 says Rocketlane makes on save: the linking object with
+   a required lookup to each side, and -- for a custom object on the far
+   side -- the matching field there. A default object gets its half of
+   the relationship through its own Objects tab instead. */
+function createLinkObject(o, f){
+  const target = f.settings.target;
+  const L = {
+    id:uid('lnk'), label:f.settings.linkLabel || msLinkName(o, target),
+    plural:f.settings.linkLabel || msLinkName(o, target),
+    description:`Links ${o.plural.toLowerCase()} and ${targetPlural(target).toLowerCase()}. One record per link.`,
+    linking:true,
+    recordNameLabel:'Link', recordNameType:'TEXT',
+    autoFormat:'', autoStart:1, autoNext:1,
+    reports:true, fieldHistory:true, search:false, updated:'Just now',
+    fields:[
+      {id:uid('f'), label:o.label, type:'LOOKUP', description:'', help:'', required:true, showInReports:true,
+       settings:{target:o.id, relatedListLabel:`${o.label} links`, onDelete:'CASCADE', pickerFields:[], mappings:[]}},
+      {id:uid('f'), label:targetLabel(target), type:'LOOKUP', description:'', help:'', required:true, showInReports:true,
+       settings:{target, relatedListLabel:`${targetLabel(target)} links`, onDelete:'CASCADE', pickerFields:[], mappings:[]}},
+    ],
+    rules:[], rows:[],
+  };
+  state.objects.push(L);
+  seedObjectPermissions(L.id);
+  f.settings.link = L.id;
+
+  /* The far side gets the same relationship pointing back at this one. */
+  const t = obj(target);
+  if(t && !t.fields.some(x => x.type === 'MSLOOKUP' && x.settings.link === L.id)){
+    t.fields.push({id:uid('f'), label:f.settings.relatedLabel || o.plural, type:'MSLOOKUP',
+      description:'', help:'', required:false, showInReports:true,
+      settings:{target:o.id, relatedLabel:f.label, linkLabel:L.label, link:L.id, requireOne:false}});
+  }
+  return L;
 }
 
 /* ══ Menus ══════════════════════════════════════════════════════════ */
@@ -5157,7 +5502,7 @@ const mapVerb = f => (f.settings.mappings || []).length ? 'Edit' : 'Add';
 function mapSources(target){
   const t = obj(target);
   if(!t) return [...targetFieldLabels(target), 'Created at'];
-  return [t.recordNameLabel, ...t.fields.filter(f => !['ROLLUP','MIRROR'].includes(f.type)).map(f => f.label), 'Created at'];
+  return [t.recordNameLabel, ...t.fields.filter(f => !['ROLLUP','MIRROR','MSLOOKUP'].includes(f.type)).map(f => f.label), 'Created at'];
 }
 /* Accounts and projects are not custom objects, so their columns need
    types spelled out before anything can be matched against them. */
@@ -5453,6 +5798,26 @@ function closeDialog(){ document.getElementById('dialog-host').innerHTML = ''; }
    roll-ups that read the field block it outright. */
 function confirmDeleteField(objId, fieldId){
   const o = obj(objId), f = o.fields.find(x => x.id === fieldId);
+  if(f.type === 'MSLOOKUP'){
+    const L = linkObj(f), n = L ? (L.rows || []).length : 0;
+    dialog({
+      title:`Delete “${esc(f.label)}”?`,
+      body:`This removes the field here and <b>${esc(f.settings.relatedLabel)}</b> on
+        ${esc(targetLabel(f.settings.target))}, and deletes
+        <b>${esc((L || {}).label || 'the linking object')}</b> with ${n} link${n === 1 ? '' : 's'}.
+        <br><br>The records on both sides stay. This cannot be undone.`,
+      confirm:'Delete field', danger:true,
+      onConfirm(){
+        const linkId = f.settings.link;
+        state.objects.forEach(x => {
+          x.fields = x.fields.filter(y => !(y.type === 'MSLOOKUP' && y.settings.link === linkId));
+        });
+        state.objects = state.objects.filter(x => x.id !== linkId);
+        save(); render(); toast(`${f.label} deleted.`);
+      },
+    });
+    return;
+  }
   const used = usages(o, f);
   if(used.length){
     dialog({
