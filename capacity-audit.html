@@ -182,8 +182,12 @@ select.cap-ctl{appearance:none;cursor:pointer;padding-right:36px;
 /* One subtext line per row, never two. Plain text rather than a pill —
    the shipping cost rate log writes "Backdated to 01 Sep" the same way. */
 .cap-sub{font-size:13.5px;line-height:1.45;margin-top:6px;color:var(--muted-foreground)}
-.cap-sub.t-amber{color:var(--tag-fg-orange)}
-.cap-sub.t-blue{color:var(--tag-fg-blue)}
+/* Stated, not borrowed: --tag-fg-orange is oklch(0.45 0.20 55), whose
+   chroma is out of gamut at that lightness and clips to red — the exact
+   thing the doc says backdating must not look like. These two are
+   measured amber and blue, both AA on white. */
+.cap-sub.t-amber{color:#B45309}
+.cap-sub.t-blue{color:#0043CE}
 .cap-who{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cap-av{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:8px;font-weight:700;color:#fff;flex-shrink:0}
 .cap-av.off{opacity:.55}
