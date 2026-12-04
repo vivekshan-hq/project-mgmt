@@ -561,14 +561,14 @@ Object.assign(M[0], {
     {line:'Updated to 30h 00m',
      sub:{t:'Backdated to 01-Sep-2026', tone:'t-amber'}, on:'2026-08-03', by:ME},
 
-    {line:'Changed from Default (37h 30m) to Custom (30h 00m)',
-     sub:{t:'No longer follows the team default'}, on:'2026-05-14', by:ME},
+    {line:'Updated to 30h 00m',
+     sub:{t:'Changed from Default to Custom'}, on:'2026-05-14', by:ME},
 
-    {line:'Changed from Custom to Default (37h 30m)',
+    {line:'Changed from Custom to Default',
      sub:{t:'Now follows the team default'}, on:'2026-02-09', by:ME},
 
-    {line:'Changed from Default (35h 00m) to Custom (30h 00m)',
-     sub:{t:'Backdated to 01-Sep-2025 \u00b7 No longer follows the team default', tone:'t-amber'},
+    {line:'Updated to 30h 00m',
+     sub:{t:'Backdated to 01-Sep-2025 \u00b7 Changed from Default to Custom', tone:'t-amber'},
      on:'2025-11-20', by:P.riya},
 
     {line:'Updated to 30h 00m',
@@ -582,12 +582,12 @@ Object.assign(M[0], {
     {line:'Default team capacity updated to 35h 00m',
      sub:{t:'Follows the team default'}, on:'2025-02-05', by:P.sam, src:'Team settings'},
 
-    {line:'Changed from Custom (32h 00m) to Default (40h 00m)',
-     sub:{t:'Now follows the team default'}, on:'2025-01-10', by:P.alex, src:'API'},
+    {line:'Updated to 40h 00m',
+     sub:{t:'Changed from Custom to Default'}, on:'2025-01-10', by:P.alex, src:'API'},
 
     {line:'Updated to 32h 00m', on:'2024-09-02', by:ME},
 
-    {line:'Changed from Default to Custom (40h 00m)',
+    {line:'Changed from Default to Custom',
      sub:{t:'No longer follows the team default'}, on:'2024-03-14', by:ME},
 
     {line:'Set to Default (40h 00m) at invite',
@@ -675,19 +675,17 @@ function resolvesSame(m, from, to, want){
    Audit row copy — the doc's "Suggested text" table
    ══════════════════════════════════════════════════════════════ */
 function describe(prev, next){
-  /* Hours-only change: no old value, same as cost rate. A backdated
-     change makes "the old value" ambiguous — the value on the
-     effective date, or today's? */
-  if(prev.mode === next.mode) return 'Updated to '+fmtHours(next.mins);
+  /* Whenever the number moved, the number leads — it is the most
+     concrete thing that happened, and a reader scanning the log is
+     looking for capacities. Any mode switch drops to the subtext.
+     No old value: same as cost rate, and a backdated change makes
+     "the old value" ambiguous — the value on the effective date, or
+     today's? */
+  if(prev.mins !== next.mins) return 'Updated to '+fmtHours(next.mins);
 
-  if(prev.mode === 'default')
-    return prev.mins === next.mins
-      ? 'Changed from Default to Custom ('+fmtHours(next.mins)+')'
-      : 'Changed from Default ('+fmtHours(prev.mins)+') to Custom ('+fmtHours(next.mins)+')';
-
-  return prev.mins === next.mins
-    ? 'Changed from Custom to Default ('+fmtHours(next.mins)+')'
-    : 'Changed from Custom ('+fmtHours(prev.mins)+') to Default ('+fmtHours(next.mins)+')';
+  /* The number held, so the mode switch IS the row. */
+  return next.mode === 'custom' ? 'Changed from Default to Custom'
+                                : 'Changed from Custom to Default';
 }
 
 /* ── Subtext ───────────────────────────────────────────────────
@@ -705,13 +703,19 @@ function effPhrase(from, to){
   return null;                                   // from today — nothing to say
 }
 
-/* The mode is the whole point of a mode-change row: it decides whether
-   later team default changes reach this member. Say that, not the
-   mechanics. */
+/* The mode slot never repeats the main line.
+
+   When the hours led the row, name the switch plainly here. When the
+   hours held, the main line already names the switch, so say what the
+   mode actually decides — which is the doc's reason for logging a mode
+   change at all: it controls whether later team default changes reach
+   this member. */
 function modePhrase(prev, next){
   if(prev.mode === next.mode) return null;
-  return next.mode === 'custom' ? 'No longer follows the team default'
-                                : 'Now follows the team default';
+  const toCustom = next.mode === 'custom';
+  if(prev.mins !== next.mins)
+    return toCustom ? 'Changed from Default to Custom' : 'Changed from Custom to Default';
+  return toCustom ? 'No longer follows the team default' : 'Now follows the team default';
 }
 
 function buildSub(eff, mode){
