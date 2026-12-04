@@ -179,8 +179,11 @@ select.cap-ctl{appearance:none;cursor:pointer;padding-right:36px;
 .cap-tbl tbody tr:hover td{background:transparent}
 .cap-when,.cap-whocol{white-space:nowrap}
 .cap-line{line-height:1.4}
-.cap-sub{margin-top:8px}
-.cap-note{font-size:13px;color:var(--muted-foreground);margin-top:7px;line-height:1.45}
+/* One subtext line per row, never two. Plain text rather than a pill —
+   the shipping cost rate log writes "Backdated to 01 Sep" the same way. */
+.cap-sub{font-size:13.5px;line-height:1.45;margin-top:6px;color:var(--muted-foreground)}
+.cap-sub.t-amber{color:var(--tag-fg-orange)}
+.cap-sub.t-blue{color:var(--tag-fg-blue)}
 .cap-who{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cap-av{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:8px;font-weight:700;color:#fff;flex-shrink:0}
 .cap-av.off{opacity:.55}
@@ -484,6 +487,11 @@ const THIS_YEAR = parseD(TODAY).getFullYear();
 const full = v => { const d=parseD(v);
   return String(d.getDate()).padStart(2,'0')+' '+MON2[d.getMonth()]+' '+d.getFullYear(); };
 
+/* "01-Sep-2026" — the form subtexts use, so a date inside a sentence
+   never reads as two separate words. */
+const dash = v => { const d=parseD(v);
+  return String(d.getDate()).padStart(2,'0')+'-'+MON2[d.getMonth()]+'-'+d.getFullYear(); };
+
 /* "04 Dec", or "20 Nov 2025" once it is not the current year. Doc UI
    note: backdated changes reach back more than a year, so a bare
    day-month in the Updated on column stops being readable. */
@@ -533,48 +541,57 @@ Object.assign(M[0], {
     {from:'2026-12-01', to:null,         mode:'custom',  mins:2400}
   ],
   audit:[
-    {c:'13', line:'Removed scheduled change to 45h 00m',
-     tag:{t:'Was from 01 Jan 2027', tone:'gray'}, on:'2026-12-04', by:ME},
+    {line:'Removed scheduled change to 45h 00m',
+     sub:{t:'Was future dated to 01-Jan-2027', tone:'t-blue'}, on:'2026-12-04', by:ME},
 
-    {c:'2',  line:'Updated to 45h 00m',
-     tag:{t:'Scheduled from 01 Jan 2027', tone:'blue'}, on:'2026-12-02', by:ME},
+    {line:'Updated to 45h 00m',
+     sub:{t:'Future dated to 01-Jan-2027', tone:'t-blue'}, on:'2026-12-02', by:ME},
 
-    {c:'15', line:'Updated to 20h 00m',
-     tag:{t:'For 15 Dec 2026 to 24 Dec 2026', tone:'gray'},
-     note:'Shortened the range 01 Dec 2026 – 31 Dec 2026', on:'2026-11-30', by:ME},
+    {line:'Updated to 20h 00m',
+     sub:{t:'Date range is selected 15-Dec-2026 till 24-Dec-2026'}, on:'2026-11-30', by:ME},
 
-    {c:'3',  line:'Updated to 40h 00m',
-     tag:{t:'For 01 Dec 2026 to 31 Dec 2026', tone:'gray'}, on:'2026-11-28', by:P.riya},
+    {line:'Updated to 40h 00m',
+     sub:{t:'Date range is selected 01-Dec-2026 till 31-Dec-2026'}, on:'2026-11-28', by:P.riya},
 
-    {c:'12', line:'Updated to 37h 30m', on:'2026-10-02', by:null, src:'Workday sync'},
+    {line:'Updated to 37h 30m', on:'2026-10-02', by:null, src:'Workday sync'},
 
-    {c:'0h', line:'Updated to 0h 00m',
-     tag:{t:'For 01 Oct 2026 to 31 Oct 2026', tone:'gray'},
-     note:'Sabbatical', on:'2026-09-19', by:P.priya},
+    {line:'Updated to 0h 00m',
+     sub:{t:'Date range is selected 01-Oct-2026 till 31-Oct-2026'}, on:'2026-09-19', by:P.priya},
 
-    {c:'14', line:'Updated to 30h 00m',
-     tag:{t:'Backdated to 01 Sep 2026', tone:'amber'},
-     note:'Replaced the change from 01 Oct 2026', on:'2026-08-03', by:ME},
+    {line:'Updated to 30h 00m',
+     sub:{t:'Backdated to 01-Sep-2026', tone:'t-amber'}, on:'2026-08-03', by:ME},
 
-    {c:'5',  line:'Changed from Default (37h 30m) to Custom (30h 00m)', on:'2026-05-14', by:ME},
-    {c:'6',  line:'Changed from Custom to Default (37h 30m)', on:'2026-02-09', by:ME},
+    {line:'Changed from Default (37h 30m) to Custom (30h 00m)',
+     sub:{t:'No longer follows the team default'}, on:'2026-05-14', by:ME},
 
-    {c:'8',  line:'Changed from Default (35h 00m) to Custom (30h 00m)',
-     tag:{t:'Backdated to 01 Sep 2025', tone:'amber'}, on:'2025-11-20', by:P.riya},
+    {line:'Changed from Custom to Default (37h 30m)',
+     sub:{t:'Now follows the team default'}, on:'2026-02-09', by:ME},
 
-    {c:'1',  line:'Updated to 30h 00m',
-     tag:{t:'Backdated to 01 Sep 2025', tone:'amber'}, on:'2025-11-12', by:ME},
+    {line:'Changed from Default (35h 00m) to Custom (30h 00m)',
+     sub:{t:'Backdated to 01-Sep-2025 \u00b7 No longer follows the team default', tone:'t-amber'},
+     on:'2025-11-20', by:P.riya},
 
-    {c:'12', line:'Updated to 45h 00m', on:'2025-06-18', by:P.sam, src:'Bulk update'},
+    {line:'Updated to 30h 00m',
+     sub:{t:'Backdated to 01-Sep-2025', tone:'t-amber'}, on:'2025-11-12', by:ME},
 
-    {c:'10', line:'Moved to team Delivery — EU',
-     note:'Default team capacity is now 37h 30m', on:'2025-04-01', by:null, src:'Team move'},
+    {line:'Updated to 45h 00m', on:'2025-06-18', by:P.sam, src:'Bulk update'},
 
-    {c:'9',  line:'Default team capacity updated to 35h 00m', on:'2025-02-05', by:P.sam, src:'Team settings'},
-    {c:'7',  line:'Changed from Custom (32h 00m) to Default (40h 00m)', on:'2025-01-10', by:P.alex, src:'API'},
-    {c:'',   line:'Updated to 32h 00m', on:'2024-09-02', by:ME},
-    {c:'4',  line:'Changed from Default to Custom (40h 00m)', on:'2024-03-14', by:ME},
-    {c:'11', line:'Set to Default (40h 00m) at invite', on:'2023-07-03', by:ME}
+    {line:'Moved to team Delivery \u2014 EU',
+     sub:{t:'Default team capacity is now 37h 30m'}, on:'2025-04-01', by:null, src:'Team move'},
+
+    {line:'Default team capacity updated to 35h 00m',
+     sub:{t:'Follows the team default'}, on:'2025-02-05', by:P.sam, src:'Team settings'},
+
+    {line:'Changed from Custom (32h 00m) to Default (40h 00m)',
+     sub:{t:'Now follows the team default'}, on:'2025-01-10', by:P.alex, src:'API'},
+
+    {line:'Updated to 32h 00m', on:'2024-09-02', by:ME},
+
+    {line:'Changed from Default to Custom (40h 00m)',
+     sub:{t:'No longer follows the team default'}, on:'2024-03-14', by:ME},
+
+    {line:'Set to Default (40h 00m) at invite',
+     sub:{t:'Follows the team default'}, on:'2023-07-03', by:ME}
   ]
 });
 
@@ -585,7 +602,8 @@ M.forEach(m => {
   m.team = m.team || 'Delivery — EU';
   m.teamDefault = m.teamDefault || 2400;
   m.segments = [{from:m.since, to:null, mode:'default', mins:m.teamDefault}];
-  m.audit = [{c:'11', line:'Set to Default ('+fmtHours(m.teamDefault)+') at invite', on:m.since, by:ME}];
+  m.audit = [{line:'Set to Default ('+fmtHours(m.teamDefault)+') at invite',
+              sub:{t:'Follows the team default'}, on:m.since, by:ME}];
 });
 
 /* ══════════════════════════════════════════════════════════════
@@ -672,15 +690,35 @@ function describe(prev, next){
     : 'Changed from Custom ('+fmtHours(prev.mins)+') to Default ('+fmtHours(next.mins)+')';
 }
 
-/* Amber for backdating, not red: red reads as an error and a backdated
-   change is valid. Blue for scheduled, grey for a bounded range. */
-function effTag(from, to){
-  if(to) return {t:'For '+full(from)+' to '+full(to), tone:'gray'};
-  if(lt(from, TODAY)) return {t:'Backdated to '+full(from), tone:'amber'};
-  if(gt(from, TODAY)) return {t:'Scheduled from '+full(from), tone:'blue'};
-  return null;                                           // from today — no tag
+/* ── Subtext ───────────────────────────────────────────────────
+   Every row gets at most ONE subtext line, assembled from the same
+   two slots: what the effective date was, and what the mode change
+   means. Either may be absent; nothing else is ever added.
+
+   Amber for backdating rather than red — red reads as an error and a
+   backdated change is valid. Blue for a future date. Everything else
+   is muted. */
+function effPhrase(from, to){
+  if(to) return {t:'Date range is selected '+dash(from)+' till '+dash(to), tone:''};
+  if(lt(from, TODAY)) return {t:'Backdated to '+dash(from),    tone:'t-amber'};
+  if(gt(from, TODAY)) return {t:'Future dated to '+dash(from), tone:'t-blue'};
+  return null;                                   // from today — nothing to say
 }
-const TONE = {amber:'c-orange', blue:'c-blue', gray:'c-gray'};
+
+/* The mode is the whole point of a mode-change row: it decides whether
+   later team default changes reach this member. Say that, not the
+   mechanics. */
+function modePhrase(prev, next){
+  if(prev.mode === next.mode) return null;
+  return next.mode === 'custom' ? 'No longer follows the team default'
+                                : 'Now follows the team default';
+}
+
+function buildSub(eff, mode){
+  const bits = [eff && eff.t, mode].filter(Boolean);
+  if(!bits.length) return undefined;
+  return {t: bits.join(' \u00b7 '), tone: eff ? eff.tone : ''};
+}
 
 /* ══════════════════════════════════════════════════════════════
    Drawer
@@ -722,10 +760,8 @@ function renderAudit(){
     return;
   }
   $('audit-tb').innerHTML = active.audit.map(r => {
-    const tag = r.tag ? '<div class="cap-sub"><span class="rl-tag s-sm '+TONE[r.tag.tone]+'">'+
-                        '<span class="rl-tag-text">'+esc(r.tag.t)+'</span></span></div>' : '';
-    const note = r.note ? '<div class="cap-note">'+esc(r.note)+'</div>' : '';
-    return '<tr><td><div class="cap-line">'+esc(r.line)+'</div>'+tag+note+'</td>'+
+    const sub = r.sub ? '<div class="cap-sub '+(r.sub.tone||'')+'">'+esc(r.sub.t)+'</div>' : '';
+    return '<tr><td><div class="cap-line">'+esc(r.line)+'</div>'+sub+'</td>'+
       '<td class="cap-when">'+stamp(r.on)+'</td>'+
       '<td class="cap-whocol">'+whoHTML(r)+'</td></tr>';
   }).join('');
@@ -841,23 +877,9 @@ function setCapacity(){
   const res = overlay(active.segments, {from, to, mode:formMode, mins});
   active.segments = res.segments;
 
-  /* Cases 14 and 15 — the log must say which rows the new window took
-     over. Dropped rows are gone, clipped rows survive shortened, and a
-     ceded row is the scheduled change this value stops for. */
-  const parts = [];
-  if(res.dropped.length === 1)
-    parts.push('Replaced the change from '+full(res.dropped[0].from));
-  else if(res.dropped.length > 1)
-    parts.push('Replaced '+res.dropped.length+' changes from '+full(res.dropped[0].from)+' onwards');
-  if(res.clipped.length)
-    parts.push('Shortened the change from '+full(res.clipped[0].from));
-  if(win.ceded)
-    parts.push('The change from '+full(win.ceded.from)+' still applies');
-
   active.audit.unshift({
     line: describe(prev, next),
-    tag:  effTag(from, asked),
-    note: parts.join(' · ') || undefined,
+    sub:  buildSub(effPhrase(from, asked), modePhrase(prev, next)),
     on:   TODAY,
     by:   ME
   });
