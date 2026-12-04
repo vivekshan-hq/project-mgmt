@@ -487,7 +487,7 @@ const THIS_YEAR = parseD(TODAY).getFullYear();
 const full = v => { const d=parseD(v);
   return String(d.getDate()).padStart(2,'0')+' '+MON2[d.getMonth()]+' '+d.getFullYear(); };
 
-/* "01-Sep-2026" — the form subtexts use, so a date inside a sentence
+/* "01-Sep-2026" — what the subtexts use, so a date sitting inside a sentence
    never reads as two separate words. */
 const dash = v => { const d=parseD(v);
   return String(d.getDate()).padStart(2,'0')+'-'+MON2[d.getMonth()]+'-'+d.getFullYear(); };
@@ -541,22 +541,25 @@ Object.assign(M[0], {
     {from:'2026-12-01', to:null,         mode:'custom',  mins:2400}
   ],
   audit:[
-    {line:'Removed scheduled change to 45h 00m',
+    /* Case 13. "Removed scheduled change" never said the change had not
+       happened yet — "Cancelled" does, and the subtext dates what was
+       called off. */
+    {line:'Cancelled the update to 45h 00m',
      sub:{t:'Was future dated to 01-Jan-2027', tone:'t-blue'}, on:'2026-12-04', by:ME},
 
     {line:'Updated to 45h 00m',
      sub:{t:'Future dated to 01-Jan-2027', tone:'t-blue'}, on:'2026-12-02', by:ME},
 
     {line:'Updated to 20h 00m',
-     sub:{t:'Date range is selected 15-Dec-2026 till 24-Dec-2026'}, on:'2026-11-30', by:ME},
+     sub:{t:'Date range selected 15-Dec-2026 till 24-Dec-2026'}, on:'2026-11-30', by:ME},
 
     {line:'Updated to 40h 00m',
-     sub:{t:'Date range is selected 01-Dec-2026 till 31-Dec-2026'}, on:'2026-11-28', by:P.riya},
+     sub:{t:'Date range selected 01-Dec-2026 till 31-Dec-2026'}, on:'2026-11-28', by:P.riya},
 
     {line:'Updated to 37h 30m', on:'2026-10-02', by:null, src:'Workday sync'},
 
     {line:'Updated to 0h 00m',
-     sub:{t:'Date range is selected 01-Oct-2026 till 31-Oct-2026'}, on:'2026-09-19', by:P.priya},
+     sub:{t:'Date range selected 01-Oct-2026 till 31-Oct-2026'}, on:'2026-09-19', by:P.priya},
 
     {line:'Updated to 30h 00m',
      sub:{t:'Backdated to 01-Sep-2026', tone:'t-amber'}, on:'2026-08-03', by:ME},
@@ -576,11 +579,14 @@ Object.assign(M[0], {
 
     {line:'Updated to 45h 00m', on:'2025-06-18', by:P.sam, src:'Bulk update'},
 
-    {line:'Moved to team Delivery \u2014 EU',
-     sub:{t:'Default team capacity is now 37h 30m'}, on:'2025-04-01', by:null, src:'Team move'},
+    /* Cases 9 and 10 — nobody opened this drawer, so the capacity still
+       leads and the subtext carries why it moved. Without the reason the
+       log shows a new value out of nowhere. */
+    {line:'Updated to 37h 30m',
+     sub:{t:'Moved to team Delivery \u2014 EU'}, on:'2025-04-01', by:null, src:'Team move'},
 
-    {line:'Default team capacity updated to 35h 00m',
-     sub:{t:'Follows the team default'}, on:'2025-02-05', by:P.sam, src:'Team settings'},
+    {line:'Updated to 35h 00m',
+     sub:{t:'Default team capacity changed to 35h 00m'}, on:'2025-02-05', by:P.sam, src:'Team settings'},
 
     {line:'Updated to 40h 00m',
      sub:{t:'Changed from Custom to Default'}, on:'2025-01-10', by:P.alex, src:'API'},
@@ -590,8 +596,10 @@ Object.assign(M[0], {
     {line:'Changed from Default to Custom',
      sub:{t:'No longer follows the team default'}, on:'2024-03-14', by:ME},
 
-    {line:'Set to Default (40h 00m) at invite',
-     sub:{t:'Follows the team default'}, on:'2023-07-03', by:ME}
+    /* Case 11 — the first value. "Set to", not "Updated to": there was
+       nothing before it. */
+    {line:'Set to 40h 00m',
+     sub:{t:'Team default at invite'}, on:'2023-07-03', by:ME}
   ]
 });
 
@@ -602,8 +610,8 @@ M.forEach(m => {
   m.team = m.team || 'Delivery — EU';
   m.teamDefault = m.teamDefault || 2400;
   m.segments = [{from:m.since, to:null, mode:'default', mins:m.teamDefault}];
-  m.audit = [{line:'Set to Default ('+fmtHours(m.teamDefault)+') at invite',
-              sub:{t:'Follows the team default'}, on:m.since, by:ME}];
+  m.audit = [{line:'Set to '+fmtHours(m.teamDefault),
+              sub:{t:'Team default at invite'}, on:m.since, by:ME}];
 });
 
 /* ══════════════════════════════════════════════════════════════
@@ -697,7 +705,7 @@ function describe(prev, next){
    backdated change is valid. Blue for a future date. Everything else
    is muted. */
 function effPhrase(from, to){
-  if(to) return {t:'Date range is selected '+dash(from)+' till '+dash(to), tone:''};
+  if(to) return {t:'Date range selected '+dash(from)+' till '+dash(to), tone:''};
   if(lt(from, TODAY)) return {t:'Backdated to '+dash(from),    tone:'t-amber'};
   if(gt(from, TODAY)) return {t:'Future dated to '+dash(from), tone:'t-blue'};
   return null;                                   // from today — nothing to say
