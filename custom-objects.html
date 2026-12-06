@@ -534,6 +534,36 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    let the title attribute carry the rest. */
 .co-table td.co-desc-cell{ max-width:460px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
+
+/* ══ Record types and layouts ════════════════════════════════════════ */
+.co-rtpick{ border:1px solid var(--co-border); border-radius:9px; padding:12px 14px; margin-bottom:10px; }
+.co-rtpick-h{ display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600; margin-bottom:9px; }
+.co-rtpick-n{ margin-left:auto; font-size:12px; font-weight:400; color:var(--muted-foreground); }
+.co-chip.co-chip-pick{ background:var(--co-band); color:var(--muted-foreground); cursor:pointer; padding:0 11px; }
+.co-chip.co-chip-pick.on{ background:color-mix(in oklab, var(--co-blue) 10%, transparent); color:#11325E; }
+.co-rtpick-d{ display:flex; align-items:center; gap:9px; margin-top:10px; font-size:12.5px; color:var(--muted-foreground); }
+.co-rtpick-sel{ height:30px; max-width:190px; font-size:13px; }
+.co-sec-title{ height:30px; max-width:260px; font-size:14px; font-weight:600; background:var(--background); }
+.co-sec-cols{ height:30px; max-width:120px; font-size:13px; margin-left:12px; }
+.co-band .co-icon-btn{ margin-left:4px; }
+.co-band .co-band-n{ margin-left:12px; }
+.co-table td.co-lay-act{ width:112px; text-align:right; white-space:nowrap; padding-right:14px; }
+.co-table th.co-lay-act{ width:112px; }
+
+
+.co-formsec{ font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase;
+  color:var(--muted-foreground); margin:20px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--co-border-soft); }
+.co-formsec{ font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase;
+  color:var(--muted-foreground); margin:20px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--co-border-soft); }
+.co-rtsel{ display:flex; flex-direction:column; gap:8px; }
+.co-rtsel-i{ display:flex; align-items:flex-start; gap:11px; padding:12px 14px; text-align:left;
+  border:1px solid var(--border); border-radius:var(--radius-md); background:var(--card); }
+.co-rtsel-i:hover{ border-color:color-mix(in oklab, var(--co-blue) 35%, var(--border)); }
+.co-rtsel-i.on{ border-color:var(--co-blue); background:color-mix(in oklab, var(--co-blue) 6%, transparent); }
+.co-rtsel-i .co-radio{ margin-left:0; margin-top:2px; flex-shrink:0; }
+.co-rtsel-n{ display:block; font-size:14.5px; font-weight:600; }
+.co-rtsel-d{ display:block; font-size:13px; color:var(--muted-foreground); margin-top:2px; line-height:1.5; }
+
 /* ══ Lookup field ════════════════════════════════════════════════════
    One control, two parts: the value, and the mark that says this field
    points at a record elsewhere. The mark is the same glyph the type
@@ -794,7 +824,7 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    type that rides on a lookup rather than a privilege of master-detail.
    ══════════════════════════════════════════════════════════════════════ */
 
-const STORE_KEY = 'rl.customObjects.v7';
+const STORE_KEY = 'rl.customObjects.v9';
 
 /* ── Data types ───────────────────────────────────────────────────────
    One shared list, which is the recommendation in both docs: the same
@@ -1567,6 +1597,92 @@ const findAccount = id => ACCOUNT_ROWS.find(a => a.id === id || a.name === id);
 const findProject = id => PROJECT_ROWS.find(p => p.id === id || p.name === id);
 
 /* The lookup an object uses to reach a place, if it has one. */
+/* ══ Record types and layouts ════════════════════════════════════════
+   A record type is a kind of record: it picks which picklist values
+   apply and which permission sets may create it. Its layout is the
+   screen for that kind. Exactly one layout per type, made with the type
+   and never linked by hand -- so there is no mapping to keep in step.
+
+   Every object starts with one default type the admin never sees. It
+   appears the moment a second type exists, so records made before then
+   always have a type and reports can always group by it. */
+const SYSTEM_ON_LAYOUT = ['Created by','Created at','Updated by','Updated at'];
+
+function defaultLayout(o){
+  return {
+    sections:[{id:uid('sec'), title:'Details', cols:2,
+      fields:(o.fields || []).map(f => ({id:f.id, required:false, readonly:false}))}],
+    highlights:(o.fields || []).filter(f => ['SELECT','CURRENCY','ROLLUP'].includes(f.type))
+      .slice(0, 4).map(f => f.id),
+    related:'ALL',
+  };
+}
+function newRecordType(o, name, hidden){
+  return {id:uid('rt'), name, description:'', active:true, hidden:!!hidden,
+          picklists:{}, defaults:{}, layout:defaultLayout(o)};
+}
+/* The object always has at least one; the admin sees them only once
+   there is a real choice to make. */
+const allTypes = o => (o.recordTypes || []);
+const liveTypes = o => allTypes(o).filter(rt => rt.active);
+const hasTypes = o => allTypes(o).some(rt => !rt.hidden);
+const shownTypes = o => hasTypes(o) ? allTypes(o) : [];
+const defaultType = o => allTypes(o).find(rt => rt.id === o.defaultRT) || allTypes(o)[0];
+const recType = (o, rec) => allTypes(o).find(rt => rt.id === (rec || {}).rt) || defaultType(o);
+const typeLayout = (o, rec) => (recType(o, rec) || {}).layout || defaultLayout(o);
+
+/* Which picklist values a type allows. No entry means all of them. */
+function typeValues(rt, f){
+  const picked = rt && rt.picklists && rt.picklists[f.id];
+  const all = (f.settings.options || []).map(x => x.label);
+  return picked ? all.filter(v => picked.includes(v)) : all;
+}
+
+/* Which types a permission set may create. No entry means all of them,
+   which is the default for a type the admin has just made. */
+function canCreateType(objId, rtId){
+  const ps = actingSet();
+  const line = ps && ps.objects[objId];
+  if(!line || !has(line.create)) return false;
+  return !line.recordTypes || line.recordTypes.includes(rtId);
+}
+const creatableTypes = o => liveTypes(o).filter(rt => canCreateType(o.id, rt.id));
+
+/* A person can pin the type they always make, and stop being asked. */
+const myDefaultType = objId => (state.myTypes || {})[objId] || '';
+function setMyDefaultType(objId, rtId){
+  (state.myTypes || (state.myTypes = {}))[objId] = rtId || '';
+  save();
+}
+
+/* Every object carries the machinery, however old its data. */
+function ensureRecordTypes(){
+  state.objects.forEach(o => {
+    if(!o.recordTypes || !o.recordTypes.length){
+      o.recordTypes = [newRecordType(o, 'Default', true)];
+      o.defaultRT = o.recordTypes[0].id;
+    }
+    const def = defaultType(o);
+    (o.rows || []).forEach(r => { if(!r.rt) r.rt = def.id; });
+  });
+}
+/* A new field lands at the end of every layout, and a new lookup's
+   related list with it. The admin can take either out again. */
+function addFieldToLayouts(o, fieldId){
+  allTypes(o).forEach(rt => {
+    const L = rt.layout, secs = L.sections;
+    if(secs.some(sec => sec.fields.some(x => x.id === fieldId))) return;
+    (secs[secs.length - 1] || secs[0]).fields.push({id:fieldId, required:false, readonly:false});
+  });
+}
+function removeFieldFromLayouts(o, fieldId){
+  allTypes(o).forEach(rt => {
+    rt.layout.sections.forEach(sec => { sec.fields = sec.fields.filter(x => x.id !== fieldId); });
+    rt.layout.highlights = rt.layout.highlights.filter(x => x !== fieldId);
+    Object.keys(rt.picklists || {}).forEach(k => { if(k === fieldId) delete rt.picklists[k]; });
+  });
+}
+
 /* ══ Multi-select lookup (B9) ════════════════════════════════════════
    One record to many, both ways. The links are not stored on either
    record: Rocketlane makes a linking object with one required lookup to
@@ -2263,7 +2379,9 @@ function viewRecord(){
   /* Each multi-select lookup gets its own list of the records on the
      other side -- the links read as what they join, never as the rows
      that join them. */
-  const msLists = o.fields.filter(f => f.type === 'MSLOOKUP').map(f => {
+  const RL = typeLayout(o, rec);
+  const inRel = k => RL.related === 'ALL' || (RL.related || []).includes(k);
+  const msLists = o.fields.filter(f => f.type === 'MSLOOKUP' && inRel(f.id)).map(f => {
     const names = msNames(o, f, rec);
     const t = obj(f.settings.target);
     const sub = n => t ? (t.rows || []).find(x => x.name === n) : null;
@@ -2492,15 +2610,38 @@ function confirmDeleteRecord(objId, recId){
    show their own message. ────────────────────────────────────────── */
 let rd = null;
 
-function openRecordDrawer(objId, recId, presetField, presetValue){
+/* §7: which type, before the form. Asked only when the person can
+   actually make more than one, and never again once they have pinned
+   their own. */
+function openRecordDrawer(objId, recId, presetField, presetValue, forceType){
   const o = obj(objId);
   const rec = recId ? (o.rows || []).find(r => r.id === recId) : null;
+  if(!rec && !forceType){
+    const choices = creatableTypes(o);
+    const mine = myDefaultType(objId);
+    const pinned = choices.find(t => t.id === mine);
+    if(choices.length > 1 && !pinned){
+      pickType0 = {objId, presetField, presetValue, sel:(defaultType(o) || {}).id, pin:false};
+      if(!choices.some(t => t.id === pickType0.sel)) pickType0.sel = choices[0].id;
+      typePickRender();
+      return;
+    }
+    forceType = (pinned || choices[0] || defaultType(o) || {}).id;
+  }
   rd = {objId, recId: recId || null, err:{}, ruleErrors:[], msDraft:{},
     d: rec ? JSON.parse(JSON.stringify(rec))
            : {name:'', values:{}, createdAt:'2026-12-03', createdBy:'Vivek S'}};
   o.fields.filter(f => f.type === 'MSLOOKUP').forEach(f => {
     rd.msDraft[f.id] = rec ? msNames(o, f, rec) : [];
   });
+  rd.d.rt = rec ? rec.rt : forceType;
+  /* A type can set its own starting values. */
+  if(!rec){
+    const t = recType(o, rd.d);
+    Object.entries((t || {}).defaults || {}).forEach(([fid, v]) => {
+      if(rd.d.values[fid] === undefined) rd.d.values[fid] = v;
+    });
+  }
   if(!rec && presetField){
     const pf = o.fields.find(x => x.id === presetField);
     if(pf && pf.type === 'MSLOOKUP') rd.msDraft[presetField] = [presetValue];
@@ -2509,7 +2650,7 @@ function openRecordDrawer(objId, recId, presetField, presetValue){
   rdRender();
 }
 
-function rdInput(o, f){
+function rdInput(o, f, t){
   const v = rd.d.values[f.id];
   const set = `rdSet('${f.id}', this.value)`;
   if(f.type === 'FORMULA' || f.type === 'ROLLUP' || f.type === 'MIRROR')
@@ -2518,11 +2659,14 @@ function rdInput(o, f){
   if(f.type === 'CHECKBOX')
     return `<button class="co-chk${v ? ' on' : ''}" onclick="rdSet('${f.id}', !rd.d.values['${f.id}'])"
               role="checkbox" aria-checked="${!!v}">${v ? ICO.check : ''}</button>`;
-  if(f.type === 'SELECT')
+  if(f.type === 'SELECT'){
+    const allowed = t ? typeValues(t, f) : (f.settings.options || []).map(x => x.label);
     return `<select class="co-input" onchange="${set}">
         <option value="">—</option>
-        ${(f.settings.options || []).map(x => `<option ${v === x.label ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
+        ${(f.settings.options || []).filter(x => allowed.includes(x.label) || v === x.label)
+          .map(x => `<option ${v === x.label ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
       </select>`;
+  }
   if(f.type === 'MULTISELECT')
     return `<div class="co-multi">${(f.settings.options || []).map(x => {
         const on = Array.isArray(v) && v.includes(x.label);
@@ -2599,7 +2743,26 @@ function rdRender(){
           : `<input class="co-input" value="${esc(rd.d.name)}" oninput="rd.d.name = this.value; delete rd.err.name">`,
         auto ? 'Numbered on save.' : '', fErr('name', rd.err))}
 
-      ${o.fields.map(f => field(esc(f.label), !!f.required, rdInput(o, f), esc(f.help || ''))).join('')}
+      ${(() => {
+        const L = typeLayout(o, rd.d);
+        const t = recType(o, rd.d);
+        return L.sections.map(sec => `
+          ${L.sections.length > 1 ? `<div class="co-formsec">${esc(sec.title)}</div>` : ''}
+          ${sec.fields.map(ref => {
+            const f = o.fields.find(x => x.id === ref.id);
+            if(!f) return '';
+            /* A required field binds everywhere; required here binds
+               this screen. Both show the same mark to the person
+               filling it in -- the difference is the admin's. */
+            const must = !!f.required || !!ref.required;
+            const locked = !!ref.readonly;
+            return field(esc(f.label), must,
+              locked ? `<div class="co-input co-readonly">${esc(cellText(o, f, rd.d)) || '—'}
+                  <span class="co-ro-tag">Read-only here</span></div>`
+                : rdInput(o, f, t),
+              esc(f.help || ''), fErr('f_' + f.id, rd.err));
+          }).join('')}`).join('');
+      })()}
     </div>` +
     drawerFoot('', editing ? 'Save' : `Create ${esc(o.label.toLowerCase())}`, 'rdSave()'),
     560, 'record:' + (rd.recId || 'new'));
@@ -2625,6 +2788,53 @@ function applyMappings(o, lookupField, d){
       ? mapSrcValue(lookupField.settings.target, name, m.src, true)
       : '';
   });
+}
+
+/* The selection screen of §7. Description under each name, and the
+   checkbox that stops it appearing again. */
+let pickType0 = null;
+function typePickSet(id){ pickType0.sel = id; typePickRender(); }
+function typePickPin(){ pickType0.pin = !pickType0.pin; typePickRender(); }
+function typePickGo(){
+  const {objId, presetField, presetValue, sel, pin} = pickType0;
+  if(pin) setMyDefaultType(objId, sel);
+  pickType0 = null; closeDialog();
+  openRecordDrawer(objId, null, presetField, presetValue, sel);
+}
+function typePickRender(){
+  const o = obj(pickType0.objId);
+  const choices = creatableTypes(o);
+  document.getElementById('dialog-host').innerHTML = `
+    <div class="sc-dialog-overlay" onclick="if(event.target===this){pickType0=null;closeDialog();}">
+      <div class="sc-dialog co-add" role="dialog" aria-modal="true">
+        <div class="co-pick-head">
+          <div class="sc-dialog-title">New ${esc(o.label.toLowerCase())}</div>
+          <button class="rl-drawer-close" onclick="pickType0=null;closeDialog()" aria-label="Close">${ICO.x}</button>
+        </div>
+        <div class="co-add-body">
+          <div class="co-rtsel">
+            ${choices.map(t => `
+              <button class="co-rtsel-i${pickType0.sel === t.id ? ' on' : ''}" onclick="typePickSet('${t.id}')">
+                <span class="co-radio${pickType0.sel === t.id ? ' on' : ''}"></span>
+                <span>
+                  <span class="co-rtsel-n">${esc(t.name)}</span>
+                  ${t.description ? `<span class="co-rtsel-d">${esc(t.description)}</span>` : ''}
+                </span>
+              </button>`).join('')}
+          </div>
+          <div class="co-check" style="margin-top:14px" onclick="typePickPin()">
+            <span class="sc-check${pickType0.pin ? ' sc-check--on' : ''}">${pickType0.pin ? ICO.check : ''}</span>
+            <div><div class="co-ctl-t">Always use this record type</div>
+              <div class="co-ctl-d">Skips this step next time. Change it in your settings.</div></div>
+          </div>
+        </div>
+        <div class="co-pick-foot">
+          <span class="co-pick-sel"></span>
+          <button class="rl-btn v-outline sz-md" onclick="pickType0=null;closeDialog()"><span class="rl-btn-label">Cancel</span></button>
+          <button class="rl-btn v-primary sz-md" onclick="typePickGo()"><span class="rl-btn-label">Continue</span></button>
+        </div>
+      </div>
+    </div>`;
 }
 
 /* ══ Lookup picker ═══════════════════════════════════════════════════
@@ -2768,11 +2978,16 @@ function rdSave(){
   rd.err = {}; rd.ruleErrors = [];
   const auto = o.recordNameType === 'AUTONUMBER';
   if(!auto && !(d.name || '').trim()) rd.err.name = `Give the ${o.label.toLowerCase()} a ${o.recordNameLabel.toLowerCase()}.`;
+  const blank = v => v === undefined || v === '' || v === null || (Array.isArray(v) && !v.length);
   o.fields.filter(f => f.required && f.type !== 'MSLOOKUP').forEach(f => {
-    const v = d.values[f.id];
-    if(v === undefined || v === '' || v === null || (Array.isArray(v) && !v.length))
-      rd.err['f_' + f.id] = 'Required.';
+    if(blank(d.values[f.id])) rd.err['f_' + f.id] = 'Required.';
   });
+  /* Required on this layout: the same stop, but only from this screen. */
+  typeLayout(o, d).sections.forEach(sec => sec.fields.forEach(ref => {
+    const f = o.fields.find(x => x.id === ref.id);
+    if(ref.required && f && !f.required && blank(d.values[f.id]))
+      rd.err['f_' + f.id] = `Required on the ${esc(recType(o, d).name)} layout.`;
+  }));
   o.fields.filter(f => f.type === 'MSLOOKUP' && f.settings.requireOne).forEach(f => {
     if(!(rd.msDraft[f.id] || []).length) rd.err['f_' + f.id] = 'Link at least one.';
   });
@@ -2893,7 +3108,8 @@ function sidebarSettings(){ return `
 function render(){
   const main = document.getElementById('main');
   main.innerHTML =
-      route.view === 'accounts' ? viewAccounts()
+      route.view === 'layout'   ? viewLayout()
+    : route.view === 'accounts' ? viewAccounts()
     : route.view === 'projects' ? viewProjects()
     : route.view === 'account'  ? viewPlace('ACCOUNT')
     : route.view === 'project'  ? viewPlace('PROJECT')
@@ -2987,6 +3203,417 @@ function viewList(){
   </div>`;
 }
 
+/* ── Record types ──────────────────────────────────────────────────
+   Listed only once the admin has made one. Until then the object has a
+   single hidden type doing its job quietly, which is what lets every
+   record carry a type from the day it was made. */
+function viewTypes(o){
+  const types = shownTypes(o);
+  if(!types.length) return `
+    <div class="co-empty">
+      <div class="co-empty-t">No record types yet</div>
+      <div class="co-empty-d">Add one when ${esc(o.plural.toLowerCase())} come in kinds that need
+        different screens or different picklist values &mdash; an enterprise order and an SMB order,
+        say. Everything else keeps the one screen it has.</div>
+      <button class="rl-btn v-primary sz-md" onclick="openTypeDrawer('${o.id}')">
+        <span class="rl-btn-label">New record type</span>${ICO.plus}</button>
+    </div>`;
+
+  return `
+    <div class="co-actions">
+      <button class="rl-btn v-primary sz-lg" onclick="openTypeDrawer('${o.id}')">
+        <span class="rl-btn-label">New record type</span>${ICO.plus}</button>
+    </div>
+    <div class="co-card">
+      <div class="co-band"><span class="co-band-t">Record types</span>
+        <span class="co-band-n">(${types.length})</span></div>
+      <div class="co-band-d">Each type has one layout, made with it. A type decides which picklist
+        values apply and which permission sets can create it &mdash; it is not access.</div>
+      <table class="co-table">
+        <thead><tr><th style="padding-left:20px">Name</th><th>Description</th>
+          <th>Picklist values</th><th>Records</th><th class="co-fcol">Active</th><th class="col-menu"></th></tr></thead>
+        <tbody>
+          ${types.map(rt => {
+            const n = (o.rows || []).filter(r => r.rt === rt.id).length;
+            const narrowed = Object.keys(rt.picklists || {}).length;
+            return `<tr class="is-clickable" onclick="go('layout','${o.id}','${rt.id}')">
+              <td style="padding-left:20px"><div class="co-fname">${esc(rt.name)}</div>
+                ${o.defaultRT === rt.id ? ' ' + tag('Default', 'blue', 'sm', 'Used by import, API and sync') : ''}</td>
+              <td style="color:var(--muted-foreground)">${esc(rt.description) || '&mdash;'}</td>
+              <td style="color:var(--muted-foreground)">${narrowed ? `${narrowed} field${narrowed === 1 ? '' : 's'} narrowed` : 'All values'}</td>
+              <td style="color:var(--muted-foreground)">${n}</td>
+              <td class="co-fcol">${rt.active ? ICO.check : '<span style="color:var(--muted-foreground)">Off</span>'}</td>
+              <td class="col-menu"><button class="co-menu-btn"
+                onclick="event.stopPropagation();typeMenu(event,'${o.id}','${rt.id}')">${ICO.dots}</button></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function typeMenu(ev, objId, rtId){
+  const o = obj(objId), rt = allTypes(o).find(x => x.id === rtId);
+  const n = (o.rows || []).filter(r => r.rt === rtId).length;
+  showMenu(ev, [
+    {label:'Edit layout', fn:() => go('layout', objId, rtId)},
+    {label:'Edit record type', fn:() => openTypeDrawer(objId, rtId)},
+    {label:o.defaultRT === rtId ? 'Already the default' : 'Make default',
+     disabled:o.defaultRT === rtId,
+     fn:() => { o.defaultRT = rtId; save(); render(); toast(`${rt.name} is the default record type.`); }},
+    {label:rt.active ? 'Deactivate' : 'Activate',
+     fn:() => { rt.active = !rt.active; save(); render();
+       toast(rt.active ? `${rt.name} is active.`
+         : `${rt.name} deactivated. Existing ${esc(o.plural.toLowerCase())} keep it.`); }},
+    '-',
+    {label:n ? `Delete \u2014 ${n} record${n === 1 ? '' : 's'} use it` : 'Delete record type',
+     danger:true, disabled:!!n || allTypes(o).length < 2,
+     title:n ? 'Move those records to another type first.'
+       : allTypes(o).length < 2 ? 'An object keeps at least one record type.' : '',
+     fn:() => { o.recordTypes = allTypes(o).filter(x => x.id !== rtId);
+       if(o.defaultRT === rtId) o.defaultRT = allTypes(o)[0].id;
+       save(); render(); toast(`${rt.name} deleted.`); }},
+  ]);
+}
+
+/* ── The record type drawer ──────────────────────────────────────── */
+let rt = null;
+function openTypeDrawer(objId, rtId){
+  const o = obj(objId);
+  const existing = rtId ? allTypes(o).find(x => x.id === rtId) : null;
+  rt = {objId, rtId:rtId || null, err:{},
+        d: existing ? JSON.parse(JSON.stringify(existing))
+          : {name:'', description:'', active:true, picklists:{}, defaults:{}}};
+  rtRender();
+}
+function rtSet(k, v){ rt.d[k] = v; delete rt.err[k]; rtRender(); }
+function rtToggleValue(fieldId, value){
+  const o = obj(rt.objId), f = o.fields.find(x => x.id === fieldId);
+  const all = (f.settings.options || []).map(x => x.label);
+  const cur = rt.d.picklists[fieldId] || all.slice();
+  const next = cur.includes(value) ? cur.filter(v => v !== value) : [...cur, value];
+  /* Back to everything is the same as having said nothing. */
+  if(next.length === all.length) delete rt.d.picklists[fieldId];
+  else rt.d.picklists[fieldId] = next;
+  if(rt.d.defaults[fieldId] && !next.includes(rt.d.defaults[fieldId])) delete rt.d.defaults[fieldId];
+  rtRender();
+}
+
+function rtRender(){
+  const o = obj(rt.objId), d = rt.d, editing = !!rt.rtId;
+  const picklists = o.fields.filter(f => f.type === 'SELECT');
+
+  showDrawer(
+    drawerHead(editing ? 'Edit record type' : 'New record type') + `
+    <div class="rl-drawer-body">
+      ${field('Name', true,
+        `<input class="co-input" value="${esc(d.name)}" placeholder="eg. Enterprise"
+          oninput="rt.d.name = this.value; delete rt.err.name">`,
+        '', fErr('name', rt.err))}
+
+      ${field('Description', false,
+        `<input class="co-input" value="${esc(d.description)}" placeholder="eg. Large deals that need legal approval"
+          oninput="rt.d.description = this.value">`,
+        'Shown under the name when someone picks a type.')}
+
+      <div class="co-check" onclick="rtSet('active', !rt.d.active)">
+        <span class="sc-check${d.active ? ' sc-check--on' : ''}">${d.active ? ICO.check : ''}</span>
+        <div><div class="co-ctl-t">Active</div>
+          <div class="co-ctl-d">Off stops new records using it. Existing ones keep it.</div></div>
+      </div>
+
+      ${picklists.length ? `
+        <div class="co-f"><div class="rl-field">
+          <label class="rl-field-label">Picklist values</label>
+          <div class="rl-field-hint" style="margin:0 0 10px">Untick what this kind of record never uses.
+            The field keeps all its values, so reports still group every ${esc(o.label.toLowerCase())} together.</div>
+          ${picklists.map(f => {
+            const all = (f.settings.options || []).map(x => x.label);
+            const on = d.picklists[f.id] || all;
+            return `<div class="co-rtpick">
+              <div class="co-rtpick-h">${esc(f.label)}
+                <span class="co-rtpick-n">${on.length} of ${all.length}</span></div>
+              <div class="co-chips">
+                ${all.map(v => `<button class="co-chip co-chip-pick${on.includes(v) ? ' on' : ''}"
+                  onclick="rtToggleValue('${f.id}','${esc(v).replace(/'/g, "\\'")}')">${esc(v)}</button>`).join('')}
+              </div>
+              ${on.length ? `<div class="co-rtpick-d">Default
+                <select class="co-input co-rtpick-sel" onchange="rt.d.defaults['${f.id}'] = this.value; rtRender()">
+                  <option value="">None</option>
+                  ${on.map(v => `<option ${d.defaults[f.id] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+                </select></div>` : '<div class="co-rtpick-d" style="color:var(--co-red)">Leave at least one value.</div>'}
+            </div>`;
+          }).join('')}
+        </div></div>` : ''}
+
+      ${editing ? '' : `<div class="co-note">
+        <span class="co-note-ico">${ICO.info}</span>
+        <div>Saving creates this type's layout as a copy of the current one. Every permission set that
+          can create ${esc(o.plural.toLowerCase())} gets it until you narrow that in Permissions.</div>
+      </div>`}
+    </div>` +
+    drawerFoot('', editing ? 'Save record type' : 'Create record type', 'rtSave()'),
+    560, 'rtype:' + (rt.rtId || 'new'));
+}
+
+function rtSave(){
+  const o = obj(rt.objId), d = rt.d;
+  rt.err = {};
+  const name = (d.name || '').trim();
+  if(!name) rt.err.name = 'Give the record type a name.';
+  else if(allTypes(o).some(x => x.id !== rt.rtId && x.name.toLowerCase() === name.toLowerCase()))
+    rt.err.name = `${o.label} already has a record type called \u201c${name}\u201d.`;
+  const empty = Object.keys(d.picklists).find(k => !d.picklists[k].length);
+  if(empty) rt.err.name = rt.err.name || 'One picklist has no values left.';
+  if(Object.keys(rt.err).length){ rtRender(); return; }
+  d.name = name;
+
+  if(rt.rtId){
+    const i = allTypes(o).findIndex(x => x.id === rt.rtId);
+    o.recordTypes[i] = Object.assign({}, o.recordTypes[i], d);
+    toast(`${name} saved.`);
+  }else{
+    /* The first real type reveals the default that was always there. */
+    const first = !hasTypes(o);
+    const made = Object.assign(newRecordType(o, name), d, {id:uid('rt'), layout:defaultLayout(o)});
+    /* It copies the layout of the object's default, not a bare one. */
+    const base = defaultType(o);
+    if(base) made.layout = JSON.parse(JSON.stringify(base.layout));
+    o.recordTypes.push(made);
+    if(first) allTypes(o).forEach(x => { x.hidden = false; });
+    toast(first
+      ? `${name} created. The existing screen became a record type too \u2014 rename it to suit.`
+      : `${name} created, with its own layout.`);
+  }
+  o.updated = 'Just now';
+  save(); closeDrawer(); render();
+}
+
+/* ── The layout ────────────────────────────────────────────────────
+   One screen per record type: sections of fields, what the highlights
+   are, and which related lists show. Required and read-only here bind
+   this screen only -- a required *field* binds import and the API too,
+   which is a different promise and says so. */
+function viewLayout(){
+  const o = obj(route.id);
+  if(!o){ route.view = 'list'; return viewList(); }
+  const t = allTypes(o).find(x => x.id === route.tab) || defaultType(o);
+  if(!t){ route.view = 'object'; route.tab = 'types'; return viewObject(); }
+  const L = t.layout;
+  const placed = new Set(L.sections.flatMap(sec => sec.fields.map(x => x.id)));
+  const spare = o.fields.filter(f => !placed.has(f.id));
+  const lookups = o.fields.filter(f => ['LOOKUP','MSLOOKUP'].includes(f.type));
+  const inRelated = k => L.related === 'ALL' || (L.related || []).includes(k);
+
+  const head = `
+    <div class="co-head">
+      <div class="co-crumb"><a onclick="go('list')">Custom objects</a><span>\u203a</span>
+        <a onclick="go('object','${o.id}','types')">${esc(o.label)}</a><span>\u203a</span>
+        <span>${esc(t.name)} layout</span></div>
+      <div class="co-title">${ICON_CUBE} ${esc(t.name)} layout</div>
+      <div class="co-desc">The screen for ${esc(t.name.toLowerCase())} ${esc(o.plural.toLowerCase())}.
+        Every field still belongs to the object &mdash; leaving one off hides it here, not in reports or the API.</div>
+    </div>`;
+
+  return head + `<div class="co-scroll">
+    <div class="co-actions">
+      <button class="rl-btn v-outline sz-lg" onclick="layAddSection('${o.id}','${t.id}')">
+        <span class="rl-btn-label">Add section</span>${ICO.plus}</button>
+    </div>
+
+    <div class="co-card">
+      <div class="co-band"><span class="co-band-t">Highlights</span>
+        <span class="co-band-n">(${L.highlights.length}/4)</span></div>
+      <div class="co-band-d">Cards at the top of the record, like Account Info.</div>
+      <div style="padding:14px 20px">
+        <div class="co-chips">
+          ${L.highlights.length ? L.highlights.map(id => {
+            const f = o.fields.find(x => x.id === id);
+            return f ? `<span class="co-chip">${esc(f.label)}
+              <button onclick="layHighlight('${o.id}','${t.id}','${id}')" aria-label="Remove">${ICO.x}</button></span>` : '';
+          }).join('') : '<span class="co-rel-empty">None yet.</span>'}
+        </div>
+        ${L.highlights.length < 4 ? `<select class="co-input" style="max-width:280px;margin-top:10px"
+          onchange="layHighlight('${o.id}','${t.id}', this.value)">
+          <option value="">Add a highlight\u2026</option>
+          ${o.fields.filter(f => !L.highlights.includes(f.id) && !['MULTILINE','MSLOOKUP'].includes(f.type))
+            .map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join('')}
+        </select>` : ''}
+      </div>
+    </div>
+
+    ${L.sections.map((sec, si) => `
+      <div class="co-card" style="margin-top:16px">
+        <div class="co-band">
+          <input class="co-input co-sec-title" value="${esc(sec.title)}"
+            oninput="laySet('${o.id}','${t.id}','${sec.id}','title', this.value)">
+          <span class="co-band-n">${sec.fields.length} field${sec.fields.length === 1 ? '' : 's'}</span>
+          <select class="co-input co-sec-cols" onchange="laySet('${o.id}','${t.id}','${sec.id}','cols', +this.value)">
+            <option value="1" ${sec.cols === 1 ? 'selected' : ''}>1 column</option>
+            <option value="2" ${sec.cols === 2 ? 'selected' : ''}>2 columns</option>
+          </select>
+          <button class="co-icon-btn" onclick="laySection('${o.id}','${t.id}','${sec.id}',-1)"
+            ${si === 0 ? 'disabled' : ''} title="Move up">${ICO.chevUp}</button>
+          <button class="co-icon-btn" onclick="laySection('${o.id}','${t.id}','${sec.id}',1)"
+            ${si === L.sections.length - 1 ? 'disabled' : ''} title="Move down">${ICO.chevDown}</button>
+          <button class="co-icon-btn" onclick="layDropSection('${o.id}','${t.id}','${sec.id}')"
+            ${L.sections.length < 2 ? 'disabled' : ''} title="${L.sections.length < 2 ? 'A layout keeps one section' : 'Remove section'}">${ICO.trash}</button>
+        </div>
+        <table class="co-table">
+          <thead><tr><th style="padding-left:20px">Field</th><th>Type</th>
+            <th class="co-fcol">Required here</th><th class="co-fcol">Read-only here</th>
+            <th class="co-lay-act"></th></tr></thead>
+          <tbody>
+            ${sec.fields.length ? sec.fields.map((ref, fi) => {
+              const f = o.fields.find(x => x.id === ref.id);
+              if(!f) return '';
+              const calc = ['FORMULA','ROLLUP','MIRROR'].includes(f.type);
+              return `<tr>
+                <td style="padding-left:20px"><div class="co-fname">${esc(f.label)}</div>
+                  ${f.required ? ' ' + tag('Always required', 'purple', 'sm', 'Required on the field itself — applies on import and the API too') : ''}</td>
+                <td><span class="co-type">${typeIcon(f.type)}${esc(typeMeta(f.type).label)}</span></td>
+                <td class="co-fcol">${f.required
+                  ? `<span style="color:var(--muted-foreground)">\u2014</span>`
+                  : `<button class="sc-check${ref.required ? ' sc-check--on' : ''}"
+                      onclick="layFlag('${o.id}','${t.id}','${sec.id}','${ref.id}','required')">${ref.required ? ICO.check : ''}</button>`}</td>
+                <td class="co-fcol">${calc
+                  ? `<span style="color:var(--muted-foreground)">Always</span>`
+                  : `<button class="sc-check${ref.readonly ? ' sc-check--on' : ''}"
+                      onclick="layFlag('${o.id}','${t.id}','${sec.id}','${ref.id}','readonly')">${ref.readonly ? ICO.check : ''}</button>`}</td>
+                <td class="co-lay-act">
+                  <button class="co-icon-btn" onclick="layMove('${o.id}','${t.id}','${sec.id}','${ref.id}',-1)"
+                    ${fi === 0 ? 'disabled' : ''} title="Move up">${ICO.chevUp}</button>
+                  <button class="co-icon-btn" onclick="layMove('${o.id}','${t.id}','${sec.id}','${ref.id}',1)"
+                    ${fi === sec.fields.length - 1 ? 'disabled' : ''} title="Move down">${ICO.chevDown}</button>
+                  <button class="co-icon-btn" onclick="layRemove('${o.id}','${t.id}','${sec.id}','${ref.id}')"
+                    title="Take off this layout">${ICO.x}</button>
+                </td>
+              </tr>`;
+            }).join('')
+            : `<tr><td colspan="5" style="padding:20px;color:var(--muted-foreground)">Nothing in this section yet.</td></tr>`}
+          </tbody>
+        </table>
+        ${spare.length ? `<div style="padding:12px 20px;border-top:1px solid var(--co-border-soft)">
+          <select class="co-input" style="max-width:320px"
+            onchange="layAdd('${o.id}','${t.id}','${sec.id}', this.value)">
+            <option value="">Add a field to ${esc(sec.title)}\u2026</option>
+            ${spare.map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join('')}
+          </select></div>` : ''}
+      </div>`).join('')}
+
+    ${spare.length ? `<div class="co-note" style="margin-top:16px">
+      <span class="co-note-ico">${ICO.info}</span>
+      <div><b>${spare.length} field${spare.length === 1 ? '' : 's'} not on this layout:</b>
+        ${spare.map(f => esc(f.label)).join(', ')}. Still in reports, list views and the API
+        for anyone whose field access allows it.</div>
+    </div>` : ''}
+
+    ${lookups.length ? `
+    <div class="co-card" style="margin-top:16px">
+      <div class="co-band"><span class="co-band-t">Related lists</span></div>
+      <div class="co-band-d">Lists of linked records on the record page.</div>
+      <table class="co-table"><tbody>
+        ${lookups.map(f => `<tr>
+          <td style="padding-left:20px"><div class="co-fname">${esc(f.settings.relatedListLabel || f.label)}</div>
+            <div style="font-size:12.5px;color:var(--muted-foreground)">Through ${esc(f.label)}</div></td>
+          <td class="co-fcol"><button class="sc-check${inRelated(f.id) ? ' sc-check--on' : ''}"
+            onclick="layRelated('${o.id}','${t.id}','${f.id}')">${inRelated(f.id) ? ICO.check : ''}</button></td>
+        </tr>`).join('')}
+      </tbody></table>
+    </div>` : ''}
+
+    <div class="co-card" style="margin-top:16px">
+      <div class="co-band"><span class="co-band-t">Always on the record</span></div>
+      <div class="co-band-d">${esc(o.recordNameLabel)} and the system fields.
+        They cannot be taken off a layout.</div>
+      <table class="co-table"><tbody>
+        ${[o.recordNameLabel, ...SYSTEM_ON_LAYOUT].map(l => `<tr>
+          <td style="padding-left:20px;color:var(--muted-foreground)">${esc(l)}</td></tr>`).join('')}
+      </tbody></table>
+    </div>
+  </div>`;
+}
+
+/* Every edit works on the live layout and saves at once -- there is no
+   draft to lose, and nothing here can break a record. */
+function layOf(objId, rtId){
+  const o = obj(objId), t = allTypes(o).find(x => x.id === rtId);
+  return {o, t, L:t.layout};
+}
+const laySave = () => { save(); render(); };
+function laySet(objId, rtId, secId, k, v){
+  const {L} = layOf(objId, rtId);
+  const sec = L.sections.find(x => x.id === secId);
+  sec[k] = v;
+  if(k === 'title'){ save(); return; }   /* typing keeps its caret */
+  laySave();
+}
+function layAddSection(objId, rtId){
+  const {L} = layOf(objId, rtId);
+  L.sections.push({id:uid('sec'), title:'New section', cols:2, fields:[]});
+  laySave();
+}
+function layDropSection(objId, rtId, secId){
+  const {L} = layOf(objId, rtId);
+  const sec = L.sections.find(x => x.id === secId);
+  const rest = L.sections.filter(x => x.id !== secId);
+  /* Its fields go back to the layout, not off it. */
+  if(sec.fields.length) rest[rest.length - 1].fields.push(...sec.fields);
+  L.sections = rest;
+  laySave();
+}
+function laySection(objId, rtId, secId, d){
+  const {L} = layOf(objId, rtId);
+  const i = L.sections.findIndex(x => x.id === secId);
+  const [sec] = L.sections.splice(i, 1);
+  L.sections.splice(i + d, 0, sec);
+  laySave();
+}
+function layAdd(objId, rtId, secId, fieldId){
+  if(!fieldId) return;
+  const {L} = layOf(objId, rtId);
+  L.sections.find(x => x.id === secId).fields.push({id:fieldId, required:false, readonly:false});
+  laySave();
+}
+function layRemove(objId, rtId, secId, fieldId){
+  const {L} = layOf(objId, rtId);
+  const sec = L.sections.find(x => x.id === secId);
+  sec.fields = sec.fields.filter(x => x.id !== fieldId);
+  laySave();
+}
+function layMove(objId, rtId, secId, fieldId, d){
+  const {L} = layOf(objId, rtId);
+  const sec = L.sections.find(x => x.id === secId);
+  const i = sec.fields.findIndex(x => x.id === fieldId);
+  const [ref] = sec.fields.splice(i, 1);
+  sec.fields.splice(i + d, 0, ref);
+  laySave();
+}
+function layFlag(objId, rtId, secId, fieldId, k){
+  const {L} = layOf(objId, rtId);
+  const ref = L.sections.find(x => x.id === secId).fields.find(x => x.id === fieldId);
+  ref[k] = !ref[k];
+  /* A field cannot be demanded and locked on the same screen. */
+  if(ref.required && ref.readonly) ref[k === 'required' ? 'readonly' : 'required'] = false;
+  laySave();
+}
+function layHighlight(objId, rtId, fieldId){
+  if(!fieldId) return;
+  const {L} = layOf(objId, rtId);
+  L.highlights = L.highlights.includes(fieldId)
+    ? L.highlights.filter(x => x !== fieldId)
+    : [...L.highlights, fieldId].slice(0, 4);
+  laySave();
+}
+function layRelated(objId, rtId, key){
+  const {o, L} = layOf(objId, rtId);
+  const all = o.fields.filter(f => ['LOOKUP','MSLOOKUP'].includes(f.type)).map(f => f.id);
+  const cur = L.related === 'ALL' ? all.slice() : (L.related || []).slice();
+  const next = cur.includes(key) ? cur.filter(x => x !== key) : [...cur, key];
+  L.related = next.length === all.length ? 'ALL' : next;
+  laySave();
+}
+
 /* ── Object detail ────────────────────────────────────────────────── */
 function viewObject(){
   const o = obj(route.id);
@@ -2994,10 +3621,13 @@ function viewObject(){
   const tabs = [
     ['fields','Fields & Relationships', o.fields.length],
     ['rules','Validation rules', (o.rules || []).length],
+    ['types','Record types', hasTypes(o) ? allTypes(o).length : null],
     ['access','Access', null],
     ['details','Details', null],
   ];
-  const later = ['Record types','Page layouts','Automations'];
+  /* Page layouts is not a tab of its own: a layout belongs to its
+     record type, and the doc has no step that links the two. */
+  const later = ['Automations'];
 
   const head = `
     <div class="co-head">
@@ -3014,7 +3644,8 @@ function viewObject(){
       </div>
     </div>`;
 
-  const body = route.tab === 'details' ? tabDetails(o)
+  const body = route.tab === 'types'   ? viewTypes(o)
+             : route.tab === 'details' ? tabDetails(o)
              : route.tab === 'rules'   ? tabRules(o)
              : route.tab === 'access'  ? tabAccess(o)
              : tabFields(o);
@@ -6073,6 +6704,7 @@ if(/[?&]reset\b/.test(location.search)) resetData();
 /* Seeded here rather than beside load(): the generator's helpers are
    const, so calling it earlier lands in their temporal dead zone. */
 seedRecords(state);
+ensureRecordTypes();
 render();
 </script>
 </body>
