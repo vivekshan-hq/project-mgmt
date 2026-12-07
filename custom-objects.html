@@ -605,13 +605,27 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-cv-lab{ font-size:11px; font-weight:600; letter-spacing:.07em; text-transform:uppercase;
   color:var(--muted-foreground); margin-bottom:9px; }
 .co-cv-lab span{ font-weight:400; letter-spacing:0; }
-.co-hl, .co-rel{ display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+.co-cv-sub{ font-size:12.5px; color:var(--muted-foreground); margin:-5px 0 10px; }
+.co-rel{ display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+.co-hl{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:9px; margin-bottom:10px; }
+.co-hlc{ position:relative; border:1px solid var(--co-border); border-radius:8px;
+  padding:9px 11px; background:var(--background); min-height:56px; }
+.co-hlc-l{ font-size:10.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--muted-foreground); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.co-hlc-v{ font-size:14px; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.co-hlc-x{ position:absolute; top:5px; right:5px; display:grid; place-items:center;
+  width:20px; height:20px; border-radius:5px; color:var(--muted-foreground); opacity:0; }
+.co-hlc:hover .co-hlc-x{ opacity:1; }
+.co-hlc-x:hover{ background:var(--co-rail-hover); color:var(--foreground); }
+.co-hlc-x svg{ width:12px; height:12px; }
+.co-hlc.is-empty{ border-style:dashed; background:transparent; }
+@media (max-width:1100px){ .co-hl{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
 .co-hl-i{ display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 6px 0 11px;
   border-radius:999px; font-size:13px; background:color-mix(in oklab, var(--co-blue) 9%, transparent); color:#11325E; }
 .co-hl-i button{ display:grid; place-items:center; color:inherit; opacity:.6; }
 .co-hl-i button:hover{ opacity:1; }
 .co-hl-i svg{ width:12px; height:12px; }
-.co-hl-add{ height:28px; font-size:13px; max-width:150px; }
+.co-hl-add{ height:30px; font-size:13px; max-width:200px; }
 
 .co-sec{ border:1px solid var(--co-border); border-radius:10px; background:var(--card); overflow:hidden; cursor:default; }
 .co-sec.on{ border-color:color-mix(in oklab, var(--co-blue) 45%, var(--border));
@@ -3909,20 +3923,31 @@ function viewLayout(){
 
     <div class="co-canvas">
       ${/* The record, in the order a person meets it. */''}
+      ${/* Highlights are the cards across the top of the record, the
+           way an account leads with Account Info. Empty, the strip said
+           only "HIGHLIGHTS 0/4" beside a dropdown, which told you
+           nothing about what it makes -- so the empty slots are drawn
+           as the cards they will become. */''}
       <div class="co-cv-strip">
         <div class="co-cv-lab">Highlights <span>${L.highlights.length}/4</span></div>
+        <div class="co-cv-sub">The cards across the top of the record, read before anything else.</div>
         <div class="co-hl">
           ${L.highlights.map(id => {
             const f = o.fields.find(x => x.id === id);
-            return f ? `<span class="co-hl-i">${esc(f.label)}
-              <button onclick="layHighlight('${o.id}','${L.id}','${id}')" aria-label="Remove">${ICO.x}</button></span>` : '';
+            return f ? `<div class="co-hlc">
+              <div class="co-hlc-l">${esc(f.label)}</div>
+              <div class="co-hlc-v">${esc(sampleValue(o, f)) || '—'}</div>
+              <button class="co-hlc-x" onclick="layHighlight('${o.id}','${L.id}','${id}')" aria-label="Remove">${ICO.x}</button>
+            </div>` : '';
           }).join('')}
-          ${L.highlights.length < 4 ? `<select class="co-input co-hl-add" onchange="layHighlight('${o.id}','${L.id}', this.value)">
-            <option value="">Add…</option>
-            ${o.fields.filter(f => !L.highlights.includes(f.id) && !['MULTILINE','MSLOOKUP'].includes(f.type))
-              .map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join('')}
-          </select>` : ''}
+          ${Array.from({length: Math.max(0, (L.highlights.length ? 4 : 3) - L.highlights.length)},
+            () => '<div class="co-hlc is-empty"></div>').join('')}
         </div>
+        ${L.highlights.length < 4 ? `<select class="co-input co-hl-add" onchange="layHighlight('${o.id}','${L.id}', this.value)">
+          <option value="">Add a highlight…</option>
+          ${o.fields.filter(f => !L.highlights.includes(f.id) && !['MULTILINE','MSLOOKUP'].includes(f.type))
+            .map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join('')}
+        </select>` : ''}
       </div>
 
       ${L.sections.map((sec, si) => `
@@ -3997,6 +4022,12 @@ function viewLayout(){
         ${esc(o.recordNameLabel)}, ${SYSTEM_ON_LAYOUT.map(x => esc(x)).join(', ')}.</div>
     </div>
   </div>`;
+}
+/* A real value off the first record, so a highlight card shows what it
+   will actually look like rather than a label over nothing. */
+function sampleValue(o, f){
+  const rec = (o.rows || [])[0];
+  return rec ? cellText(o, f, rec) : '';
 }
 let layQ = '';
 function setLayQ(q){
