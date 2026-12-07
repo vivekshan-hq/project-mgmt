@@ -547,6 +547,11 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-sec-cols{ height:30px; max-width:120px; font-size:13px; margin-left:12px; }
 .co-band .co-icon-btn{ margin-left:4px; }
 .co-band .co-band-n{ margin-left:12px; }
+.co-laylink{ display:inline-flex; align-items:center; gap:7px; font-size:13.5px; color:var(--co-blue); }
+.co-laylink:hover{ text-decoration:underline; text-underline-offset:3px; }
+.co-laylink svg{ width:14px; height:14px; }
+.co-tick{ display:inline-grid; place-items:center; color:var(--co-green, #2E6B4C); }
+.co-tick svg{ width:15px; height:15px; }
 .co-table td.co-lay-act{ width:112px; text-align:right; white-space:nowrap; padding-right:14px; }
 .co-table th.co-lay-act{ width:112px; }
 
@@ -3214,7 +3219,9 @@ function viewTypes(o){
       <div class="co-empty-t">No record types yet</div>
       <div class="co-empty-d">Add one when ${esc(o.plural.toLowerCase())} come in kinds that need
         different screens or different picklist values &mdash; an enterprise order and an SMB order,
-        say. Everything else keeps the one screen it has.</div>
+        say. Everything else keeps the one screen it has.
+        <br><br><b>Page layouts live here too.</b> There is nothing separate to create: each record
+        type comes with its own layout, and you edit it from this list.</div>
       <button class="rl-btn v-primary sz-md" onclick="openTypeDrawer('${o.id}')">
         <span class="rl-btn-label">New record type</span>${ICO.plus}</button>
     </div>`;
@@ -3227,11 +3234,13 @@ function viewTypes(o){
     <div class="co-card">
       <div class="co-band"><span class="co-band-t">Record types</span>
         <span class="co-band-n">(${types.length})</span></div>
-      <div class="co-band-d">Each type has one layout, made with it. A type decides which picklist
-        values apply and which permission sets can create it &mdash; it is not access.</div>
+      <div class="co-band-d">A type decides which picklist values apply and which permission sets can
+        create it &mdash; it is not access. <b>Each type owns one page layout</b>, made with it:
+        open it from the Layout column.</div>
       <table class="co-table">
         <thead><tr><th style="padding-left:20px">Name</th><th>Description</th>
-          <th>Picklist values</th><th>Records</th><th class="co-fcol">Active</th><th class="col-menu"></th></tr></thead>
+          <th>Page layout</th><th>Picklist values</th><th>Records</th>
+          <th class="co-fcol">Active</th><th class="col-menu"></th></tr></thead>
         <tbody>
           ${types.map(rt => {
             const n = (o.rows || []).filter(r => r.rt === rt.id).length;
@@ -3240,9 +3249,13 @@ function viewTypes(o){
               <td style="padding-left:20px"><div class="co-fname">${esc(rt.name)}</div>
                 ${o.defaultRT === rt.id ? ' ' + tag('Default', 'blue', 'sm', 'Used by import, API and sync') : ''}</td>
               <td style="color:var(--muted-foreground)">${esc(rt.description) || '&mdash;'}</td>
+              <td><button class="co-laylink" onclick="event.stopPropagation();go('layout','${o.id}','${rt.id}')">
+                ${ICO.columns}<span>${rt.layout.sections.length} section${rt.layout.sections.length === 1 ? '' : 's'} · ${rt.layout.sections.reduce((a, sec) => a + sec.fields.length, 0)} fields</span></button></td>
               <td style="color:var(--muted-foreground)">${narrowed ? `${narrowed} field${narrowed === 1 ? '' : 's'} narrowed` : 'All values'}</td>
               <td style="color:var(--muted-foreground)">${n}</td>
-              <td class="co-fcol">${rt.active ? ICO.check : '<span style="color:var(--muted-foreground)">Off</span>'}</td>
+              <td class="co-fcol">${rt.active
+                ? `<span class="co-tick">${ICO.check}</span>`
+                : '<span style="color:var(--muted-foreground)">Off</span>'}</td>
               <td class="col-menu"><button class="co-menu-btn"
                 onclick="event.stopPropagation();typeMenu(event,'${o.id}','${rt.id}')">${ICO.dots}</button></td>
             </tr>`;
@@ -3256,7 +3269,7 @@ function typeMenu(ev, objId, rtId){
   const o = obj(objId), rt = allTypes(o).find(x => x.id === rtId);
   const n = (o.rows || []).filter(r => r.rt === rtId).length;
   showMenu(ev, [
-    {label:'Edit layout', fn:() => go('layout', objId, rtId)},
+    {label:'Edit page layout', fn:() => go('layout', objId, rtId)},
     {label:'Edit record type', fn:() => openTypeDrawer(objId, rtId)},
     {label:o.defaultRT === rtId ? 'Already the default' : 'Make default',
      disabled:o.defaultRT === rtId,
