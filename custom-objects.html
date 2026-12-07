@@ -3216,27 +3216,28 @@ function viewTypes(o){
   const types = shownTypes(o);
   if(!types.length) return `
     <div class="co-empty">
-      <div class="co-empty-t">No record types yet</div>
-      <div class="co-empty-d">Add one when ${esc(o.plural.toLowerCase())} come in kinds that need
-        different screens or different picklist values &mdash; an enterprise order and an SMB order,
-        say. Everything else keeps the one screen it has.
-        <br><br><b>Page layouts live here too.</b> There is nothing separate to create: each record
-        type comes with its own layout, and you edit it from this list.</div>
+      <div class="co-empty-t">One record type, one page layout</div>
+      <div class="co-empty-d">${esc(o.plural)} use one screen today. Add a record type when they come
+        in kinds that need a different screen or different picklist values &mdash; an enterprise order
+        and an SMB order, say.
+        <br><br><b>Layouts are not made separately.</b> Every record type owns exactly one, created with
+        it and edited from this list &mdash; so <b>New record type</b> is also how you make a new page
+        layout, and this list is the list of layouts.</div>
       <button class="rl-btn v-primary sz-md" onclick="openTypeDrawer('${o.id}')">
-        <span class="rl-btn-label">New record type</span>${ICO.plus}</button>
+        <span class="rl-btn-label">New record type &amp; layout</span>${ICO.plus}</button>
     </div>`;
 
   return `
     <div class="co-actions">
       <button class="rl-btn v-primary sz-lg" onclick="openTypeDrawer('${o.id}')">
-        <span class="rl-btn-label">New record type</span>${ICO.plus}</button>
+        <span class="rl-btn-label">New record type &amp; layout</span>${ICO.plus}</button>
     </div>
     <div class="co-card">
       <div class="co-band"><span class="co-band-t">Record types</span>
         <span class="co-band-n">(${types.length})</span></div>
-      <div class="co-band-d">A type decides which picklist values apply and which permission sets can
-        create it &mdash; it is not access. <b>Each type owns one page layout</b>, made with it:
-        open it from the Layout column.</div>
+      <div class="co-band-d"><b>This is also the list of page layouts</b> &mdash; one per record type,
+        never made on its own. A type decides which picklist values apply and which permission sets can
+        create it; it is not access.</div>
       <table class="co-table">
         <thead><tr><th style="padding-left:20px">Name</th><th>Description</th>
           <th>Page layout</th><th>Picklist values</th><th>Records</th>
@@ -3634,7 +3635,7 @@ function viewObject(){
   const tabs = [
     ['fields','Fields & Relationships', o.fields.length],
     ['rules','Validation rules', (o.rules || []).length],
-    ['types','Record types', hasTypes(o) ? allTypes(o).length : null],
+    ['types','Record types & layouts', hasTypes(o) ? allTypes(o).length : null],
     ['access','Access', null],
     ['details','Details', null],
   ];
