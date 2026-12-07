@@ -567,6 +567,79 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-rtsel-n{ display:block; font-size:14.5px; font-weight:600; }
 .co-rtsel-d{ display:block; font-size:13px; color:var(--muted-foreground); margin-top:2px; line-height:1.5; }
 
+
+/* ══ Layout editor ═══════════════════════════════════════════════════
+   Palette left, the record right. */
+.co-ed{ display:flex; gap:22px; align-items:flex-start; }
+.co-pal{
+  width:260px; flex-shrink:0; position:sticky; top:0;
+  border:1px solid var(--co-border); border-radius:10px; background:var(--card);
+  display:flex; flex-direction:column; max-height:calc(100vh - 190px); overflow:hidden;
+}
+.co-pal-h{ display:flex; align-items:center; gap:8px; padding:13px 14px 11px; border-bottom:1px solid var(--co-border-soft); }
+.co-pal-t{ font-size:13.5px; font-weight:600; flex:1; }
+.co-pal-n{ font-size:12px; color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
+.co-pal-to{ display:flex; align-items:center; gap:8px; padding:10px 14px;
+  font-size:12.5px; color:var(--muted-foreground); border-bottom:1px solid var(--co-border-soft); }
+.co-pal-to .co-input{ height:30px; font-size:13px; flex:1; }
+.co-pal-q{ padding:10px 14px 4px; }
+.co-pal-q .co-input{ height:32px; padding-left:32px; }
+.co-pal-q svg{ left:25px; }
+.co-pal-list{ flex:1; overflow-y:auto; padding:6px; min-height:60px; }
+.co-pal-i{
+  display:flex; align-items:center; gap:8px; width:100%; padding:7px 9px;
+  border-radius:7px; font-size:13.5px; text-align:left; color:#2B313B;
+}
+.co-pal-i:hover{ background:color-mix(in oklab, var(--co-blue) 8%, transparent); color:#11325E; }
+.co-pal-l{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.co-pal-req{ font-weight:700; color:var(--co-red, #C8372D); }
+.co-pal-none{ padding:14px 10px; font-size:13px; color:var(--muted-foreground); }
+.co-pal-all{ margin:8px; }
+.co-pal-done{ display:flex; gap:9px; padding:18px 14px; font-size:13px; color:var(--muted-foreground); align-items:flex-start; }
+.co-pal-done svg{ width:15px; height:15px; color:var(--built, #2E6B4C); flex-shrink:0; margin-top:1px; }
+
+.co-canvas{ flex:1; min-width:0; display:flex; flex-direction:column; gap:14px; }
+.co-cv-strip{ border:1px solid var(--co-border); border-radius:10px; background:var(--card); padding:12px 14px; }
+.co-cv-lab{ font-size:11px; font-weight:600; letter-spacing:.07em; text-transform:uppercase;
+  color:var(--muted-foreground); margin-bottom:9px; }
+.co-cv-lab span{ font-weight:400; letter-spacing:0; }
+.co-hl, .co-rel{ display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+.co-hl-i{ display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 6px 0 11px;
+  border-radius:999px; font-size:13px; background:color-mix(in oklab, var(--co-blue) 9%, transparent); color:#11325E; }
+.co-hl-i button{ display:grid; place-items:center; color:inherit; opacity:.6; }
+.co-hl-i button:hover{ opacity:1; }
+.co-hl-i svg{ width:12px; height:12px; }
+.co-hl-add{ height:28px; font-size:13px; max-width:150px; }
+
+.co-sec{ border:1px solid var(--co-border); border-radius:10px; background:var(--card); overflow:hidden; cursor:default; }
+.co-sec.on{ border-color:color-mix(in oklab, var(--co-blue) 45%, var(--border));
+  box-shadow:0 0 0 3px color-mix(in oklab, var(--co-blue) 9%, transparent); }
+.co-sec-h{ display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--co-band);
+  border-bottom:1px solid var(--co-border-soft); }
+.co-sec-h .co-sec-title{ height:32px; max-width:300px; font-size:14px; font-weight:600; background:var(--background); }
+.co-sec-tools{ margin-left:auto; display:flex; align-items:center; gap:4px; }
+.co-sec-empty{ padding:22px 16px; font-size:13.5px; color:var(--muted-foreground); }
+.co-grid{ display:grid; gap:10px; padding:12px; }
+.co-grid.c1{ grid-template-columns:1fr; }
+.co-grid.c2{ grid-template-columns:1fr 1fr; }
+@media (max-width:1100px){ .co-grid.c2{ grid-template-columns:1fr; } }
+.co-tile{ border:1px solid var(--co-border-soft); border-radius:8px; padding:9px 10px; background:var(--background); }
+.co-tile-top{ display:flex; align-items:center; gap:8px; }
+.co-tile-l{ flex:1; font-size:13.5px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.co-tile-top .co-icon-btn{ opacity:0; }
+.co-tile:hover .co-tile-top .co-icon-btn{ opacity:1; }
+.co-tile-f{ display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+.co-pill{ font-size:11.5px; padding:3px 9px; border-radius:999px; background:var(--co-band);
+  color:var(--muted-foreground); border:1px solid transparent; }
+.co-pill:hover{ color:var(--foreground); }
+.co-pill.on{ background:color-mix(in oklab, var(--co-blue) 11%, transparent); color:#11325E; }
+.co-pill.is-fixed{ opacity:.65; cursor:default; }
+.co-addsec{ display:flex; align-items:center; justify-content:center; gap:8px; padding:12px;
+  border:1px dashed var(--border); border-radius:10px; font-size:13.5px; color:var(--muted-foreground); }
+.co-addsec:hover{ border-color:var(--co-blue); color:var(--co-blue); }
+.co-addsec svg{ width:14px; height:14px; }
+.co-cv-foot{ font-size:12.5px; color:var(--muted-foreground); padding:2px 2px 8px; }
+
 /* ══ Lookup field ════════════════════════════════════════════════════
    One control, two parts: the value, and the mark that says this field
    points at a record elsewhere. The mark is the same glyph the type
@@ -3320,7 +3393,7 @@ function viewLayouts(o){
         <span class="co-band-n">(${allLayouts(o).length})</span></div>
       <div class="co-band-d">The screens ${esc(o.plural.toLowerCase())} can use. A record type opens on
         one of them; a permission set can be given a different one on
-        <a onclick="go('object','${o.id}','assign')" style="color:var(--co-blue);cursor:pointer">Layout assignment</a>.</div>
+        <a onclick="go('object','${o.id}','layouts')" style="color:var(--co-blue);cursor:pointer">Page layouts</a>.</div>
       <table class="co-table">
         <thead><tr><th style="padding-left:20px">Layout</th><th>Contents</th>
           <th>Assigned to</th><th>Record types</th><th class="col-menu"></th></tr></thead>
@@ -3362,7 +3435,7 @@ function viewAssign(o){
   const projectSets = state.permSets.filter(ps => ps.scope === 'PROJECT');
 
   return `
-    <div class="co-card">
+    <div class="co-card" style="margin-top:22px">
       <div class="co-band"><span class="co-band-t">Layout assignment</span></div>
       <div class="co-band-d">Which screen each account permission set opens
         ${esc(o.plural.toLowerCase())} on. Leave a cell on <b>Record type's layout</b> and it follows
@@ -3688,7 +3761,7 @@ function rtRender(){
       ${rt.rtId ? `<div class="co-note">
         <span class="co-note-ico">${ICO.info}</span>
         <div>A permission set can open this kind on a different screen \u2014 set that on
-          <a onclick="closeDrawer();go('object','${o.id}','assign')" style="color:var(--co-blue);cursor:pointer">Layout assignment</a>.</div>
+          <a onclick="closeDrawer();go('object','${o.id}','layouts')" style="color:var(--co-blue);cursor:pointer">Layout assignment</a>.</div>
       </div>` : ''}
 
       <div class="co-check" onclick="rtSet('active', !rt.d.active)">
@@ -3741,154 +3814,184 @@ function rtSave(){
 }
 
 /* ── The layout ────────────────────────────────────────────────────
-   One screen per record type: sections of fields, what the highlights
-   are, and which related lists show. Required and read-only here bind
-   this screen only -- a required *field* binds import and the API too,
-   which is a different promise and says so. */
+   Two panes, because a layout is two questions at once: what is not
+   placed yet, and what the screen looks like.
+
+   Left is every unplaced field, searchable, one click to place. The old
+   editor hid them in a sentence -- "14 fields not on this layout:
+   Account, Status, ..." -- naming them where you could not act on them,
+   and made you add them one at a time through a dropdown. Fourteen
+   fields was fourteen trips through a select.
+
+   Right is the record, top to bottom: highlights where highlights go,
+   sections where sections go, related lists at the end. The editor is
+   shaped like the thing it makes rather than like a settings page. */
+let layTarget = '';
+
 function viewLayout(){
   const o = obj(route.id);
   if(!o){ route.view = 'list'; return viewList(); }
   const L = layoutById(o, route.tab);
   if(!L){ route.view = 'object'; route.tab = 'layouts'; return viewObject(); }
   const users = allTypes(o).filter(x => x.layoutId === L.id);
-  const sets = state.permSets.filter(ps => ps.scope === 'ACCOUNT');
   const placed = new Set(L.sections.flatMap(sec => sec.fields.map(x => x.id)));
   const spare = o.fields.filter(f => !placed.has(f.id));
+  if(!L.sections.some(sec => sec.id === layTarget)) layTarget = (L.sections[0] || {}).id || '';
   const lookups = o.fields.filter(f => ['LOOKUP','MSLOOKUP'].includes(f.type));
   const inRelated = k => L.related === 'ALL' || (L.related || []).includes(k);
+  const q = layQ.trim().toLowerCase();
+  const shown = q ? spare.filter(f => f.label.toLowerCase().includes(q)) : spare;
 
   const head = `
     <div class="co-head">
-      <div class="co-crumb"><a onclick="go('list')">Custom objects</a><span>\u203a</span>
-        <a onclick="go('object','${o.id}','layouts')">${esc(o.label)}</a><span>\u203a</span>
+      <div class="co-crumb"><a onclick="go('list')">Custom objects</a><span>›</span>
+        <a onclick="go('object','${o.id}','layouts')">${esc(o.label)}</a><span>›</span>
         <span>${esc(L.name)}</span></div>
       <div class="co-title">${ICO.columns} ${esc(L.name)}</div>
       <div class="co-desc">${(() => {
         const n = assignCount(o, L.id);
-        const a = users.length ? `Used by ${users.map(x => `<b>${esc(x.name)}</b>`).join(' and ')}.` : '';
-        const bb = n ? `Assigned to ${n} permission set${n === 1 ? '' : 's'}.` : '';
-        return (a + ' ' + bb).trim() || 'Nothing points at this layout yet.';
-      })()}
-        Every field still belongs to the object &mdash; leaving one off hides it here, not in reports or the API.</div>
+        const x = users.length ? `Used by ${users.map(u => `<b>${esc(u.name)}</b>`).join(' and ')}.` : '';
+        const y = n ? `Assigned to ${n} permission set${n === 1 ? '' : 's'}.` : '';
+        return (x + ' ' + y).trim() || 'Nothing points at this layout yet.';
+      })()}</div>
     </div>`;
 
-  return head + `<div class="co-scroll">
-    <div class="co-actions">
-      <button class="rl-btn v-outline sz-lg" onclick="layAddSection('${o.id}','${L.id}')">
-        <span class="rl-btn-label">Add section</span>${ICO.plus}</button>
-    </div>
-
-    <div class="co-card">
-      <div class="co-band"><span class="co-band-t">Highlights</span>
-        <span class="co-band-n">(${L.highlights.length}/4)</span></div>
-      <div class="co-band-d">Cards at the top of the record, like Account Info.</div>
-      <div style="padding:14px 20px">
-        <div class="co-chips">
-          ${L.highlights.length ? L.highlights.map(id => {
-            const f = o.fields.find(x => x.id === id);
-            return f ? `<span class="co-chip">${esc(f.label)}
-              <button onclick="layHighlight('${o.id}','${L.id}','${id}')" aria-label="Remove">${ICO.x}</button></span>` : '';
-          }).join('') : '<span class="co-rel-empty">None yet.</span>'}
-        </div>
-        ${L.highlights.length < 4 ? `<select class="co-input" style="max-width:280px;margin-top:10px"
-          onchange="layHighlight('${o.id}','${L.id}', this.value)">
-          <option value="">Add a highlight\u2026</option>
-          ${o.fields.filter(f => !L.highlights.includes(f.id) && !['MULTILINE','MSLOOKUP'].includes(f.type))
-            .map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join('')}
-        </select>` : ''}
+  return head + `<div class="co-scroll co-ed">
+    <aside class="co-pal">
+      <div class="co-pal-h">
+        <div class="co-pal-t">Fields to place</div>
+        <div class="co-pal-n">${spare.length}</div>
       </div>
-    </div>
-
-    ${L.sections.map((sec, si) => `
-      <div class="co-card" style="margin-top:16px">
-        <div class="co-band">
-          <input class="co-input co-sec-title" value="${esc(sec.title)}"
-            oninput="laySet('${o.id}','${L.id}','${sec.id}','title', this.value)">
-          <span class="co-band-n">${sec.fields.length} field${sec.fields.length === 1 ? '' : 's'}</span>
-          <select class="co-input co-sec-cols" onchange="laySet('${o.id}','${L.id}','${sec.id}','cols', +this.value)">
-            <option value="1" ${sec.cols === 1 ? 'selected' : ''}>1 column</option>
-            <option value="2" ${sec.cols === 2 ? 'selected' : ''}>2 columns</option>
+      ${spare.length ? `
+        <div class="co-pal-to">Add to
+          <select class="co-input" onchange="layTarget = this.value; render()">
+            ${L.sections.map(sec => `<option value="${sec.id}" ${layTarget === sec.id ? 'selected' : ''}>${esc(sec.title)}</option>`).join('')}
           </select>
-          <button class="co-icon-btn" onclick="laySection('${o.id}','${L.id}','${sec.id}',-1)"
-            ${si === 0 ? 'disabled' : ''} title="Move up">${ICO.chevUp}</button>
-          <button class="co-icon-btn" onclick="laySection('${o.id}','${L.id}','${sec.id}',1)"
-            ${si === L.sections.length - 1 ? 'disabled' : ''} title="Move down">${ICO.chevDown}</button>
-          <button class="co-icon-btn" onclick="layDropSection('${o.id}','${L.id}','${sec.id}')"
-            ${L.sections.length < 2 ? 'disabled' : ''} title="${L.sections.length < 2 ? 'A layout keeps one section' : 'Remove section'}">${ICO.trash}</button>
         </div>
-        <table class="co-table">
-          <thead><tr><th style="padding-left:20px">Field</th><th>Type</th>
-            <th class="co-fcol">Required here</th><th class="co-fcol">Read-only here</th>
-            <th class="co-lay-act"></th></tr></thead>
-          <tbody>
-            ${sec.fields.length ? sec.fields.map((ref, fi) => {
-              const f = o.fields.find(x => x.id === ref.id);
-              if(!f) return '';
-              const calc = ['FORMULA','ROLLUP','MIRROR'].includes(f.type);
-              return `<tr>
-                <td style="padding-left:20px"><div class="co-fname">${esc(f.label)}</div>
-                  ${f.required ? ' ' + tag('Always required', 'purple', 'sm', 'Required on the field itself — applies on import and the API too') : ''}</td>
-                <td><span class="co-type">${typeIcon(f.type)}${esc(typeMeta(f.type).label)}</span></td>
-                <td class="co-fcol">${f.required
-                  ? `<span style="color:var(--muted-foreground)">\u2014</span>`
-                  : `<button class="sc-check${ref.required ? ' sc-check--on' : ''}"
-                      onclick="layFlag('${o.id}','${L.id}','${sec.id}','${ref.id}','required')">${ref.required ? ICO.check : ''}</button>`}</td>
-                <td class="co-fcol">${calc
-                  ? `<span style="color:var(--muted-foreground)">Always</span>`
-                  : `<button class="sc-check${ref.readonly ? ' sc-check--on' : ''}"
-                      onclick="layFlag('${o.id}','${L.id}','${sec.id}','${ref.id}','readonly')">${ref.readonly ? ICO.check : ''}</button>`}</td>
-                <td class="co-lay-act">
-                  <button class="co-icon-btn" onclick="layMove('${o.id}','${L.id}','${sec.id}','${ref.id}',-1)"
-                    ${fi === 0 ? 'disabled' : ''} title="Move up">${ICO.chevUp}</button>
-                  <button class="co-icon-btn" onclick="layMove('${o.id}','${L.id}','${sec.id}','${ref.id}',1)"
-                    ${fi === sec.fields.length - 1 ? 'disabled' : ''} title="Move down">${ICO.chevDown}</button>
-                  <button class="co-icon-btn" onclick="layRemove('${o.id}','${L.id}','${sec.id}','${ref.id}')"
-                    title="Take off this layout">${ICO.x}</button>
-                </td>
-              </tr>`;
-            }).join('')
-            : `<tr><td colspan="5" style="padding:20px;color:var(--muted-foreground)">Nothing in this section yet.</td></tr>`}
-          </tbody>
-        </table>
-        ${spare.length ? `<div style="padding:12px 20px;border-top:1px solid var(--co-border-soft)">
-          <select class="co-input" style="max-width:320px"
-            onchange="layAdd('${o.id}','${L.id}','${sec.id}', this.value)">
-            <option value="">Add a field to ${esc(sec.title)}\u2026</option>
-            ${spare.map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join('')}
-          </select></div>` : ''}
-      </div>`).join('')}
+        ${spare.length > 6 ? `<div class="co-pick-search co-pal-q">${ICO.search}
+          <input class="co-input" placeholder="Search fields" value="${esc(layQ)}"
+            oninput="setLayQ(this.value)"></div>` : ''}
+        <div class="co-pal-list">
+          ${shown.length ? shown.map(f => `
+            <button class="co-pal-i" onclick="layAdd('${o.id}','${L.id}', layTarget, '${f.id}')">
+              ${typeIcon(f.type)}<span class="co-pal-l">${esc(f.label)}</span>
+              ${f.required ? '<span class="co-pal-req" title="Required on the field itself">!</span>' : ''}
+            </button>`).join('')
+          : `<div class="co-pal-none">Nothing matches “${esc(layQ)}”.</div>`}
+        </div>
+        <button class="rl-btn v-outline sz-md co-pal-all" onclick="layAddAll('${o.id}','${L.id}')">
+          <span class="rl-btn-label">Place all ${spare.length}</span></button>
+      ` : `<div class="co-pal-done">${ICO.check}<div>Every field is on this layout.</div></div>`}
+    </aside>
 
-    ${spare.length ? `<div class="co-note" style="margin-top:16px">
-      <span class="co-note-ico">${ICO.info}</span>
-      <div><b>${spare.length} field${spare.length === 1 ? '' : 's'} not on this layout:</b>
-        ${spare.map(f => esc(f.label)).join(', ')}. Still in reports, list views and the API
-        for anyone whose field access allows it.</div>
-    </div>` : ''}
+    <div class="co-canvas">
+      ${/* The record, in the order a person meets it. */''}
+      <div class="co-cv-strip">
+        <div class="co-cv-lab">Highlights <span>${L.highlights.length}/4</span></div>
+        <div class="co-hl">
+          ${L.highlights.map(id => {
+            const f = o.fields.find(x => x.id === id);
+            return f ? `<span class="co-hl-i">${esc(f.label)}
+              <button onclick="layHighlight('${o.id}','${L.id}','${id}')" aria-label="Remove">${ICO.x}</button></span>` : '';
+          }).join('')}
+          ${L.highlights.length < 4 ? `<select class="co-input co-hl-add" onchange="layHighlight('${o.id}','${L.id}', this.value)">
+            <option value="">Add…</option>
+            ${o.fields.filter(f => !L.highlights.includes(f.id) && !['MULTILINE','MSLOOKUP'].includes(f.type))
+              .map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join('')}
+          </select>` : ''}
+        </div>
+      </div>
 
-    ${lookups.length ? `
-    <div class="co-card" style="margin-top:16px">
-      <div class="co-band"><span class="co-band-t">Related lists</span></div>
-      <div class="co-band-d">Lists of linked records on the record page.</div>
-      <table class="co-table"><tbody>
-        ${lookups.map(f => `<tr>
-          <td style="padding-left:20px"><div class="co-fname">${esc(f.settings.relatedListLabel || f.label)}</div>
-            <div style="font-size:12.5px;color:var(--muted-foreground)">Through ${esc(f.label)}</div></td>
-          <td class="co-fcol"><button class="sc-check${inRelated(f.id) ? ' sc-check--on' : ''}"
-            onclick="layRelated('${o.id}','${L.id}','${f.id}')">${inRelated(f.id) ? ICO.check : ''}</button></td>
-        </tr>`).join('')}
-      </tbody></table>
-    </div>` : ''}
+      ${L.sections.map((sec, si) => `
+        <div class="co-sec${layTarget === sec.id ? ' on' : ''}" onclick="layTarget='${sec.id}'; render()">
+          <div class="co-sec-h">
+            <input class="co-input co-sec-title" value="${esc(sec.title)}"
+              onclick="event.stopPropagation()"
+              oninput="laySet('${o.id}','${L.id}','${sec.id}','title', this.value)">
+            <div class="co-sec-tools" onclick="event.stopPropagation()">
+              <select class="co-input co-sec-cols" onchange="laySet('${o.id}','${L.id}','${sec.id}','cols', +this.value)">
+                <option value="1" ${sec.cols === 1 ? 'selected' : ''}>1 column</option>
+                <option value="2" ${sec.cols === 2 ? 'selected' : ''}>2 columns</option>
+              </select>
+              <button class="co-icon-btn" onclick="laySection('${o.id}','${L.id}','${sec.id}',-1)"
+                ${si === 0 ? 'disabled' : ''} title="Move up">${ICO.chevUp}</button>
+              <button class="co-icon-btn" onclick="laySection('${o.id}','${L.id}','${sec.id}',1)"
+                ${si === L.sections.length - 1 ? 'disabled' : ''} title="Move down">${ICO.chevDown}</button>
+              <button class="co-icon-btn" onclick="layDropSection('${o.id}','${L.id}','${sec.id}')"
+                ${L.sections.length < 2 ? 'disabled' : ''}
+                title="${L.sections.length < 2 ? 'A layout keeps one section' : 'Remove section — its fields go back to the palette'}">${ICO.trash}</button>
+            </div>
+          </div>
+          ${sec.fields.length ? `
+            <div class="co-grid c${sec.cols}">
+              ${sec.fields.map((ref, fi) => {
+                const f = o.fields.find(x => x.id === ref.id);
+                if(!f) return '';
+                const calc = ['FORMULA','ROLLUP','MIRROR'].includes(f.type);
+                return `<div class="co-tile" onclick="event.stopPropagation()">
+                  <div class="co-tile-top">
+                    ${typeIcon(f.type)}<span class="co-tile-l">${esc(f.label)}</span>
+                    <button class="co-icon-btn" onclick="layMove('${o.id}','${L.id}','${sec.id}','${ref.id}',-1)"
+                      ${fi === 0 ? 'disabled' : ''} title="Move up">${ICO.chevUp}</button>
+                    <button class="co-icon-btn" onclick="layMove('${o.id}','${L.id}','${sec.id}','${ref.id}',1)"
+                      ${fi === sec.fields.length - 1 ? 'disabled' : ''} title="Move down">${ICO.chevDown}</button>
+                    <button class="co-icon-btn" onclick="layRemove('${o.id}','${L.id}','${sec.id}','${ref.id}')"
+                      title="Back to the palette">${ICO.x}</button>
+                  </div>
+                  <div class="co-tile-f">
+                    ${f.required
+                      ? `<span class="co-pill is-fixed" title="Required on the field itself — applies on import and the API too">Always required</span>`
+                      : `<button class="co-pill${ref.required ? ' on' : ''}"
+                          onclick="layFlag('${o.id}','${L.id}','${sec.id}','${ref.id}','required')"
+                          title="Must have a value when saved from this screen">Required here</button>`}
+                    ${calc
+                      ? `<span class="co-pill is-fixed" title="Calculated fields are never typed into">Read-only</span>`
+                      : `<button class="co-pill${ref.readonly ? ' on' : ''}"
+                          onclick="layFlag('${o.id}','${L.id}','${sec.id}','${ref.id}','readonly')"
+                          title="Shown but not editable on this screen">Read-only here</button>`}
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>`
+          : `<div class="co-sec-empty">${spare.length
+              ? 'Empty. Pick fields on the left, or <b>Place all</b>.'
+              : 'Empty. Drag a field here from another section.'}</div>`}
+        </div>`).join('')}
 
-    <div class="co-card" style="margin-top:16px">
-      <div class="co-band"><span class="co-band-t">Always on the record</span></div>
-      <div class="co-band-d">${esc(o.recordNameLabel)} and the system fields.
-        They cannot be taken off a layout.</div>
-      <table class="co-table"><tbody>
-        ${[o.recordNameLabel, ...SYSTEM_ON_LAYOUT].map(l => `<tr>
-          <td style="padding-left:20px;color:var(--muted-foreground)">${esc(l)}</td></tr>`).join('')}
-      </tbody></table>
+      <button class="co-addsec" onclick="layAddSection('${o.id}','${L.id}')">${ICO.plus} Add section</button>
+
+      <div class="co-cv-strip">
+        <div class="co-cv-lab">Related lists</div>
+        <div class="co-rel">
+          ${lookups.length ? lookups.map(f => `
+            <button class="co-pill${inRelated(f.id) ? ' on' : ''}" onclick="layRelated('${o.id}','${L.id}','${f.id}')">
+              ${esc(f.settings.relatedListLabel || f.label)}</button>`).join('')
+          : '<span class="co-pal-none" style="padding:0">No lookups on this object yet.</span>'}
+        </div>
+      </div>
+
+      <div class="co-cv-foot">Always on the record:
+        ${esc(o.recordNameLabel)}, ${SYSTEM_ON_LAYOUT.map(x => esc(x)).join(', ')}.</div>
     </div>
   </div>`;
+}
+let layQ = '';
+function setLayQ(q){
+  layQ = q;
+  const el = document.querySelector('.co-pal-q .co-input');
+  const pos = el ? el.selectionStart : null;
+  render();
+  const el2 = document.querySelector('.co-pal-q .co-input');
+  if(el2){ el2.focus(); if(pos != null) el2.setSelectionRange(pos, pos); }
+}
+/* The whole point of the palette: one click, not fourteen. */
+function layAddAll(objId, layId){
+  const {o, L} = layOf(objId, layId);
+  const placed = new Set(L.sections.flatMap(sec => sec.fields.map(x => x.id)));
+  const sec = L.sections.find(x => x.id === layTarget) || L.sections[0];
+  o.fields.filter(f => !placed.has(f.id))
+    .forEach(f => sec.fields.push({id:f.id, required:false, readonly:false}));
+  laySave();
 }
 
 /* Every edit works on the live layout and saves at once -- there is no
@@ -3980,7 +4083,6 @@ function viewObject(){
     ['fields','Fields & Relationships', o.fields.length],
     ['rules','Validation rules', (o.rules || []).length],
     ['layouts','Page layouts', allLayouts(o).length],
-    ['assign','Layout assignment', null],
     ['types','Record types', hasTypes(o) ? allTypes(o).length : null],
     ['access','Access', null],
     ['details','Details', null],
@@ -4004,8 +4106,7 @@ function viewObject(){
       </div>
     </div>`;
 
-  const body = route.tab === 'assign'  ? viewAssign(o)
-             : route.tab === 'layouts' ? viewLayouts(o)
+  const body = route.tab === 'layouts' ? viewLayouts(o) + viewAssign(o)
              : route.tab === 'types'   ? viewTypes(o)
              : route.tab === 'details' ? tabDetails(o)
              : route.tab === 'rules'   ? tabRules(o)
