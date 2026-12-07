@@ -554,7 +554,6 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-formsec{ font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase;
   color:var(--muted-foreground); margin:20px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--co-border-soft); }
 .co-rtacc td, .co-rtacc th{ padding-left:0; padding-right:12px; }
-.co-rtacc-sel{ height:32px; font-size:13px; }
 .co-assign th{ vertical-align:bottom; }
 .co-assign-sub{ font-size:11.5px; font-weight:400; color:var(--muted-foreground); margin-top:2px; }
 .co-assign-sel{ height:32px; font-size:13px; min-width:170px; }
@@ -828,7 +827,7 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    type that rides on a lookup rather than a privilege of master-detail.
    ══════════════════════════════════════════════════════════════════════ */
 
-const STORE_KEY = 'rl.customObjects.v11';
+const STORE_KEY = 'rl.customObjects.v12';
 
 /* ── Data types ───────────────────────────────────────────────────────
    One shared list, which is the recommendation in both docs: the same
@@ -3270,16 +3269,11 @@ function viewList(){
    Can manage is never wider than Can view -- managing what you cannot
    see is not a thing -- so raising one raises the other and lowering
    one lowers it back. */
-const RT_SCOPES = ['NONE','LINKED','GLOBAL'];
-const RT_SCOPE_LABEL = {NONE:'None', LINKED:'Linked access', GLOBAL:'Global'};
-const scopeRank = v => RT_SCOPES.indexOf(v || 'NONE');
-
 function blankAccess(){ return {acct:{}, proj:{}}; }
 function accessOf(rt, ps){
   const a = (rt.access || blankAccess());
-  return ps.scope === 'ACCOUNT'
-    ? Object.assign({view:'NONE', manage:'NONE'}, (a.acct || {})[ps.id])
-    : Object.assign({view:false, manage:false}, (a.proj || {})[ps.id]);
+  const side = ps.scope === 'ACCOUNT' ? (a.acct || {}) : (a.proj || {});
+  return Object.assign({view:false, manage:false}, side[ps.id]);
 }
 /* A new type starts from the object's default type, as §6 of the
    permissions page says. */
@@ -3289,34 +3283,24 @@ function defaultAccess(o){
   const a = blankAccess();
   state.permSets.forEach(ps => {
     const admin = ps.id === 'ps_admin';
-    if(ps.scope === 'ACCOUNT') a.acct[ps.id] = {view:admin ? 'GLOBAL' : 'NONE', manage:admin ? 'GLOBAL' : 'NONE'};
-    else a.proj[ps.id] = {view:false, manage:false};
+    const cell = {view:admin, manage:admin};
+    if(ps.scope === 'ACCOUNT') a.acct[ps.id] = cell; else a.proj[ps.id] = cell;
   });
   return a;
 }
+/* Managing what you cannot see is not a thing, so ticking Can manage
+   ticks Can view, and clearing Can view clears Can manage. */
 function rtAccessSet(psId, which, value){
   const ps = state.permSets.find(x => x.id === psId);
   const a = rt.d.access || (rt.d.access = blankAccess());
-  if(ps.scope === 'ACCOUNT'){
-    const cell = a.acct[psId] || (a.acct[psId] = {view:'NONE', manage:'NONE'});
-    cell[which] = value;
-    if(scopeRank(cell.manage) > scopeRank(cell.view))
-      cell[which === 'manage' ? 'view' : 'manage'] = value;
-  }else{
-    const cell = a.proj[psId] || (a.proj[psId] = {view:false, manage:false});
-    cell[which] = value;
-    if(cell.manage && !cell.view) cell[which === 'manage' ? 'view' : 'manage'] = value;
-  }
+  const side = ps.scope === 'ACCOUNT' ? (a.acct || (a.acct = {})) : (a.proj || (a.proj = {}));
+  const cell = side[psId] || (side[psId] = {view:false, manage:false});
+  cell[which] = value;
+  if(cell.manage && !cell.view) cell[which === 'manage' ? 'view' : 'manage'] = value;
   rtRender();
 }
-/* One line for a list or a grid cell. */
 function accessLabel(rt, ps){
   const c = accessOf(rt, ps);
-  if(ps.scope === 'ACCOUNT'){
-    if(c.manage !== 'NONE') return `Can manage: ${RT_SCOPE_LABEL[c.manage]}`;
-    if(c.view !== 'NONE') return `Can view: ${RT_SCOPE_LABEL[c.view]}`;
-    return 'None';
-  }
   return c.manage ? 'Can manage' : c.view ? 'Can view' : 'None';
 }
 
@@ -3569,10 +3553,7 @@ function viewTypes(o){
               <td><button class="co-laylink" onclick="event.stopPropagation();go('layout','${o.id}','${rt.layoutId}')">
                 ${ICO.columns}<span>${esc((layoutById(o, rt.layoutId) || {}).name || '—')}</span></button></td>
               <td style="color:var(--muted-foreground)">${(() => {
-                const who = state.permSets.filter(ps => {
-                  const c = accessOf(rt, ps);
-                  return ps.scope === 'ACCOUNT' ? c.manage !== 'NONE' : c.manage;
-                });
+                const who = state.permSets.filter(ps => accessOf(rt, ps).manage);
                 return who.length ? who.map(ps => esc(ps.name)).join(', ') : '<span style="opacity:.6">Nobody yet</span>';
               })()}</td>
               <td style="color:var(--muted-foreground)">${n}</td>
@@ -3663,21 +3644,19 @@ function rtRender(){
           <label class="rl-field-label">Account permission sets <span class="rl-field-required">*</span></label>
           <div class="rl-field-hint" style="margin:0 0 10px">What each set may do with
             ${esc(o.plural.toLowerCase())} of this kind. Can manage covers create, edit and delete,
-            and is never wider than Can view.</div>
+            and takes Can view with it.</div>
           <table class="co-table co-rtacc">
-            <thead><tr><th>Permission set</th><th style="width:170px">Can view</th>
-              <th style="width:170px">Can manage</th></tr></thead>
+            <thead><tr><th>Permission set</th><th class="co-fcol">Can view</th>
+              <th class="co-fcol">Can manage</th></tr></thead>
             <tbody>
               ${acct.map(ps => {
                 const c = accessOf(rt.d, ps);
                 return `<tr>
                   <td><div class="co-fname">${esc(ps.name)}</div></td>
-                  <td><select class="co-input co-rtacc-sel" onchange="rtAccessSet('${ps.id}','view', this.value)">
-                    ${RT_SCOPES.map(v => `<option value="${v}" ${c.view === v ? 'selected' : ''}>${RT_SCOPE_LABEL[v]}</option>`).join('')}
-                  </select></td>
-                  <td><select class="co-input co-rtacc-sel" onchange="rtAccessSet('${ps.id}','manage', this.value)">
-                    ${RT_SCOPES.map(v => `<option value="${v}" ${c.manage === v ? 'selected' : ''}>${RT_SCOPE_LABEL[v]}</option>`).join('')}
-                  </select></td>
+                  <td class="co-fcol"><button class="sc-check${c.view ? ' sc-check--on' : ''}"
+                    onclick="rtAccessSet('${ps.id}','view', ${!c.view})">${c.view ? ICO.check : ''}</button></td>
+                  <td class="co-fcol"><button class="sc-check${c.manage ? ' sc-check--on' : ''}"
+                    onclick="rtAccessSet('${ps.id}','manage', ${!c.manage})">${c.manage ? ICO.check : ''}</button></td>
                 </tr>`;
               }).join('')}
             </tbody>
@@ -3686,8 +3665,7 @@ function rtRender(){
 
         <div class="co-f"><div class="rl-field">
           <label class="rl-field-label">Project permission sets</label>
-          <div class="rl-field-hint" style="margin:0 0 10px">Inside the projects a record belongs to.
-            No scope &mdash; the project is the scope.</div>
+          <div class="rl-field-hint" style="margin:0 0 10px">Inside the projects a record belongs to.</div>
           <table class="co-table co-rtacc">
             <thead><tr><th>Permission set</th><th class="co-fcol">Can view</th>
               <th class="co-fcol">Can manage</th></tr></thead>
