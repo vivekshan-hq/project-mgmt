@@ -351,6 +351,8 @@ select.co-input{
   font-size:11.5px; color:var(--muted-foreground);
 }
 .co-cswap:hover{ border-style:solid; color:var(--co-blue); }
+.co-cswap.on{ border-style:solid; border-color:var(--co-blue);
+  background:color-mix(in oklab, var(--co-blue) 9%, transparent); color:#11325E; }
 /* Without this the remove button is the only flex child with no
    min-width floor, so a crowded row squeezes it to nothing. */
 /* Restored: the base rule was lost in an earlier CSS cleanup, which
@@ -4885,7 +4887,8 @@ function conditionRow(o, row, path){
   const f = row.field ? resolveToken(o, row.field) : null;
   const ops = f ? opsFor(f.type) : [];
   const needsValue = row.op && !NO_VALUE.has(row.op);
-  const canCompareField = row.op && FIELD_COMPARABLE.has(row.op);
+  const canCompareField = row.op && FIELD_COMPARABLE.has(row.op)
+    && f && (f.type === 'DATE' || f.type === 'DATETIME');
   const opts = tokenOptions(o);
 
   const fieldSelect = (val, onchange) => `
@@ -4923,8 +4926,9 @@ function conditionRow(o, row, path){
         ${ops.map(op => `<option ${row.op === op ? 'selected' : ''}>${esc(op)}</option>`).join('')}
       </select>
       <div class="co-cval">${valueControl}</div>
-      ${canCompareField ? `<button class="co-cswap" title="Compare with another field instead"
-          onclick="vrSwapValue('${path}')">${row.valueIs === 'FIELD' ? 'field' : 'value'}</button>` : ''}
+      ${canCompareField ? `<button class="co-cswap${row.valueIs === 'FIELD' ? ' on' : ''}"
+          title="${row.valueIs === 'FIELD' ? 'Comparing with another field' : 'Compare with another field instead'}"
+          onclick="vrSwapValue('${path}')">${row.valueIs === 'FIELD' ? 'a field' : 'a date'}</button>` : ''}
       <button class="co-icon-btn danger" onclick="vrRemove('${path}')" aria-label="Remove">${ICO.trash}</button>
     </div>`;
 }
@@ -5042,11 +5046,11 @@ function tabRules(o){
     </div>
     <div class="co-card">
       <div class="co-band"><span class="co-band-t">Validation rules</span>
-        <span class="co-band-n">${rules.length ? `${active} of ${rules.length} active` : '(0)'}</span></div>
+        <span class="co-band-n">${rules.length ? `${active} of ${rules.length} enabled` : '(0)'}</span></div>
       <table class="co-table">
         <thead><tr>
           <th style="padding-left:20px">Rule</th><th>Blocks the save when</th><th>Message</th>
-          <th style="width:70px">Active</th><th class="col-menu"></th>
+          <th style="width:84px">Enabled</th><th class="col-menu"></th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
@@ -5064,7 +5068,7 @@ function toggleRule(objId, ruleId){
   const r = obj(objId).rules.find(x => x.id === ruleId);
   r.active = !r.active;
   save(); render();
-  toast(`${r.name} ${r.active ? 'is now active' : 'is no longer active'}.`);
+  toast(`${r.name} ${r.active ? 'enabled' : 'disabled. It stays here, but stops blocking saves.'}`);
 }
 function ruleMenu(ev, objId, ruleId){
   showMenu(ev, [
@@ -5148,14 +5152,6 @@ function vrRender(){
                    oninput="vr.d.message = this.value; delete vr.err.message">${esc(d.message)}</textarea>`,
         'What the person saving the record sees.', fErr('message', vr.err))}
 
-      <div class="co-sw" style="border-top:1px solid var(--border);margin-top:4px">
-        <button class="sc-switch${d.active ? ' sc-switch--on' : ''}" role="switch" aria-checked="${!!d.active}"
-                onclick="vr.d.active = !vr.d.active; vrRender()"><span class="sc-switch-thumb"></span></button>
-        <div style="flex:1">
-          <div class="co-ctl-t">Active</div>
-          <div class="co-ctl-d">Turn off to keep the rule without enforcing it.</div>
-        </div>
-      </div>
     </div>` +
     drawerFoot('', editing ? 'Save rule' : 'Create rule', 'vrSave()'),
     680, 'rule:' + (vr.ruleId || 'new'));
