@@ -536,13 +536,6 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 
 
 /* ══ Record types and layouts ════════════════════════════════════════ */
-.co-rtpick{ border:1px solid var(--co-border); border-radius:9px; padding:12px 14px; margin-bottom:10px; }
-.co-rtpick-h{ display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600; margin-bottom:9px; }
-.co-rtpick-n{ margin-left:auto; font-size:12px; font-weight:400; color:var(--muted-foreground); }
-.co-chip.co-chip-pick{ background:var(--co-band); color:var(--muted-foreground); cursor:pointer; padding:0 11px; }
-.co-chip.co-chip-pick.on{ background:color-mix(in oklab, var(--co-blue) 10%, transparent); color:#11325E; }
-.co-rtpick-d{ display:flex; align-items:center; gap:9px; margin-top:10px; font-size:12.5px; color:var(--muted-foreground); }
-.co-rtpick-sel{ height:30px; max-width:190px; font-size:13px; }
 .co-sec-title{ height:30px; max-width:260px; font-size:14px; font-weight:600; background:var(--background); }
 .co-sec-cols{ height:30px; max-width:120px; font-size:13px; margin-left:12px; }
 .co-band .co-icon-btn{ margin-left:4px; }
@@ -560,6 +553,8 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
   color:var(--muted-foreground); margin:20px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--co-border-soft); }
 .co-formsec{ font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase;
   color:var(--muted-foreground); margin:20px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--co-border-soft); }
+.co-rtacc td, .co-rtacc th{ padding-left:0; padding-right:12px; }
+.co-rtacc-sel{ height:32px; font-size:13px; }
 .co-assign th{ vertical-align:bottom; }
 .co-assign-sub{ font-size:11.5px; font-weight:400; color:var(--muted-foreground); margin-top:2px; }
 .co-assign-sel{ height:32px; font-size:13px; min-width:170px; }
@@ -1718,6 +1713,9 @@ function ensureRecordTypes(){
       }
       if(!t.layoutId) t.layoutId = o.defaultLayoutId;
       delete t.layout;
+      /* A type from before access existed gets the starting grant, so
+         the object is never left with nobody able to manage it. */
+      if(!t.access) t.access = defaultAccess(o);
     });
     allLayouts(o).forEach(L => { delete L.assigned; });
     const live = new Set(allLayouts(o).map(L => L.id));
@@ -3264,6 +3262,64 @@ function viewList(){
   </div>`;
 }
 
+/* ── What a permission set may do with a kind of record ────────────
+   Can view and Can manage, per record type. Account sets carry a scope
+   with each; project sets are on or off, because the scope is always
+   the project.
+
+   Can manage is never wider than Can view -- managing what you cannot
+   see is not a thing -- so raising one raises the other and lowering
+   one lowers it back. */
+const RT_SCOPES = ['NONE','LINKED','GLOBAL'];
+const RT_SCOPE_LABEL = {NONE:'None', LINKED:'Linked access', GLOBAL:'Global'};
+const scopeRank = v => RT_SCOPES.indexOf(v || 'NONE');
+
+function blankAccess(){ return {acct:{}, proj:{}}; }
+function accessOf(rt, ps){
+  const a = (rt.access || blankAccess());
+  return ps.scope === 'ACCOUNT'
+    ? Object.assign({view:'NONE', manage:'NONE'}, (a.acct || {})[ps.id])
+    : Object.assign({view:false, manage:false}, (a.proj || {})[ps.id]);
+}
+/* A new type starts from the object's default type, as §6 of the
+   permissions page says. */
+function defaultAccess(o){
+  const base = defaultType(o);
+  if(base && base.access) return JSON.parse(JSON.stringify(base.access));
+  const a = blankAccess();
+  state.permSets.forEach(ps => {
+    const admin = ps.id === 'ps_admin';
+    if(ps.scope === 'ACCOUNT') a.acct[ps.id] = {view:admin ? 'GLOBAL' : 'NONE', manage:admin ? 'GLOBAL' : 'NONE'};
+    else a.proj[ps.id] = {view:false, manage:false};
+  });
+  return a;
+}
+function rtAccessSet(psId, which, value){
+  const ps = state.permSets.find(x => x.id === psId);
+  const a = rt.d.access || (rt.d.access = blankAccess());
+  if(ps.scope === 'ACCOUNT'){
+    const cell = a.acct[psId] || (a.acct[psId] = {view:'NONE', manage:'NONE'});
+    cell[which] = value;
+    if(scopeRank(cell.manage) > scopeRank(cell.view))
+      cell[which === 'manage' ? 'view' : 'manage'] = value;
+  }else{
+    const cell = a.proj[psId] || (a.proj[psId] = {view:false, manage:false});
+    cell[which] = value;
+    if(cell.manage && !cell.view) cell[which === 'manage' ? 'view' : 'manage'] = value;
+  }
+  rtRender();
+}
+/* One line for a list or a grid cell. */
+function accessLabel(rt, ps){
+  const c = accessOf(rt, ps);
+  if(ps.scope === 'ACCOUNT'){
+    if(c.manage !== 'NONE') return `Can manage: ${RT_SCOPE_LABEL[c.manage]}`;
+    if(c.view !== 'NONE') return `Can view: ${RT_SCOPE_LABEL[c.view]}`;
+    return 'None';
+  }
+  return c.manage ? 'Can manage' : c.view ? 'Can view' : 'None';
+}
+
 /* ── Page layouts ──────────────────────────────────────────────────
    Made first, assigned to the permission sets allowed to use them, and
    only then pointed at by a record type. A layout can serve several
@@ -3501,19 +3557,24 @@ function viewTypes(o){
         layout's assignment.</div>
       <table class="co-table">
         <thead><tr><th style="padding-left:20px">Name</th><th>Description</th>
-          <th>Page layout</th><th>Picklist values</th><th>Records</th>
+          <th>Page layout</th><th>Who can manage</th><th>Records</th>
           <th class="co-fcol">Active</th><th class="col-menu"></th></tr></thead>
         <tbody>
           ${types.map(rt => {
             const n = (o.rows || []).filter(r => r.rt === rt.id).length;
-            const narrowed = Object.keys(rt.picklists || {}).length;
             return `<tr class="is-clickable" onclick="go('layout','${o.id}','${rt.id}')">
               <td style="padding-left:20px"><div class="co-fname">${esc(rt.name)}</div>
                 ${o.defaultRT === rt.id ? ' ' + tag('Default', 'blue', 'sm', 'Used by import, API and sync') : ''}</td>
               <td style="color:var(--muted-foreground)">${esc(rt.description) || '&mdash;'}</td>
               <td><button class="co-laylink" onclick="event.stopPropagation();go('layout','${o.id}','${rt.layoutId}')">
                 ${ICO.columns}<span>${esc((layoutById(o, rt.layoutId) || {}).name || '—')}</span></button></td>
-              <td style="color:var(--muted-foreground)">${narrowed ? `${narrowed} field${narrowed === 1 ? '' : 's'} narrowed` : 'All values'}</td>
+              <td style="color:var(--muted-foreground)">${(() => {
+                const who = state.permSets.filter(ps => {
+                  const c = accessOf(rt, ps);
+                  return ps.scope === 'ACCOUNT' ? c.manage !== 'NONE' : c.manage;
+                });
+                return who.length ? who.map(ps => esc(ps.name)).join(', ') : '<span style="opacity:.6">Nobody yet</span>';
+              })()}</td>
               <td style="color:var(--muted-foreground)">${n}</td>
               <td class="co-fcol">${rt.active
                 ? `<span class="co-tick">${ICO.check}</span>`
@@ -3559,36 +3620,17 @@ function openTypeDrawer(objId, rtId){
   rt = {objId, rtId:rtId || null, err:{},
         d: existing ? JSON.parse(JSON.stringify(existing))
           : {name:'', description:'', active:true, picklists:{}, defaults:{},
-             copyFrom:(defaultType(o) || {}).id, layoutId:(defaultLayoutOf(o) || {}).id}};
+             access:defaultAccess(o), layoutId:(defaultLayoutOf(o) || {}).id}};
+  if(!rt.d.access) rt.d.access = defaultAccess(o);
   rtRender();
 }
 function rtSet(k, v){ rt.d[k] = v; delete rt.err[k]; rtRender(); }
 /* A new type starts from an existing one's values rather than from all
    of them, which is nearly always the shorter edit. */
-function rtCopyFrom(rtId){
-  const o = obj(rt.objId), src = allTypes(o).find(x => x.id === rtId);
-  rt.d.copyFrom = rtId;
-  rt.d.picklists = src ? JSON.parse(JSON.stringify(src.picklists || {})) : {};
-  rt.d.defaults = src ? JSON.parse(JSON.stringify(src.defaults || {})) : {};
-  rtRender();
-}
-function rtToggleValue(fieldId, value){
-  const o = obj(rt.objId), f = o.fields.find(x => x.id === fieldId);
-  const all = (f.settings.options || []).map(x => x.label);
-  const cur = rt.d.picklists[fieldId] || all.slice();
-  const next = cur.includes(value) ? cur.filter(v => v !== value) : [...cur, value];
-  /* Back to everything is the same as having said nothing. */
-  if(next.length === all.length) delete rt.d.picklists[fieldId];
-  else rt.d.picklists[fieldId] = next;
-  if(rt.d.defaults[fieldId] && !next.includes(rt.d.defaults[fieldId])) delete rt.d.defaults[fieldId];
-  rtRender();
-}
 
 function rtRender(){
   const o = obj(rt.objId), d = rt.d, editing = !!rt.rtId;
-  const picklists = o.fields.filter(f => f.type === 'SELECT');
-
-  showDrawer(
+    showDrawer(
     drawerHead(editing ? 'Edit record type' : 'New record type') + `
     <div class="rl-drawer-body">
       ${field('Name', true,
@@ -3601,13 +3643,6 @@ function rtRender(){
           oninput="rt.d.description = this.value">`,
         'Shown under the name when someone picks a type.')}
 
-      ${field('Copy picklist values from', false,
-        `<select class="co-input" onchange="rtCopyFrom(this.value)" ${editing ? 'disabled' : ''}>
-          ${allTypes(o).map(x => `<option value="${x.id}" ${d.copyFrom === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
-        </select>`,
-        editing ? 'Set when the type was created. Change the values below.'
-          : 'The new type starts with that type\u2019s values. Change them below.')}
-
       ${field('Page layout', true,
         `<select class="co-input" onchange="rt.d.layoutId = this.value; rtRender()">
           ${allLayouts(o).map(L => `<option value="${L.id}" ${d.layoutId === L.id ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}
@@ -3617,6 +3652,60 @@ function rtRender(){
           return `The screen this kind opens on, unless a permission set is given another.
             ${shared.length ? `Shared with ${shared.map(x => esc(x.name)).join(' and ')} \u2014 editing it changes theirs too.` : ''}`;
         })())}
+
+
+
+      ${(() => {
+        const acct = state.permSets.filter(ps => ps.scope === 'ACCOUNT');
+        const proj = state.permSets.filter(ps => ps.scope === 'PROJECT');
+        return `
+        <div class="co-f"><div class="rl-field">
+          <label class="rl-field-label">Account permission sets <span class="rl-field-required">*</span></label>
+          <div class="rl-field-hint" style="margin:0 0 10px">What each set may do with
+            ${esc(o.plural.toLowerCase())} of this kind. Can manage covers create, edit and delete,
+            and is never wider than Can view.</div>
+          <table class="co-table co-rtacc">
+            <thead><tr><th>Permission set</th><th style="width:170px">Can view</th>
+              <th style="width:170px">Can manage</th></tr></thead>
+            <tbody>
+              ${acct.map(ps => {
+                const c = accessOf(rt.d, ps);
+                return `<tr>
+                  <td><div class="co-fname">${esc(ps.name)}</div></td>
+                  <td><select class="co-input co-rtacc-sel" onchange="rtAccessSet('${ps.id}','view', this.value)">
+                    ${RT_SCOPES.map(v => `<option value="${v}" ${c.view === v ? 'selected' : ''}>${RT_SCOPE_LABEL[v]}</option>`).join('')}
+                  </select></td>
+                  <td><select class="co-input co-rtacc-sel" onchange="rtAccessSet('${ps.id}','manage', this.value)">
+                    ${RT_SCOPES.map(v => `<option value="${v}" ${c.manage === v ? 'selected' : ''}>${RT_SCOPE_LABEL[v]}</option>`).join('')}
+                  </select></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div></div>
+
+        <div class="co-f"><div class="rl-field">
+          <label class="rl-field-label">Project permission sets</label>
+          <div class="rl-field-hint" style="margin:0 0 10px">Inside the projects a record belongs to.
+            No scope &mdash; the project is the scope.</div>
+          <table class="co-table co-rtacc">
+            <thead><tr><th>Permission set</th><th class="co-fcol">Can view</th>
+              <th class="co-fcol">Can manage</th></tr></thead>
+            <tbody>
+              ${proj.map(ps => {
+                const c = accessOf(rt.d, ps);
+                return `<tr>
+                  <td><div class="co-fname">${esc(ps.name)}</div></td>
+                  <td class="co-fcol"><button class="sc-check${c.view ? ' sc-check--on' : ''}"
+                    onclick="rtAccessSet('${ps.id}','view', ${!c.view})">${c.view ? ICO.check : ''}</button></td>
+                  <td class="co-fcol"><button class="sc-check${c.manage ? ' sc-check--on' : ''}"
+                    onclick="rtAccessSet('${ps.id}','manage', ${!c.manage})">${c.manage ? ICO.check : ''}</button></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div></div>`;
+      })()}
 
       ${rt.rtId ? `<div class="co-note">
         <span class="co-note-ico">${ICO.info}</span>
@@ -3629,30 +3718,6 @@ function rtRender(){
         <div><div class="co-ctl-t">Active</div>
           <div class="co-ctl-d">Off stops new records using it. Existing ones keep it.</div></div>
       </div>
-
-      ${picklists.length ? `
-        <div class="co-f"><div class="rl-field">
-          <label class="rl-field-label">Picklist values</label>
-          <div class="rl-field-hint" style="margin:0 0 10px">Untick what this kind of record never uses.
-            The field keeps all its values, so reports still group every ${esc(o.label.toLowerCase())} together.</div>
-          ${picklists.map(f => {
-            const all = (f.settings.options || []).map(x => x.label);
-            const on = d.picklists[f.id] || all;
-            return `<div class="co-rtpick">
-              <div class="co-rtpick-h">${esc(f.label)}
-                <span class="co-rtpick-n">${on.length} of ${all.length}</span></div>
-              <div class="co-chips">
-                ${all.map(v => `<button class="co-chip co-chip-pick${on.includes(v) ? ' on' : ''}"
-                  onclick="rtToggleValue('${f.id}','${esc(v).replace(/'/g, "\\'")}')">${esc(v)}</button>`).join('')}
-              </div>
-              ${on.length ? `<div class="co-rtpick-d">Default
-                <select class="co-input co-rtpick-sel" onchange="rt.d.defaults['${f.id}'] = this.value; rtRender()">
-                  <option value="">None</option>
-                  ${on.map(v => `<option ${d.defaults[f.id] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-                </select></div>` : '<div class="co-rtpick-d" style="color:var(--co-red)">Leave at least one value.</div>'}
-            </div>`;
-          }).join('')}
-        </div></div>` : ''}
 
       ${allLayouts(o).length < 2 ? `<div class="co-note">
         <span class="co-note-ico">${ICO.info}</span>
