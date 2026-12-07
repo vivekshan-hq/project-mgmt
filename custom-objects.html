@@ -829,7 +829,7 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    type that rides on a lookup rather than a privilege of master-detail.
    ══════════════════════════════════════════════════════════════════════ */
 
-const STORE_KEY = 'rl.customObjects.v9';
+const STORE_KEY = 'rl.customObjects.v10';
 
 /* ── Data types ───────────────────────────────────────────────────────
    One shared list, which is the recommendation in both docs: the same
@@ -1613,18 +1613,28 @@ const findProject = id => PROJECT_ROWS.find(p => p.id === id || p.name === id);
    always have a type and reports can always group by it. */
 const SYSTEM_ON_LAYOUT = ['Created by','Created at','Updated by','Updated at'];
 
-function defaultLayout(o){
+/* A page layout stands on its own: made, named and assigned before any
+   record type points at it. Several types can share one, which is the
+   whole reason it is not owned by a type. */
+function newLayout(o, name){
   return {
+    id:uid('lay'), name, description:'',
     sections:[{id:uid('sec'), title:'Details', cols:2,
       fields:(o.fields || []).map(f => ({id:f.id, required:false, readonly:false}))}],
     highlights:(o.fields || []).filter(f => ['SELECT','CURRENCY','ROLLUP'].includes(f.type))
       .slice(0, 4).map(f => f.id),
     related:'ALL',
+    /* Which account-level permission sets may use it. Empty means all,
+       which is what a brand-new layout means by saying nothing. */
+    assigned:[],
   };
 }
-function newRecordType(o, name, hidden){
+const allLayouts = o => (o.layouts || []);
+const layoutById = (o, id) => allLayouts(o).find(l => l.id === id) || allLayouts(o)[0];
+const defaultLayoutOf = o => layoutById(o, o.defaultLayoutId);
+function newRecordType(o, name, hidden, layoutId){
   return {id:uid('rt'), name, description:'', active:true, hidden:!!hidden,
-          picklists:{}, defaults:{}, layout:defaultLayout(o)};
+          picklists:{}, defaults:{}, layoutId: layoutId || (defaultLayoutOf(o) || {}).id};
 }
 /* The object always has at least one; the admin sees them only once
    there is a real choice to make. */
@@ -1634,7 +1644,7 @@ const hasTypes = o => allTypes(o).some(rt => !rt.hidden);
 const shownTypes = o => hasTypes(o) ? allTypes(o) : [];
 const defaultType = o => allTypes(o).find(rt => rt.id === o.defaultRT) || allTypes(o)[0];
 const recType = (o, rec) => allTypes(o).find(rt => rt.id === (rec || {}).rt) || defaultType(o);
-const typeLayout = (o, rec) => (recType(o, rec) || {}).layout || defaultLayout(o);
+const typeLayout = (o, rec) => layoutById(o, (recType(o, rec) || {}).layoutId) || allLayouts(o)[0];
 
 /* Which picklist values a type allows. No entry means all of them. */
 function typeValues(rt, f){
@@ -1645,11 +1655,21 @@ function typeValues(rt, f){
 
 /* Which types a permission set may create. No entry means all of them,
    which is the default for a type the admin has just made. */
+function canUseLayout(objId, layoutId){
+  const L = layoutById(obj(objId), layoutId);
+  if(!L) return false;
+  if(!L.assigned || !L.assigned.length) return true;   // unassigned is open
+  const ps = actingSet();
+  return !!ps && L.assigned.includes(ps.id);
+}
+/* A person may create a kind of record when they may create records at
+   all and their permission set is assigned that kind's layout. */
 function canCreateType(objId, rtId){
+  const o = obj(objId), t = allTypes(o).find(x => x.id === rtId);
   const ps = actingSet();
   const line = ps && ps.objects[objId];
-  if(!line || !has(line.create)) return false;
-  return !line.recordTypes || line.recordTypes.includes(rtId);
+  if(!line || !has(line.create) || !t) return false;
+  return canUseLayout(objId, t.layoutId);
 }
 const creatableTypes = o => liveTypes(o).filter(rt => canCreateType(o.id, rt.id));
 
@@ -1663,10 +1683,23 @@ function setMyDefaultType(objId, rtId){
 /* Every object carries the machinery, however old its data. */
 function ensureRecordTypes(){
   state.objects.forEach(o => {
+    if(!o.layouts || !o.layouts.length){
+      o.layouts = [newLayout(o, 'Default layout')];
+      o.defaultLayoutId = o.layouts[0].id;
+    }
+    if(!o.defaultLayoutId) o.defaultLayoutId = o.layouts[0].id;
     if(!o.recordTypes || !o.recordTypes.length){
       o.recordTypes = [newRecordType(o, 'Default', true)];
       o.defaultRT = o.recordTypes[0].id;
     }
+    /* A type from an older shape carried its own layout. */
+    o.recordTypes.forEach(t => {
+      if(t.layout && !t.layoutId){
+        const made = Object.assign(t.layout, {id:uid('lay'), name:`${t.name} layout`, assigned:[]});
+        o.layouts.push(made); t.layoutId = made.id; delete t.layout;
+      }
+      if(!t.layoutId) t.layoutId = o.defaultLayoutId;
+    });
     const def = defaultType(o);
     (o.rows || []).forEach(r => { if(!r.rt) r.rt = def.id; });
   });
@@ -1674,18 +1707,18 @@ function ensureRecordTypes(){
 /* A new field lands at the end of every layout, and a new lookup's
    related list with it. The admin can take either out again. */
 function addFieldToLayouts(o, fieldId){
-  allTypes(o).forEach(rt => {
-    const L = rt.layout, secs = L.sections;
-    if(secs.some(sec => sec.fields.some(x => x.id === fieldId))) return;
-    (secs[secs.length - 1] || secs[0]).fields.push({id:fieldId, required:false, readonly:false});
+  allLayouts(o).forEach(L => {
+    if(L.sections.some(sec => sec.fields.some(x => x.id === fieldId))) return;
+    (L.sections[L.sections.length - 1] || L.sections[0])
+      .fields.push({id:fieldId, required:false, readonly:false});
   });
 }
 function removeFieldFromLayouts(o, fieldId){
-  allTypes(o).forEach(rt => {
-    rt.layout.sections.forEach(sec => { sec.fields = sec.fields.filter(x => x.id !== fieldId); });
-    rt.layout.highlights = rt.layout.highlights.filter(x => x !== fieldId);
-    Object.keys(rt.picklists || {}).forEach(k => { if(k === fieldId) delete rt.picklists[k]; });
+  allLayouts(o).forEach(L => {
+    L.sections.forEach(sec => { sec.fields = sec.fields.filter(x => x.id !== fieldId); });
+    L.highlights = L.highlights.filter(x => x !== fieldId);
   });
+  allTypes(o).forEach(rt => { if(rt.picklists) delete rt.picklists[fieldId]; });
 }
 
 /* ══ Multi-select lookup (B9) ════════════════════════════════════════
@@ -3208,6 +3241,145 @@ function viewList(){
   </div>`;
 }
 
+/* ── Page layouts ──────────────────────────────────────────────────
+   Made first, assigned to the permission sets allowed to use them, and
+   only then pointed at by a record type. A layout can serve several
+   types, which is why it does not belong to any of them. */
+function viewLayouts(o){
+  const sets = state.permSets.filter(ps => ps.scope === 'ACCOUNT');
+  return `
+    <div class="co-actions">
+      <button class="rl-btn v-primary sz-lg" onclick="openLayoutDrawer('${o.id}')">
+        <span class="rl-btn-label">New page layout</span>${ICO.plus}</button>
+    </div>
+    <div class="co-card">
+      <div class="co-band"><span class="co-band-t">Page layouts</span>
+        <span class="co-band-n">(${allLayouts(o).length})</span></div>
+      <div class="co-band-d">The screens ${esc(o.plural.toLowerCase())} can use. Assign a layout to the
+        permission sets allowed to use it, then point a record type at it.</div>
+      <table class="co-table">
+        <thead><tr><th style="padding-left:20px">Layout</th><th>Contents</th>
+          <th>Assigned to</th><th>Used by</th><th class="col-menu"></th></tr></thead>
+        <tbody>
+          ${allLayouts(o).map(L => {
+            const users = allTypes(o).filter(t => t.layoutId === L.id);
+            const fields = L.sections.reduce((a, sec) => a + sec.fields.length, 0);
+            return `<tr class="is-clickable" onclick="go('layout','${o.id}','${L.id}')">
+              <td style="padding-left:20px"><div class="co-fname">${esc(L.name)}</div>
+                ${o.defaultLayoutId === L.id ? ' ' + tag('Default', 'blue', 'sm', 'Used by a new record type unless you pick another') : ''}
+                ${L.description ? `<div style="font-size:12.5px;color:var(--muted-foreground)">${esc(L.description)}</div>` : ''}</td>
+              <td style="color:var(--muted-foreground)">${L.sections.length} section${L.sections.length === 1 ? '' : 's'} · ${fields} fields</td>
+              <td style="color:var(--muted-foreground)">${!L.assigned || !L.assigned.length
+                ? 'Every permission set'
+                : L.assigned.map(id => esc((state.permSets.find(x => x.id === id) || {}).name || '?')).join(', ')}</td>
+              <td style="color:var(--muted-foreground)">${users.length
+                ? users.map(t => esc(t.name)).join(', ')
+                : '<span style="opacity:.6">No record type yet</span>'}</td>
+              <td class="col-menu"><button class="co-menu-btn"
+                onclick="event.stopPropagation();layoutMenu(event,'${o.id}','${L.id}')">${ICO.dots}</button></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function layoutMenu(ev, objId, layId){
+  const o = obj(objId), L = layoutById(o, layId);
+  const users = allTypes(o).filter(t => t.layoutId === layId);
+  showMenu(ev, [
+    {label:'Edit layout', fn:() => go('layout', objId, layId)},
+    {label:'Rename', fn:() => openLayoutDrawer(objId, layId)},
+    {label:'Duplicate', fn:() => {
+      const copy = JSON.parse(JSON.stringify(L));
+      copy.id = uid('lay'); copy.name = L.name + ' copy'; copy.assigned = [];
+      copy.sections.forEach(sec => { sec.id = uid('sec'); });
+      o.layouts.push(copy); save(); render(); toast(`${copy.name} created.`);
+    }},
+    {label:o.defaultLayoutId === layId ? 'Already the default' : 'Make default',
+     disabled:o.defaultLayoutId === layId,
+     fn:() => { o.defaultLayoutId = layId; save(); render(); toast(`${L.name} is the default layout.`); }},
+    '-',
+    {label:users.length ? `Delete \u2014 ${users.length} record type${users.length === 1 ? '' : 's'} use it` : 'Delete layout',
+     danger:true, disabled:!!users.length || allLayouts(o).length < 2,
+     title:users.length ? `Point ${users.map(t => t.name).join(' and ')} at another layout first.`
+       : allLayouts(o).length < 2 ? 'An object keeps at least one layout.' : '',
+     fn:() => { o.layouts = allLayouts(o).filter(x => x.id !== layId);
+       if(o.defaultLayoutId === layId) o.defaultLayoutId = allLayouts(o)[0].id;
+       save(); render(); toast(`${L.name} deleted.`); }},
+  ]);
+}
+
+/* ── The layout drawer: name it and say where it comes from ──────── */
+let lay = null;
+function openLayoutDrawer(objId, layId){
+  const o = obj(objId);
+  const L = layId ? layoutById(o, layId) : null;
+  lay = {objId, layId:layId || null, err:{},
+         d: L ? {name:L.name, description:L.description, from:''}
+              : {name:'', description:'', from:(defaultLayoutOf(o) || {}).id || ''}};
+  layDrawerRender();
+}
+function layDrawerRender(){
+  const o = obj(lay.objId), d = lay.d, editing = !!lay.layId;
+  showDrawer(
+    drawerHead(editing ? 'Rename layout' : 'New page layout') + `
+    <div class="rl-drawer-body">
+      ${field('Name', true,
+        `<input class="co-input" value="${esc(d.name)}" placeholder="eg. Enterprise layout"
+          oninput="lay.d.name = this.value; delete lay.err.name">`,
+        '', fErr('name', lay.err))}
+      ${field('Description', false,
+        `<input class="co-input" value="${esc(d.description)}" placeholder="eg. Adds the legal approval section"
+          oninput="lay.d.description = this.value">`)}
+      ${editing ? '' : `
+        ${field('Start from', true,
+          `<select class="co-input" onchange="lay.d.from = this.value">
+            ${allLayouts(o).map(L => `<option value="${L.id}" ${d.from === L.id ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}
+            <option value="">An empty layout</option>
+          </select>`,
+          'Copying an existing layout is usually quicker than building one from nothing.')}
+        <div class="co-note">
+          <span class="co-note-ico">${ICO.info}</span>
+          <div>A new layout is available to every permission set until you assign it,
+            and shows on no records until a record type points at it.</div>
+        </div>`}
+    </div>` +
+    drawerFoot('', editing ? 'Save' : 'Create layout', 'layDrawerSave()'),
+    560, 'layout:' + (lay.layId || 'new'));
+}
+function layDrawerSave(){
+  const o = obj(lay.objId), d = lay.d;
+  lay.err = {};
+  const name = (d.name || '').trim();
+  if(!name) lay.err.name = 'Give the layout a name.';
+  else if(allLayouts(o).some(L => L.id !== lay.layId && L.name.toLowerCase() === name.toLowerCase()))
+    lay.err.name = `${o.label} already has a layout called \u201c${name}\u201d.`;
+  if(Object.keys(lay.err).length){ layDrawerRender(); return; }
+
+  if(lay.layId){
+    const L = layoutById(o, lay.layId);
+    L.name = name; L.description = d.description;
+    toast(`${name} saved.`);
+  }else{
+    let made;
+    if(d.from){
+      made = JSON.parse(JSON.stringify(layoutById(o, d.from)));
+      made.id = uid('lay'); made.assigned = [];
+      made.sections.forEach(sec => { sec.id = uid('sec'); });
+    }else{
+      made = newLayout(o, name);
+      made.sections = [{id:uid('sec'), title:'Details', cols:2, fields:[]}];
+      made.highlights = [];
+    }
+    made.name = name; made.description = d.description;
+    o.layouts.push(made);
+    toast(`${name} created. Assign it, then point a record type at it.`);
+    o.updated = 'Just now'; save(); closeDrawer(); go('layout', o.id, made.id); return;
+  }
+  o.updated = 'Just now'; save(); closeDrawer(); render();
+}
+
 /* ── Record types ──────────────────────────────────────────────────
    Listed only once the admin has made one. Until then the object has a
    single hidden type doing its job quietly, which is what lets every
@@ -3216,28 +3388,27 @@ function viewTypes(o){
   const types = shownTypes(o);
   if(!types.length) return `
     <div class="co-empty">
-      <div class="co-empty-t">One record type, one page layout</div>
-      <div class="co-empty-d">${esc(o.plural)} use one screen today. Add a record type when they come
-        in kinds that need a different screen or different picklist values &mdash; an enterprise order
-        and an SMB order, say.
-        <br><br><b>Layouts are not made separately.</b> Every record type owns exactly one, created with
-        it and edited from this list &mdash; so <b>New record type</b> is also how you make a new page
-        layout, and this list is the list of layouts.</div>
+      <div class="co-empty-t">No record types yet</div>
+      <div class="co-empty-d">${esc(o.plural)} are all one kind today. Add a record type when they come
+        in kinds that need different picklist values or a different screen &mdash; an enterprise order
+        and an SMB order, say. Each one points at a
+        <a onclick="go('object','${o.id}','layouts')" style="color:var(--co-blue);cursor:pointer">page layout</a>
+        you have already made.</div>
       <button class="rl-btn v-primary sz-md" onclick="openTypeDrawer('${o.id}')">
-        <span class="rl-btn-label">New record type &amp; layout</span>${ICO.plus}</button>
+        <span class="rl-btn-label">New record type</span>${ICO.plus}</button>
     </div>`;
 
   return `
     <div class="co-actions">
       <button class="rl-btn v-primary sz-lg" onclick="openTypeDrawer('${o.id}')">
-        <span class="rl-btn-label">New record type &amp; layout</span>${ICO.plus}</button>
+        <span class="rl-btn-label">New record type</span>${ICO.plus}</button>
     </div>
     <div class="co-card">
       <div class="co-band"><span class="co-band-t">Record types</span>
         <span class="co-band-n">(${types.length})</span></div>
-      <div class="co-band-d"><b>This is also the list of page layouts</b> &mdash; one per record type,
-        never made on its own. A type decides which picklist values apply and which permission sets can
-        create it; it is not access.</div>
+      <div class="co-band-d">A record type is a kind of ${esc(o.label.toLowerCase())}: it decides which
+        picklist values apply and which page layout it opens on. Who may create it follows from that
+        layout's assignment.</div>
       <table class="co-table">
         <thead><tr><th style="padding-left:20px">Name</th><th>Description</th>
           <th>Page layout</th><th>Picklist values</th><th>Records</th>
@@ -3250,8 +3421,8 @@ function viewTypes(o){
               <td style="padding-left:20px"><div class="co-fname">${esc(rt.name)}</div>
                 ${o.defaultRT === rt.id ? ' ' + tag('Default', 'blue', 'sm', 'Used by import, API and sync') : ''}</td>
               <td style="color:var(--muted-foreground)">${esc(rt.description) || '&mdash;'}</td>
-              <td><button class="co-laylink" onclick="event.stopPropagation();go('layout','${o.id}','${rt.id}')">
-                ${ICO.columns}<span>${rt.layout.sections.length} section${rt.layout.sections.length === 1 ? '' : 's'} · ${rt.layout.sections.reduce((a, sec) => a + sec.fields.length, 0)} fields</span></button></td>
+              <td><button class="co-laylink" onclick="event.stopPropagation();go('layout','${o.id}','${rt.layoutId}')">
+                ${ICO.columns}<span>${esc((layoutById(o, rt.layoutId) || {}).name || '—')}</span></button></td>
               <td style="color:var(--muted-foreground)">${narrowed ? `${narrowed} field${narrowed === 1 ? '' : 's'} narrowed` : 'All values'}</td>
               <td style="color:var(--muted-foreground)">${n}</td>
               <td class="co-fcol">${rt.active
@@ -3297,7 +3468,8 @@ function openTypeDrawer(objId, rtId){
   const existing = rtId ? allTypes(o).find(x => x.id === rtId) : null;
   rt = {objId, rtId:rtId || null, err:{},
         d: existing ? JSON.parse(JSON.stringify(existing))
-          : {name:'', description:'', active:true, picklists:{}, defaults:{}}};
+          : {name:'', description:'', active:true, picklists:{}, defaults:{},
+             layoutId:(defaultLayoutOf(o) || {}).id}};
   rtRender();
 }
 function rtSet(k, v){ rt.d[k] = v; delete rt.err[k]; rtRender(); }
@@ -3330,6 +3502,18 @@ function rtRender(){
           oninput="rt.d.description = this.value">`,
         'Shown under the name when someone picks a type.')}
 
+      ${field('Page layout', true,
+        `<select class="co-input" onchange="rt.d.layoutId = this.value; rtRender()">
+          ${allLayouts(o).map(L => `<option value="${L.id}" ${d.layoutId === L.id ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}
+        </select>`,
+        (() => {
+          const L = layoutById(o, d.layoutId);
+          const shared = allTypes(o).filter(x => x.layoutId === d.layoutId && x.id !== rt.rtId);
+          return `The screen this kind of ${esc(o.label.toLowerCase())} opens on.
+            ${shared.length ? `Shared with ${shared.map(x => esc(x.name)).join(' and ')} \u2014 editing it changes theirs too.` : ''}
+            ${L && L.assigned.length ? `Only ${L.assigned.length} permission set${L.assigned.length === 1 ? '' : 's'} may use it.` : ''}`;
+        })())}
+
       <div class="co-check" onclick="rtSet('active', !rt.d.active)">
         <span class="sc-check${d.active ? ' sc-check--on' : ''}">${d.active ? ICO.check : ''}</span>
         <div><div class="co-ctl-t">Active</div>
@@ -3360,11 +3544,12 @@ function rtRender(){
           }).join('')}
         </div></div>` : ''}
 
-      ${editing ? '' : `<div class="co-note">
+      ${allLayouts(o).length < 2 ? `<div class="co-note">
         <span class="co-note-ico">${ICO.info}</span>
-        <div>Saving creates this type's layout as a copy of the current one. Every permission set that
-          can create ${esc(o.plural.toLowerCase())} gets it until you narrow that in Permissions.</div>
-      </div>`}
+        <div>There is one layout so far. Make another on
+          <a onclick="closeDrawer();go('object','${o.id}','layouts')" style="color:var(--co-blue);cursor:pointer">Page layouts</a>
+          if this kind needs its own screen.</div>
+      </div>` : ''}
     </div>` +
     drawerFoot('', editing ? 'Save record type' : 'Create record type', 'rtSave()'),
     560, 'rtype:' + (rt.rtId || 'new'));
@@ -3389,15 +3574,14 @@ function rtSave(){
   }else{
     /* The first real type reveals the default that was always there. */
     const first = !hasTypes(o);
-    const made = Object.assign(newRecordType(o, name), d, {id:uid('rt'), layout:defaultLayout(o)});
-    /* It copies the layout of the object's default, not a bare one. */
-    const base = defaultType(o);
-    if(base) made.layout = JSON.parse(JSON.stringify(base.layout));
+    const made = Object.assign(newRecordType(o, name), d, {id:uid('rt')});
+    if(!made.layoutId) made.layoutId = o.defaultLayoutId;
     o.recordTypes.push(made);
     if(first) allTypes(o).forEach(x => { x.hidden = false; });
+    const L = layoutById(o, made.layoutId);
     toast(first
-      ? `${name} created. The existing screen became a record type too \u2014 rename it to suit.`
-      : `${name} created, with its own layout.`);
+      ? `${name} created on ${L.name}. The existing kind became a record type too \u2014 rename it to suit.`
+      : `${name} created on ${L.name}.`);
   }
   o.updated = 'Just now';
   save(); closeDrawer(); render();
@@ -3411,9 +3595,10 @@ function rtSave(){
 function viewLayout(){
   const o = obj(route.id);
   if(!o){ route.view = 'list'; return viewList(); }
-  const t = allTypes(o).find(x => x.id === route.tab) || defaultType(o);
-  if(!t){ route.view = 'object'; route.tab = 'types'; return viewObject(); }
-  const L = t.layout;
+  const L = layoutById(o, route.tab);
+  if(!L){ route.view = 'object'; route.tab = 'layouts'; return viewObject(); }
+  const users = allTypes(o).filter(x => x.layoutId === L.id);
+  const sets = state.permSets.filter(ps => ps.scope === 'ACCOUNT');
   const placed = new Set(L.sections.flatMap(sec => sec.fields.map(x => x.id)));
   const spare = o.fields.filter(f => !placed.has(f.id));
   const lookups = o.fields.filter(f => ['LOOKUP','MSLOOKUP'].includes(f.type));
@@ -3422,16 +3607,18 @@ function viewLayout(){
   const head = `
     <div class="co-head">
       <div class="co-crumb"><a onclick="go('list')">Custom objects</a><span>\u203a</span>
-        <a onclick="go('object','${o.id}','types')">${esc(o.label)}</a><span>\u203a</span>
-        <span>${esc(t.name)} layout</span></div>
-      <div class="co-title">${ICON_CUBE} ${esc(t.name)} layout</div>
-      <div class="co-desc">The screen for ${esc(t.name.toLowerCase())} ${esc(o.plural.toLowerCase())}.
+        <a onclick="go('object','${o.id}','layouts')">${esc(o.label)}</a><span>\u203a</span>
+        <span>${esc(L.name)}</span></div>
+      <div class="co-title">${ICO.columns} ${esc(L.name)}</div>
+      <div class="co-desc">${users.length
+        ? `Used by ${users.map(x => `<b>${esc(x.name)}</b>`).join(' and ')}.`
+        : 'No record type points at this layout yet.'}
         Every field still belongs to the object &mdash; leaving one off hides it here, not in reports or the API.</div>
     </div>`;
 
   return head + `<div class="co-scroll">
     <div class="co-actions">
-      <button class="rl-btn v-outline sz-lg" onclick="layAddSection('${o.id}','${t.id}')">
+      <button class="rl-btn v-outline sz-lg" onclick="layAddSection('${o.id}','${L.id}')">
         <span class="rl-btn-label">Add section</span>${ICO.plus}</button>
     </div>
 
@@ -3444,11 +3631,11 @@ function viewLayout(){
           ${L.highlights.length ? L.highlights.map(id => {
             const f = o.fields.find(x => x.id === id);
             return f ? `<span class="co-chip">${esc(f.label)}
-              <button onclick="layHighlight('${o.id}','${t.id}','${id}')" aria-label="Remove">${ICO.x}</button></span>` : '';
+              <button onclick="layHighlight('${o.id}','${L.id}','${id}')" aria-label="Remove">${ICO.x}</button></span>` : '';
           }).join('') : '<span class="co-rel-empty">None yet.</span>'}
         </div>
         ${L.highlights.length < 4 ? `<select class="co-input" style="max-width:280px;margin-top:10px"
-          onchange="layHighlight('${o.id}','${t.id}', this.value)">
+          onchange="layHighlight('${o.id}','${L.id}', this.value)">
           <option value="">Add a highlight\u2026</option>
           ${o.fields.filter(f => !L.highlights.includes(f.id) && !['MULTILINE','MSLOOKUP'].includes(f.type))
             .map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join('')}
@@ -3460,17 +3647,17 @@ function viewLayout(){
       <div class="co-card" style="margin-top:16px">
         <div class="co-band">
           <input class="co-input co-sec-title" value="${esc(sec.title)}"
-            oninput="laySet('${o.id}','${t.id}','${sec.id}','title', this.value)">
+            oninput="laySet('${o.id}','${L.id}','${sec.id}','title', this.value)">
           <span class="co-band-n">${sec.fields.length} field${sec.fields.length === 1 ? '' : 's'}</span>
-          <select class="co-input co-sec-cols" onchange="laySet('${o.id}','${t.id}','${sec.id}','cols', +this.value)">
+          <select class="co-input co-sec-cols" onchange="laySet('${o.id}','${L.id}','${sec.id}','cols', +this.value)">
             <option value="1" ${sec.cols === 1 ? 'selected' : ''}>1 column</option>
             <option value="2" ${sec.cols === 2 ? 'selected' : ''}>2 columns</option>
           </select>
-          <button class="co-icon-btn" onclick="laySection('${o.id}','${t.id}','${sec.id}',-1)"
+          <button class="co-icon-btn" onclick="laySection('${o.id}','${L.id}','${sec.id}',-1)"
             ${si === 0 ? 'disabled' : ''} title="Move up">${ICO.chevUp}</button>
-          <button class="co-icon-btn" onclick="laySection('${o.id}','${t.id}','${sec.id}',1)"
+          <button class="co-icon-btn" onclick="laySection('${o.id}','${L.id}','${sec.id}',1)"
             ${si === L.sections.length - 1 ? 'disabled' : ''} title="Move down">${ICO.chevDown}</button>
-          <button class="co-icon-btn" onclick="layDropSection('${o.id}','${t.id}','${sec.id}')"
+          <button class="co-icon-btn" onclick="layDropSection('${o.id}','${L.id}','${sec.id}')"
             ${L.sections.length < 2 ? 'disabled' : ''} title="${L.sections.length < 2 ? 'A layout keeps one section' : 'Remove section'}">${ICO.trash}</button>
         </div>
         <table class="co-table">
@@ -3489,17 +3676,17 @@ function viewLayout(){
                 <td class="co-fcol">${f.required
                   ? `<span style="color:var(--muted-foreground)">\u2014</span>`
                   : `<button class="sc-check${ref.required ? ' sc-check--on' : ''}"
-                      onclick="layFlag('${o.id}','${t.id}','${sec.id}','${ref.id}','required')">${ref.required ? ICO.check : ''}</button>`}</td>
+                      onclick="layFlag('${o.id}','${L.id}','${sec.id}','${ref.id}','required')">${ref.required ? ICO.check : ''}</button>`}</td>
                 <td class="co-fcol">${calc
                   ? `<span style="color:var(--muted-foreground)">Always</span>`
                   : `<button class="sc-check${ref.readonly ? ' sc-check--on' : ''}"
-                      onclick="layFlag('${o.id}','${t.id}','${sec.id}','${ref.id}','readonly')">${ref.readonly ? ICO.check : ''}</button>`}</td>
+                      onclick="layFlag('${o.id}','${L.id}','${sec.id}','${ref.id}','readonly')">${ref.readonly ? ICO.check : ''}</button>`}</td>
                 <td class="co-lay-act">
-                  <button class="co-icon-btn" onclick="layMove('${o.id}','${t.id}','${sec.id}','${ref.id}',-1)"
+                  <button class="co-icon-btn" onclick="layMove('${o.id}','${L.id}','${sec.id}','${ref.id}',-1)"
                     ${fi === 0 ? 'disabled' : ''} title="Move up">${ICO.chevUp}</button>
-                  <button class="co-icon-btn" onclick="layMove('${o.id}','${t.id}','${sec.id}','${ref.id}',1)"
+                  <button class="co-icon-btn" onclick="layMove('${o.id}','${L.id}','${sec.id}','${ref.id}',1)"
                     ${fi === sec.fields.length - 1 ? 'disabled' : ''} title="Move down">${ICO.chevDown}</button>
-                  <button class="co-icon-btn" onclick="layRemove('${o.id}','${t.id}','${sec.id}','${ref.id}')"
+                  <button class="co-icon-btn" onclick="layRemove('${o.id}','${L.id}','${sec.id}','${ref.id}')"
                     title="Take off this layout">${ICO.x}</button>
                 </td>
               </tr>`;
@@ -3509,7 +3696,7 @@ function viewLayout(){
         </table>
         ${spare.length ? `<div style="padding:12px 20px;border-top:1px solid var(--co-border-soft)">
           <select class="co-input" style="max-width:320px"
-            onchange="layAdd('${o.id}','${t.id}','${sec.id}', this.value)">
+            onchange="layAdd('${o.id}','${L.id}','${sec.id}', this.value)">
             <option value="">Add a field to ${esc(sec.title)}\u2026</option>
             ${spare.map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join('')}
           </select></div>` : ''}
@@ -3531,10 +3718,29 @@ function viewLayout(){
           <td style="padding-left:20px"><div class="co-fname">${esc(f.settings.relatedListLabel || f.label)}</div>
             <div style="font-size:12.5px;color:var(--muted-foreground)">Through ${esc(f.label)}</div></td>
           <td class="co-fcol"><button class="sc-check${inRelated(f.id) ? ' sc-check--on' : ''}"
-            onclick="layRelated('${o.id}','${t.id}','${f.id}')">${inRelated(f.id) ? ICO.check : ''}</button></td>
+            onclick="layRelated('${o.id}','${L.id}','${f.id}')">${inRelated(f.id) ? ICO.check : ''}</button></td>
         </tr>`).join('')}
       </tbody></table>
     </div>` : ''}
+
+    <div class="co-card" style="margin-top:16px">
+      <div class="co-band"><span class="co-band-t">Layout assignment</span>
+        <span class="co-band-n">${!L.assigned.length ? 'Every permission set' : `${L.assigned.length} of ${sets.length}`}</span></div>
+      <div class="co-band-d">Which account permission sets may use this layout. A set that cannot use it
+        cannot create ${esc(o.plural.toLowerCase())} of any record type pointing here.
+        ${!L.assigned.length ? '<b>Assign none and every set may use it.</b>' : ''}</div>
+      <table class="co-table"><tbody>
+        ${sets.map(ps => {
+          const on = !L.assigned.length || L.assigned.includes(ps.id);
+          return `<tr>
+            <td style="padding-left:20px"><div class="co-fname">${esc(ps.name)}</div>
+              <div style="font-size:12.5px;color:var(--muted-foreground)">${esc(ps.description || '')}</div></td>
+            <td class="co-fcol"><button class="sc-check${on ? ' sc-check--on' : ''}"
+              onclick="layAssign('${o.id}','${L.id}','${ps.id}')">${on ? ICO.check : ''}</button></td>
+          </tr>`;
+        }).join('')}
+      </tbody></table>
+    </div>
 
     <div class="co-card" style="margin-top:16px">
       <div class="co-band"><span class="co-band-t">Always on the record</span></div>
@@ -3550,9 +3756,19 @@ function viewLayout(){
 
 /* Every edit works on the live layout and saves at once -- there is no
    draft to lose, and nothing here can break a record. */
-function layOf(objId, rtId){
-  const o = obj(objId), t = allTypes(o).find(x => x.id === rtId);
-  return {o, t, L:t.layout};
+function layOf(objId, layId){
+  const o = obj(objId);
+  return {o, L:layoutById(o, layId)};
+}
+/* Ticking every set is the same as assigning none -- both mean open to
+   all -- so the control collapses back to that. */
+function layAssign(objId, layId, psId){
+  const {o, L} = layOf(objId, layId);
+  const sets = state.permSets.filter(ps => ps.scope === 'ACCOUNT').map(ps => ps.id);
+  const cur = L.assigned.length ? L.assigned.slice() : sets.slice();
+  const next = cur.includes(psId) ? cur.filter(x => x !== psId) : [...cur, psId];
+  L.assigned = next.length === sets.length ? [] : next;
+  laySave();
 }
 const laySave = () => { save(); render(); };
 function laySet(objId, rtId, secId, k, v){
@@ -3635,7 +3851,8 @@ function viewObject(){
   const tabs = [
     ['fields','Fields & Relationships', o.fields.length],
     ['rules','Validation rules', (o.rules || []).length],
-    ['types','Record types & layouts', hasTypes(o) ? allTypes(o).length : null],
+    ['layouts','Page layouts', allLayouts(o).length],
+    ['types','Record types', hasTypes(o) ? allTypes(o).length : null],
     ['access','Access', null],
     ['details','Details', null],
   ];
@@ -3658,7 +3875,8 @@ function viewObject(){
       </div>
     </div>`;
 
-  const body = route.tab === 'types'   ? viewTypes(o)
+  const body = route.tab === 'layouts' ? viewLayouts(o)
+             : route.tab === 'types'   ? viewTypes(o)
              : route.tab === 'details' ? tabDetails(o)
              : route.tab === 'rules'   ? tabRules(o)
              : route.tab === 'access'  ? tabAccess(o)
