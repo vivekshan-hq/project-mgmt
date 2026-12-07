@@ -1697,6 +1697,7 @@ function newLayout(o, name){
     highlights:(o.fields || []).filter(f => ['SELECT','CURRENCY','ROLLUP'].includes(f.type))
       .slice(0, 4).map(f => f.id),
     related:'ALL',
+    enabled:true,
   };
 }
 const allLayouts = o => (o.layouts || []);
@@ -1791,7 +1792,7 @@ function ensureRecordTypes(){
          the object is never left with nobody able to manage it. */
       if(!t.access) t.access = defaultAccess(o);
     });
-    allLayouts(o).forEach(L => { delete L.assigned; });
+    allLayouts(o).forEach(L => { delete L.assigned; if(L.enabled === undefined) L.enabled = true; });
     const live = new Set(allLayouts(o).map(L => L.id));
     Object.values(assignMap(o)).forEach(row =>
       Object.keys(row).forEach(k => { if(!live.has(row[k])) delete row[k]; }));
@@ -3394,11 +3395,12 @@ function viewLayouts(o){
       <div class="co-band"><span class="co-band-t">Page layouts</span>
         <span class="co-band-n">(${allLayouts(o).length})</span></div>
       <div class="co-band-d">The screens ${esc(o.plural.toLowerCase())} can use. A record type opens on
-        one of them; a permission set can be given a different one on
-        <a onclick="go('object','${o.id}','layouts')" style="color:var(--co-blue);cursor:pointer">Page layouts</a>.</div>
+        one of them; a permission set can be given a different one under
+        <b>Layout assignment</b> below.</div>
       <table class="co-table">
         <thead><tr><th style="padding-left:20px">Layout</th><th>Contents</th>
-          <th>Assigned to</th><th>Record types</th><th class="col-menu"></th></tr></thead>
+          <th>Assigned to</th><th>Record types</th>
+          <th style="width:84px">Enabled</th><th class="col-menu"></th></tr></thead>
         <tbody>
           ${allLayouts(o).map(L => {
             const users = allTypes(o).filter(t => t.layoutId === L.id);
@@ -3415,6 +3417,11 @@ function viewLayouts(o){
               <td style="color:var(--muted-foreground)">${users.length
                 ? users.map(t => esc(t.name)).join(', ')
                 : '<span style="opacity:.6">No record type yet</span>'}</td>
+              <td>${o.defaultLayoutId === L.id
+                ? '<span style="color:var(--muted-foreground);font-size:12.5px">Always</span>'
+                : `<button class="sc-switch${L.enabled !== false ? ' sc-switch--on' : ''}"
+                    role="switch" aria-checked="${L.enabled !== false}"
+                    onclick="event.stopPropagation();toggleLayout('${o.id}','${L.id}')"><span class="sc-switch-thumb"></span></button>`}</td>
               <td class="col-menu"><button class="co-menu-btn"
                 onclick="event.stopPropagation();layoutMenu(event,'${o.id}','${L.id}')">${ICO.dots}</button></td>
             </tr>`;
@@ -3458,7 +3465,8 @@ function viewAssign(o){
                 return `<td><select class="co-input co-assign-sel"
                   onchange="setAssignedLayout('${o.id}','${ps.id}','${t.id}', this.value)">
                   <option value="">Record type's layout</option>
-                  ${allLayouts(o).map(L => `<option value="${L.id}" ${cur === L.id ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}
+                  ${allLayouts(o).filter(L => L.enabled !== false || cur === L.id)
+                    .map(L => `<option value="${L.id}" ${cur === L.id ? 'selected' : ''}>${esc(L.name)}${L.enabled === false ? ' (disabled)' : ''}</option>`).join('')}
                 </select></td>`;
               }).join('')}
             </tr>`).join('')}
@@ -3480,6 +3488,19 @@ function viewAssign(o){
       </tbody></table>
     </div>`;
 }
+
+/* A disabled layout stops being offered to new record types and new
+   assignments. Whatever already points at it keeps working, as a
+   disabled record type keeps its records. The default layout cannot be
+   disabled -- something has to be there to fall back to. */
+function toggleLayout(objId, layId){
+  const o = obj(objId), L = layoutById(o, layId);
+  L.enabled = L.enabled === false;
+  save(); render();
+  toast(L.enabled ? `${L.name} enabled.`
+    : `${L.name} disabled. Nothing new can point at it; what already does still works.`);
+}
+const pickableLayouts = o => allLayouts(o).filter(L => L.enabled !== false);
 
 function layoutMenu(ev, objId, layId){
   const o = obj(objId), L = layoutById(o, layId);
@@ -3540,7 +3561,7 @@ function layDrawerRender(){
       ${editing ? '' : `
         ${field('Start from', true,
           `<select class="co-input" onchange="lay.d.from = this.value">
-            ${allLayouts(o).map(L => `<option value="${L.id}" ${d.from === L.id ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}
+            ${pickableLayouts(o).map(L => `<option value="${L.id}" ${d.from === L.id ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}
             <option value="">An empty layout</option>
           </select>`,
           'Copying an existing layout is usually quicker than building one from nothing.')}
@@ -3617,7 +3638,7 @@ function viewTypes(o){
       <table class="co-table">
         <thead><tr><th style="padding-left:20px">Name</th><th>Description</th>
           <th>Page layout</th><th>Who can manage</th><th>Records</th>
-          <th class="co-fcol">Active</th><th class="col-menu"></th></tr></thead>
+          <th style="width:84px">Enabled</th><th class="col-menu"></th></tr></thead>
         <tbody>
           ${types.map(rt => {
             const n = (o.rows || []).filter(r => r.rt === rt.id).length;
@@ -3632,9 +3653,9 @@ function viewTypes(o){
                 return who.length ? who.map(ps => esc(ps.name)).join(', ') : '<span style="opacity:.6">Nobody yet</span>';
               })()}</td>
               <td style="color:var(--muted-foreground)">${n}</td>
-              <td class="co-fcol">${rt.active
-                ? `<span class="co-tick">${ICO.check}</span>`
-                : '<span style="color:var(--muted-foreground)">Off</span>'}</td>
+              <td><button class="sc-switch${rt.active ? ' sc-switch--on' : ''}"
+                role="switch" aria-checked="${!!rt.active}"
+                onclick="event.stopPropagation();toggleType('${o.id}','${rt.id}')"><span class="sc-switch-thumb"></span></button></td>
               <td class="col-menu"><button class="co-menu-btn"
                 onclick="event.stopPropagation();typeMenu(event,'${o.id}','${rt.id}')">${ICO.dots}</button></td>
             </tr>`;
@@ -3653,10 +3674,6 @@ function typeMenu(ev, objId, rtId){
     {label:o.defaultRT === rtId ? 'Already the default' : 'Make default',
      disabled:o.defaultRT === rtId,
      fn:() => { o.defaultRT = rtId; save(); render(); toast(`${rt.name} is the default record type.`); }},
-    {label:rt.active ? 'Deactivate' : 'Activate',
-     fn:() => { rt.active = !rt.active; save(); render();
-       toast(rt.active ? `${rt.name} is active.`
-         : `${rt.name} deactivated. Existing ${esc(o.plural.toLowerCase())} keep it.`); }},
     '-',
     {label:n ? `Delete \u2014 ${n} record${n === 1 ? '' : 's'} use it` : 'Delete record type',
      danger:true, disabled:!!n || allTypes(o).length < 2,
@@ -3666,6 +3683,14 @@ function typeMenu(ev, objId, rtId){
        if(o.defaultRT === rtId) o.defaultRT = allTypes(o)[0].id;
        save(); render(); toast(`${rt.name} deleted.`); }},
   ]);
+}
+
+function toggleType(objId, rtId){
+  const o = obj(objId), t = allTypes(o).find(x => x.id === rtId);
+  t.active = !t.active;
+  save(); render();
+  toast(t.active ? `${t.name} enabled.`
+    : `${t.name} disabled. New ${esc(o.plural.toLowerCase())} cannot use it; existing ones keep it.`);
 }
 
 /* ── The record type drawer ──────────────────────────────────────── */
@@ -3701,7 +3726,8 @@ function rtRender(){
 
       ${field('Page layout', true,
         `<select class="co-input" onchange="rt.d.layoutId = this.value; rtRender()">
-          ${allLayouts(o).map(L => `<option value="${L.id}" ${d.layoutId === L.id ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}
+          ${allLayouts(o).filter(L => L.enabled !== false || d.layoutId === L.id)
+            .map(L => `<option value="${L.id}" ${d.layoutId === L.id ? 'selected' : ''}>${esc(L.name)}${L.enabled === false ? ' (disabled)' : ''}</option>`).join('')}
         </select>`,
         (() => {
           const shared = allTypes(o).filter(x => x.layoutId === d.layoutId && x.id !== rt.rtId);
@@ -3766,11 +3792,6 @@ function rtRender(){
           <a onclick="closeDrawer();go('object','${o.id}','layouts')" style="color:var(--co-blue);cursor:pointer">Layout assignment</a>.</div>
       </div>` : ''}
 
-      <div class="co-check" onclick="rtSet('active', !rt.d.active)">
-        <span class="sc-check${d.active ? ' sc-check--on' : ''}">${d.active ? ICO.check : ''}</span>
-        <div><div class="co-ctl-t">Active</div>
-          <div class="co-ctl-d">Off stops new records using it. Existing ones keep it.</div></div>
-      </div>
 
       ${allLayouts(o).length < 2 ? `<div class="co-note">
         <span class="co-note-ico">${ICO.info}</span>
