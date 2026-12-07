@@ -560,6 +560,10 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
   color:var(--muted-foreground); margin:20px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--co-border-soft); }
 .co-formsec{ font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase;
   color:var(--muted-foreground); margin:20px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--co-border-soft); }
+.co-assign th{ vertical-align:bottom; }
+.co-assign-sub{ font-size:11.5px; font-weight:400; color:var(--muted-foreground); margin-top:2px; }
+.co-assign-sel{ height:32px; font-size:13px; min-width:170px; }
+.co-assign td{ vertical-align:middle; }
 .co-rtsel{ display:flex; flex-direction:column; gap:8px; }
 .co-rtsel-i{ display:flex; align-items:flex-start; gap:11px; padding:12px 14px; text-align:left;
   border:1px solid var(--border); border-radius:var(--radius-md); background:var(--card); }
@@ -829,7 +833,7 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    type that rides on a lookup rather than a privilege of master-detail.
    ══════════════════════════════════════════════════════════════════════ */
 
-const STORE_KEY = 'rl.customObjects.v10';
+const STORE_KEY = 'rl.customObjects.v11';
 
 /* ── Data types ───────────────────────────────────────────────────────
    One shared list, which is the recommendation in both docs: the same
@@ -1624,9 +1628,6 @@ function newLayout(o, name){
     highlights:(o.fields || []).filter(f => ['SELECT','CURRENCY','ROLLUP'].includes(f.type))
       .slice(0, 4).map(f => f.id),
     related:'ALL',
-    /* Which account-level permission sets may use it. Empty means all,
-       which is what a brand-new layout means by saying nothing. */
-    assigned:[],
   };
 }
 const allLayouts = o => (o.layouts || []);
@@ -1644,7 +1645,7 @@ const hasTypes = o => allTypes(o).some(rt => !rt.hidden);
 const shownTypes = o => hasTypes(o) ? allTypes(o) : [];
 const defaultType = o => allTypes(o).find(rt => rt.id === o.defaultRT) || allTypes(o)[0];
 const recType = (o, rec) => allTypes(o).find(rt => rt.id === (rec || {}).rt) || defaultType(o);
-const typeLayout = (o, rec) => layoutById(o, (recType(o, rec) || {}).layoutId) || allLayouts(o)[0];
+const typeLayout = (o, rec) => userLayout(o, rec);
 
 /* Which picklist values a type allows. No entry means all of them. */
 function typeValues(rt, f){
@@ -1655,21 +1656,38 @@ function typeValues(rt, f){
 
 /* Which types a permission set may create. No entry means all of them,
    which is the default for a type the admin has just made. */
-function canUseLayout(objId, layoutId){
-  const L = layoutById(obj(objId), layoutId);
-  if(!L) return false;
-  if(!L.assigned || !L.assigned.length) return true;   // unassigned is open
-  const ps = actingSet();
-  return !!ps && L.assigned.includes(ps.id);
-}
-/* A person may create a kind of record when they may create records at
-   all and their permission set is assigned that kind's layout. */
 function canCreateType(objId, rtId){
   const o = obj(objId), t = allTypes(o).find(x => x.id === rtId);
   const ps = actingSet();
   const line = ps && ps.objects[objId];
-  if(!line || !has(line.create) || !t) return false;
-  return canUseLayout(objId, t.layoutId);
+  return !!(line && has(line.create) && t);
+}
+
+/* ── Which layout a person sees (§7) ───────────────────────────────
+   A permission set may be given its own layout for a record type. The
+   assignment lives on the object rather than inside permission sets,
+   so choosing a screen never edits an access record.
+
+     1. the layout assigned to this account permission set for the
+        record's type, if there is one
+     2. else the record type's own layout
+     3. else the default layout
+
+   Every person has exactly one account permission set, so step 1 can
+   never produce two answers. */
+const assignMap = o => (o.layoutAssign || (o.layoutAssign = {}));
+const assignedLayout = (o, psId, rtId) => (assignMap(o)[psId] || {})[rtId] || '';
+function setAssignedLayout(objId, psId, rtId, layoutId){
+  const o = obj(objId), m = assignMap(o);
+  const row = m[psId] || (m[psId] = {});
+  if(layoutId) row[rtId] = layoutId; else delete row[rtId];
+  save(); render();
+}
+function userLayout(o, rec){
+  const t = recType(o, rec);
+  const ps = actingSet();
+  const picked = ps && t ? assignedLayout(o, ps.id, t.id) : '';
+  return layoutById(o, picked || (t || {}).layoutId) || allLayouts(o)[0];
 }
 const creatableTypes = o => liveTypes(o).filter(rt => canCreateType(o.id, rt.id));
 
@@ -1699,7 +1717,12 @@ function ensureRecordTypes(){
         o.layouts.push(made); t.layoutId = made.id; delete t.layout;
       }
       if(!t.layoutId) t.layoutId = o.defaultLayoutId;
+      delete t.layout;
     });
+    allLayouts(o).forEach(L => { delete L.assigned; });
+    const live = new Set(allLayouts(o).map(L => L.id));
+    Object.values(assignMap(o)).forEach(row =>
+      Object.keys(row).forEach(k => { if(!live.has(row[k])) delete row[k]; }));
     const def = defaultType(o);
     (o.rows || []).forEach(r => { if(!r.rt) r.rt = def.id; });
   });
@@ -3255,11 +3278,12 @@ function viewLayouts(o){
     <div class="co-card">
       <div class="co-band"><span class="co-band-t">Page layouts</span>
         <span class="co-band-n">(${allLayouts(o).length})</span></div>
-      <div class="co-band-d">The screens ${esc(o.plural.toLowerCase())} can use. Assign a layout to the
-        permission sets allowed to use it, then point a record type at it.</div>
+      <div class="co-band-d">The screens ${esc(o.plural.toLowerCase())} can use. A record type opens on
+        one of them; a permission set can be given a different one on
+        <a onclick="go('object','${o.id}','assign')" style="color:var(--co-blue);cursor:pointer">Layout assignment</a>.</div>
       <table class="co-table">
         <thead><tr><th style="padding-left:20px">Layout</th><th>Contents</th>
-          <th>Assigned to</th><th>Used by</th><th class="col-menu"></th></tr></thead>
+          <th>Assigned to</th><th>Record types</th><th class="col-menu"></th></tr></thead>
         <tbody>
           ${allLayouts(o).map(L => {
             const users = allTypes(o).filter(t => t.layoutId === L.id);
@@ -3269,9 +3293,10 @@ function viewLayouts(o){
                 ${o.defaultLayoutId === L.id ? ' ' + tag('Default', 'blue', 'sm', 'Used by a new record type unless you pick another') : ''}
                 ${L.description ? `<div style="font-size:12.5px;color:var(--muted-foreground)">${esc(L.description)}</div>` : ''}</td>
               <td style="color:var(--muted-foreground)">${L.sections.length} section${L.sections.length === 1 ? '' : 's'} · ${fields} fields</td>
-              <td style="color:var(--muted-foreground)">${!L.assigned || !L.assigned.length
-                ? 'Every permission set'
-                : L.assigned.map(id => esc((state.permSets.find(x => x.id === id) || {}).name || '?')).join(', ')}</td>
+              <td style="color:var(--muted-foreground)">${(() => {
+                const n = assignCount(o, L.id);
+                return n ? `${n} permission set${n === 1 ? '' : 's'}` : '<span style="opacity:.6">None</span>';
+              })()}</td>
               <td style="color:var(--muted-foreground)">${users.length
                 ? users.map(t => esc(t.name)).join(', ')
                 : '<span style="opacity:.6">No record type yet</span>'}</td>
@@ -3281,6 +3306,63 @@ function viewLayouts(o){
           }).join('')}
         </tbody>
       </table>
+    </div>`;
+}
+
+const assignCount = (o, layId) => Object.values(assignMap(o))
+  .reduce((n, row) => n + Object.values(row).filter(v => v === layId).length, 0);
+
+/* §8: one grid for the object. Account permission sets down the side,
+   record types across the top, and in each cell the screen that set
+   opens that kind of record on. A blank cell is not blank -- it is the
+   record type's own layout, which is said rather than implied. */
+function viewAssign(o){
+  const sets = state.permSets.filter(ps => ps.scope === 'ACCOUNT');
+  const types = hasTypes(o) ? allTypes(o) : [defaultType(o)];
+  const projectSets = state.permSets.filter(ps => ps.scope === 'PROJECT');
+
+  return `
+    <div class="co-card">
+      <div class="co-band"><span class="co-band-t">Layout assignment</span></div>
+      <div class="co-band-d">Which screen each account permission set opens
+        ${esc(o.plural.toLowerCase())} on. Leave a cell on <b>Record type's layout</b> and it follows
+        whatever that type uses.</div>
+      <div style="overflow-x:auto">
+        <table class="co-table co-assign">
+          <thead><tr>
+            <th style="padding-left:20px">Account permission set</th>
+            ${types.map(t => `<th>${esc(hasTypes(o) ? t.name : 'All ' + o.plural.toLowerCase())}
+              <div class="co-assign-sub">${esc((layoutById(o, t.layoutId) || {}).name || '')}</div></th>`).join('')}
+          </tr></thead>
+          <tbody>
+            ${sets.map(ps => `<tr>
+              <td style="padding-left:20px"><div class="co-fname">${esc(ps.name)}</div>
+                <div style="font-size:12.5px;color:var(--muted-foreground)">${esc(ps.description || '')}</div></td>
+              ${types.map(t => {
+                const cur = assignedLayout(o, ps.id, t.id);
+                return `<td><select class="co-input co-assign-sel"
+                  onchange="setAssignedLayout('${o.id}','${ps.id}','${t.id}', this.value)">
+                  <option value="">Record type's layout</option>
+                  ${allLayouts(o).map(L => `<option value="${L.id}" ${cur === L.id ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}
+                </select></td>`;
+              }).join('')}
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="co-card" style="margin-top:16px">
+      <div class="co-band"><span class="co-band-t">Project permission sets</span></div>
+      <div class="co-band-d">No layouts here. Someone can hold several project permission sets on one
+        record, and two screens cannot be combined &mdash; so a project set uses the layout of the
+        person's account permission set.</div>
+      <table class="co-table"><tbody>
+        ${projectSets.map(ps => `<tr>
+          <td style="padding-left:20px;color:var(--muted-foreground)">${esc(ps.name)}</td>
+          <td style="color:var(--muted-foreground)">Uses the account permission set's layout</td>
+        </tr>`).join('')}
+      </tbody></table>
     </div>`;
 }
 
@@ -3300,10 +3382,18 @@ function layoutMenu(ev, objId, layId){
      disabled:o.defaultLayoutId === layId,
      fn:() => { o.defaultLayoutId = layId; save(); render(); toast(`${L.name} is the default layout.`); }},
     '-',
-    {label:users.length ? `Delete \u2014 ${users.length} record type${users.length === 1 ? '' : 's'} use it` : 'Delete layout',
-     danger:true, disabled:!!users.length || allLayouts(o).length < 2,
-     title:users.length ? `Point ${users.map(t => t.name).join(' and ')} at another layout first.`
-       : allLayouts(o).length < 2 ? 'An object keeps at least one layout.' : '',
+    {label:(() => {
+       if(o.defaultLayoutId === layId) return 'Delete \u2014 this is the default layout';
+       const n = assignCount(o, layId);
+       if(users.length) return `Delete \u2014 ${users.length} record type${users.length === 1 ? '' : 's'} use it`;
+       if(n) return `Delete \u2014 ${n} permission set${n === 1 ? '' : 's'} use it`;
+       return 'Delete layout';
+     })(),
+     danger:true,
+     disabled:o.defaultLayoutId === layId || !!users.length || !!assignCount(o, layId),
+     title:o.defaultLayoutId === layId ? 'The default layout is created with the object and stays.'
+       : users.length ? `Point ${users.map(t => t.name).join(' and ')} at another layout first.`
+       : assignCount(o, layId) ? 'Move those permission sets to another layout first.' : '',
      fn:() => { o.layouts = allLayouts(o).filter(x => x.id !== layId);
        if(o.defaultLayoutId === layId) o.defaultLayoutId = allLayouts(o)[0].id;
        save(); render(); toast(`${L.name} deleted.`); }},
@@ -3469,10 +3559,19 @@ function openTypeDrawer(objId, rtId){
   rt = {objId, rtId:rtId || null, err:{},
         d: existing ? JSON.parse(JSON.stringify(existing))
           : {name:'', description:'', active:true, picklists:{}, defaults:{},
-             layoutId:(defaultLayoutOf(o) || {}).id}};
+             copyFrom:(defaultType(o) || {}).id, layoutId:(defaultLayoutOf(o) || {}).id}};
   rtRender();
 }
 function rtSet(k, v){ rt.d[k] = v; delete rt.err[k]; rtRender(); }
+/* A new type starts from an existing one's values rather than from all
+   of them, which is nearly always the shorter edit. */
+function rtCopyFrom(rtId){
+  const o = obj(rt.objId), src = allTypes(o).find(x => x.id === rtId);
+  rt.d.copyFrom = rtId;
+  rt.d.picklists = src ? JSON.parse(JSON.stringify(src.picklists || {})) : {};
+  rt.d.defaults = src ? JSON.parse(JSON.stringify(src.defaults || {})) : {};
+  rtRender();
+}
 function rtToggleValue(fieldId, value){
   const o = obj(rt.objId), f = o.fields.find(x => x.id === fieldId);
   const all = (f.settings.options || []).map(x => x.label);
@@ -3502,17 +3601,28 @@ function rtRender(){
           oninput="rt.d.description = this.value">`,
         'Shown under the name when someone picks a type.')}
 
+      ${field('Copy picklist values from', false,
+        `<select class="co-input" onchange="rtCopyFrom(this.value)" ${editing ? 'disabled' : ''}>
+          ${allTypes(o).map(x => `<option value="${x.id}" ${d.copyFrom === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+        </select>`,
+        editing ? 'Set when the type was created. Change the values below.'
+          : 'The new type starts with that type\u2019s values. Change them below.')}
+
       ${field('Page layout', true,
         `<select class="co-input" onchange="rt.d.layoutId = this.value; rtRender()">
           ${allLayouts(o).map(L => `<option value="${L.id}" ${d.layoutId === L.id ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}
         </select>`,
         (() => {
-          const L = layoutById(o, d.layoutId);
           const shared = allTypes(o).filter(x => x.layoutId === d.layoutId && x.id !== rt.rtId);
-          return `The screen this kind of ${esc(o.label.toLowerCase())} opens on.
-            ${shared.length ? `Shared with ${shared.map(x => esc(x.name)).join(' and ')} \u2014 editing it changes theirs too.` : ''}
-            ${L && L.assigned.length ? `Only ${L.assigned.length} permission set${L.assigned.length === 1 ? '' : 's'} may use it.` : ''}`;
+          return `The screen this kind opens on, unless a permission set is given another.
+            ${shared.length ? `Shared with ${shared.map(x => esc(x.name)).join(' and ')} \u2014 editing it changes theirs too.` : ''}`;
         })())}
+
+      ${rt.rtId ? `<div class="co-note">
+        <span class="co-note-ico">${ICO.info}</span>
+        <div>A permission set can open this kind on a different screen \u2014 set that on
+          <a onclick="closeDrawer();go('object','${o.id}','assign')" style="color:var(--co-blue);cursor:pointer">Layout assignment</a>.</div>
+      </div>` : ''}
 
       <div class="co-check" onclick="rtSet('active', !rt.d.active)">
         <span class="sc-check${d.active ? ' sc-check--on' : ''}">${d.active ? ICO.check : ''}</span>
@@ -3610,9 +3720,12 @@ function viewLayout(){
         <a onclick="go('object','${o.id}','layouts')">${esc(o.label)}</a><span>\u203a</span>
         <span>${esc(L.name)}</span></div>
       <div class="co-title">${ICO.columns} ${esc(L.name)}</div>
-      <div class="co-desc">${users.length
-        ? `Used by ${users.map(x => `<b>${esc(x.name)}</b>`).join(' and ')}.`
-        : 'No record type points at this layout yet.'}
+      <div class="co-desc">${(() => {
+        const n = assignCount(o, L.id);
+        const a = users.length ? `Used by ${users.map(x => `<b>${esc(x.name)}</b>`).join(' and ')}.` : '';
+        const bb = n ? `Assigned to ${n} permission set${n === 1 ? '' : 's'}.` : '';
+        return (a + ' ' + bb).trim() || 'Nothing points at this layout yet.';
+      })()}
         Every field still belongs to the object &mdash; leaving one off hides it here, not in reports or the API.</div>
     </div>`;
 
@@ -3724,25 +3837,6 @@ function viewLayout(){
     </div>` : ''}
 
     <div class="co-card" style="margin-top:16px">
-      <div class="co-band"><span class="co-band-t">Layout assignment</span>
-        <span class="co-band-n">${!L.assigned.length ? 'Every permission set' : `${L.assigned.length} of ${sets.length}`}</span></div>
-      <div class="co-band-d">Which account permission sets may use this layout. A set that cannot use it
-        cannot create ${esc(o.plural.toLowerCase())} of any record type pointing here.
-        ${!L.assigned.length ? '<b>Assign none and every set may use it.</b>' : ''}</div>
-      <table class="co-table"><tbody>
-        ${sets.map(ps => {
-          const on = !L.assigned.length || L.assigned.includes(ps.id);
-          return `<tr>
-            <td style="padding-left:20px"><div class="co-fname">${esc(ps.name)}</div>
-              <div style="font-size:12.5px;color:var(--muted-foreground)">${esc(ps.description || '')}</div></td>
-            <td class="co-fcol"><button class="sc-check${on ? ' sc-check--on' : ''}"
-              onclick="layAssign('${o.id}','${L.id}','${ps.id}')">${on ? ICO.check : ''}</button></td>
-          </tr>`;
-        }).join('')}
-      </tbody></table>
-    </div>
-
-    <div class="co-card" style="margin-top:16px">
       <div class="co-band"><span class="co-band-t">Always on the record</span></div>
       <div class="co-band-d">${esc(o.recordNameLabel)} and the system fields.
         They cannot be taken off a layout.</div>
@@ -3760,16 +3854,7 @@ function layOf(objId, layId){
   const o = obj(objId);
   return {o, L:layoutById(o, layId)};
 }
-/* Ticking every set is the same as assigning none -- both mean open to
-   all -- so the control collapses back to that. */
-function layAssign(objId, layId, psId){
-  const {o, L} = layOf(objId, layId);
-  const sets = state.permSets.filter(ps => ps.scope === 'ACCOUNT').map(ps => ps.id);
-  const cur = L.assigned.length ? L.assigned.slice() : sets.slice();
-  const next = cur.includes(psId) ? cur.filter(x => x !== psId) : [...cur, psId];
-  L.assigned = next.length === sets.length ? [] : next;
-  laySave();
-}
+
 const laySave = () => { save(); render(); };
 function laySet(objId, rtId, secId, k, v){
   const {L} = layOf(objId, rtId);
@@ -3852,6 +3937,7 @@ function viewObject(){
     ['fields','Fields & Relationships', o.fields.length],
     ['rules','Validation rules', (o.rules || []).length],
     ['layouts','Page layouts', allLayouts(o).length],
+    ['assign','Layout assignment', null],
     ['types','Record types', hasTypes(o) ? allTypes(o).length : null],
     ['access','Access', null],
     ['details','Details', null],
@@ -3875,7 +3961,8 @@ function viewObject(){
       </div>
     </div>`;
 
-  const body = route.tab === 'layouts' ? viewLayouts(o)
+  const body = route.tab === 'assign'  ? viewAssign(o)
+             : route.tab === 'layouts' ? viewLayouts(o)
              : route.tab === 'types'   ? viewTypes(o)
              : route.tab === 'details' ? tabDetails(o)
              : route.tab === 'rules'   ? tabRules(o)
