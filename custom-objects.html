@@ -3352,13 +3352,12 @@ function viewList(){
 }
 
 /* ── What a permission set may do with a kind of record ────────────
-   Can view and Can manage, per record type. Account sets carry a scope
-   with each; project sets are on or off, because the scope is always
-   the project.
+   Can view and Can manage, per record type, kept on the record type so
+   setting it never writes to a permission set.
 
-   Can manage is never wider than Can view -- managing what you cannot
-   see is not a thing -- so raising one raises the other and lowering
-   one lowers it back. */
+   The flow that edits this is hidden for now, as picklist values are.
+   The model stays and every type still gets the starting grant, so it
+   comes back without a migration. */
 function blankAccess(){ return {acct:{}, proj:{}}; }
 function accessOf(rt, ps){
   const a = (rt.access || blankAccess());
@@ -3388,10 +3387,6 @@ function rtAccessSet(psId, which, value){
   cell[which] = value;
   if(cell.manage && !cell.view) cell[which === 'manage' ? 'view' : 'manage'] = value;
   rtRender();
-}
-function accessLabel(rt, ps){
-  const c = accessOf(rt, ps);
-  return c.manage ? 'Can manage' : c.view ? 'Can view' : 'None';
 }
 
 /* ── Page layouts ──────────────────────────────────────────────────
@@ -3651,7 +3646,7 @@ function viewTypes(o){
         layout's assignment.</div>
       <table class="co-table">
         <thead><tr><th style="padding-left:20px">Name</th><th>Description</th>
-          <th>Page layout</th><th>Who can manage</th><th>Records</th>
+          <th>Page layout</th><th>Records</th>
           <th style="width:84px">Enabled</th><th class="col-menu"></th></tr></thead>
         <tbody>
           ${types.map(rt => {
@@ -3662,10 +3657,7 @@ function viewTypes(o){
               <td style="color:var(--muted-foreground)">${esc(rt.description) || '&mdash;'}</td>
               <td><button class="co-laylink" onclick="event.stopPropagation();go('layout','${o.id}','${rt.layoutId}')">
                 ${ICO.columns}<span>${esc((layoutById(o, rt.layoutId) || {}).name || '—')}</span></button></td>
-              <td style="color:var(--muted-foreground)">${(() => {
-                const who = state.permSets.filter(ps => accessOf(rt, ps).manage);
-                return who.length ? who.map(ps => esc(ps.name)).join(', ') : '<span style="opacity:.6">Nobody yet</span>';
-              })()}</td>
+
               <td style="color:var(--muted-foreground)">${n}</td>
               <td><button class="sc-switch${rt.active ? ' sc-switch--on' : ''}"
                 role="switch" aria-checked="${!!rt.active}"
@@ -3749,62 +3741,6 @@ function rtRender(){
             ${shared.length ? `Shared with ${shared.map(x => esc(x.name)).join(' and ')} \u2014 editing it changes theirs too.` : ''}`;
         })())}
 
-
-
-      ${(() => {
-        const acct = state.permSets.filter(ps => ps.scope === 'ACCOUNT');
-        const proj = state.permSets.filter(ps => ps.scope === 'PROJECT');
-        return `
-        <div class="co-f"><div class="rl-field">
-          <label class="rl-field-label">Account permission sets <span class="rl-field-required">*</span></label>
-          <div class="rl-field-hint" style="margin:0 0 10px">What each set may do with
-            ${esc(o.plural.toLowerCase())} of this kind. Can manage covers create, edit and delete,
-            and takes Can view with it.</div>
-          <table class="co-table co-rtacc">
-            <thead><tr><th>Permission set</th><th class="co-fcol">Can view</th>
-              <th class="co-fcol">Can manage</th></tr></thead>
-            <tbody>
-              ${acct.map(ps => {
-                const c = accessOf(rt.d, ps);
-                return `<tr>
-                  <td><div class="co-fname">${esc(ps.name)}</div></td>
-                  <td class="co-fcol"><button class="sc-check${c.view ? ' sc-check--on' : ''}"
-                    onclick="rtAccessSet('${ps.id}','view', ${!c.view})">${c.view ? ICO.check : ''}</button></td>
-                  <td class="co-fcol"><button class="sc-check${c.manage ? ' sc-check--on' : ''}"
-                    onclick="rtAccessSet('${ps.id}','manage', ${!c.manage})">${c.manage ? ICO.check : ''}</button></td>
-                </tr>`;
-              }).join('')}
-            </tbody>
-          </table>
-        </div></div>
-
-        <div class="co-f"><div class="rl-field">
-          <label class="rl-field-label">Project permission sets</label>
-          <div class="rl-field-hint" style="margin:0 0 10px">Inside the projects a record belongs to.</div>
-          <table class="co-table co-rtacc">
-            <thead><tr><th>Permission set</th><th class="co-fcol">Can view</th>
-              <th class="co-fcol">Can manage</th></tr></thead>
-            <tbody>
-              ${proj.map(ps => {
-                const c = accessOf(rt.d, ps);
-                return `<tr>
-                  <td><div class="co-fname">${esc(ps.name)}</div></td>
-                  <td class="co-fcol"><button class="sc-check${c.view ? ' sc-check--on' : ''}"
-                    onclick="rtAccessSet('${ps.id}','view', ${!c.view})">${c.view ? ICO.check : ''}</button></td>
-                  <td class="co-fcol"><button class="sc-check${c.manage ? ' sc-check--on' : ''}"
-                    onclick="rtAccessSet('${ps.id}','manage', ${!c.manage})">${c.manage ? ICO.check : ''}</button></td>
-                </tr>`;
-              }).join('')}
-            </tbody>
-          </table>
-        </div></div>`;
-      })()}
-
-      ${rt.rtId ? `<div class="co-note">
-        <span class="co-note-ico">${ICO.info}</span>
-        <div>A permission set can open this kind on a different screen \u2014 set that on
-          <a onclick="closeDrawer();go('object','${o.id}','layouts')" style="color:var(--co-blue);cursor:pointer">Layout assignment</a>.</div>
-      </div>` : ''}
 
 
       ${allLayouts(o).length < 2 ? `<div class="co-note">
