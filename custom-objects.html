@@ -1332,9 +1332,6 @@ function systemFields(o){
   );
   return rows;
 }
-/* Anything the specs still list as undecided is marked, not quietly
-   resolved in the mockup. */
-function openChip(title){ return tag('Open question', 'yellow', 'sm', title); }
 const ICO = {
   plus:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
   back:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -4200,8 +4197,7 @@ function relationshipCards(o){
 
   const rollHtml = `
     <div class="co-card">
-      <div class="co-band"><span class="co-band-t">Roll-ups</span><span class="co-band-n">(${rollups.length})</span>
-        <span style="margin-left:10px">${openChip('Recommended, not decided.')}</span></div>
+      <div class="co-band"><span class="co-band-t">Roll-ups</span><span class="co-band-n">(${rollups.length})</span></div>
       <table class="co-table">
         <thead><tr>
           <th style="padding-left:20px">Field</th><th>Function</th><th>Aggregates</th>
@@ -5436,8 +5432,7 @@ function fdTypeSettings(o, d){
 
     case 'NUMBER': return dec(6, 'Blank is not 0.');
 
-    case 'CURRENCY': return dec(4, 'Which currency a value is in is undecided. ' +
-      openChip('One workspace currency, a Currency field on the record, or a code per value? Proposal: a Currency field on the record.'));
+    case 'CURRENCY': return dec(4, 'The currency comes from the record, not the field.');
 
     case 'PERCENT': return dec(4, '15% is stored as 15.');
 
