@@ -541,8 +541,16 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 
 
 /* ══ Record types and layouts ════════════════════════════════════════ */
-.co-sec-title{ height:30px; max-width:260px; font-size:14px; font-weight:600; background:var(--background); }
-.co-sec-cols{ height:30px; max-width:120px; font-size:13px; margin-left:12px; }
+/* A section is the card it makes on the record, so it is drawn as one:
+   a header that names it with its tools on the right, and the fields
+   below. The one the palette adds to carries a blue edge. */
+.co-sec{ border:1px solid var(--co-border); border-radius:10px; background:var(--card); }
+.co-sec.on{ border-color:color-mix(in oklab, var(--co-blue) 40%, var(--co-border)); }
+.co-sec-h{ display:flex; align-items:center; gap:10px; padding:10px 12px;
+  border-bottom:1px solid var(--co-border-soft); }
+.co-sec-title{ flex:1; height:30px; max-width:260px; font-size:14px; font-weight:600; background:var(--background); }
+.co-sec-tools{ display:flex; align-items:center; gap:2px; }
+.co-sec-empty{ padding:20px 14px; font-size:13px; color:var(--muted-foreground); }
 .co-band .co-icon-btn{ margin-left:4px; }
 .co-band .co-band-n{ margin-left:12px; }
 .co-laylink{ display:inline-flex; align-items:center; gap:7px; font-size:13.5px; color:var(--co-blue); }
@@ -554,8 +562,6 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-table th.co-lay-act{ width:112px; }
 
 
-.co-formsec{ font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase;
-  color:var(--muted-foreground); margin:20px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--co-border-soft); }
 .co-formsec{ font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase;
   color:var(--muted-foreground); margin:20px 0 10px; padding-bottom:7px; border-bottom:1px solid var(--co-border-soft); }
 .co-assign th{ vertical-align:bottom; }
@@ -607,41 +613,19 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-cv-lab{ font-size:11px; font-weight:600; letter-spacing:.07em; text-transform:uppercase;
   color:var(--muted-foreground); margin-bottom:9px; }
 .co-cv-lab span{ font-weight:400; letter-spacing:0; }
-.co-cv-sub{ font-size:12.5px; color:var(--muted-foreground); margin:-5px 0 10px; }
 .co-rel{ display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
-.co-hl{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:9px; margin-bottom:10px; }
-.co-hlc{ position:relative; border:1px solid var(--co-border); border-radius:8px;
-  padding:9px 11px; background:var(--background); min-height:56px; }
-.co-hlc-l{ font-size:10.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
-  color:var(--muted-foreground); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.co-hlc-v{ font-size:14px; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.co-hlc-x{ position:absolute; top:5px; right:5px; display:grid; place-items:center;
-  width:20px; height:20px; border-radius:5px; color:var(--muted-foreground); opacity:0; }
-.co-hlc:hover .co-hlc-x{ opacity:1; }
-.co-hlc-x:hover{ background:var(--co-rail-hover); color:var(--foreground); }
-.co-hlc-x svg{ width:12px; height:12px; }
-.co-hlc.is-empty{ border-style:dashed; background:transparent; }
-@media (max-width:1100px){ .co-hl{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
-.co-hl-i{ display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 6px 0 11px;
-  border-radius:999px; font-size:13px; background:color-mix(in oklab, var(--co-blue) 9%, transparent); color:#11325E; }
-.co-hl-i button{ display:grid; place-items:center; color:inherit; opacity:.6; }
-.co-hl-i button:hover{ opacity:1; }
-.co-hl-i svg{ width:12px; height:12px; }
-.co-hl-add{ height:30px; font-size:13px; max-width:200px; }
-
-.co-sec{ border:1px solid var(--co-border); border-radius:10px; background:var(--card); overflow:hidden; cursor:default; }
-.co-sec.on{ border-color:color-mix(in oklab, var(--co-blue) 45%, var(--border));
-  box-shadow:0 0 0 3px color-mix(in oklab, var(--co-blue) 9%, transparent); }
-.co-sec-h{ display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--co-band);
-  border-bottom:1px solid var(--co-border-soft); }
-.co-sec-h .co-sec-title{ height:32px; max-width:300px; font-size:14px; font-weight:600; background:var(--background); }
-.co-sec-tools{ margin-left:auto; display:flex; align-items:center; gap:4px; }
-.co-sec-empty{ padding:22px 16px; font-size:13.5px; color:var(--muted-foreground); }
-.co-grid{ display:grid; gap:10px; padding:12px; }
-.co-grid.c1{ grid-template-columns:1fr; }
-.co-grid.c2{ grid-template-columns:1fr 1fr; }
-@media (max-width:1100px){ .co-grid.c2{ grid-template-columns:1fr; } }
-.co-tile{ border:1px solid var(--co-border-soft); border-radius:8px; padding:9px 10px; background:var(--background); }
+.co-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:12px; }
+@media (max-width:1100px){ .co-grid{ grid-template-columns:1fr; } }
+.co-tile{ border:1px solid var(--co-border-soft); border-radius:8px; padding:9px 10px;
+  background:var(--background); cursor:grab; }
+.co-tile:active{ cursor:grabbing; }
+.co-tile.is-dragging{ opacity:.35; }
+.co-tile.is-next{ box-shadow:-3px 0 0 var(--co-blue); }
+.co-tile.is-last{ box-shadow:3px 0 0 var(--co-blue); }
+.co-tile-grip{ display:grid; place-items:center; color:var(--muted-foreground); opacity:0; flex-shrink:0; }
+.co-tile:hover .co-tile-grip{ opacity:.7; }
+.co-sec.is-over{ border-color:var(--co-blue);
+  background:color-mix(in oklab, var(--co-blue) 4%, transparent); }
 .co-tile-top{ display:flex; align-items:center; gap:8px; }
 .co-tile-l{ flex:1; font-size:13.5px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .co-tile-top .co-icon-btn{ opacity:0; }
@@ -1705,10 +1689,8 @@ const SYSTEM_ON_LAYOUT = ['Created by','Created at','Updated by','Updated at'];
 function newLayout(o, name){
   return {
     id:uid('lay'), name, description:'',
-    sections:[{id:uid('sec'), title:'Details', cols:2,
+    sections:[{id:uid('sec'), title:'Details',
       fields:(o.fields || []).map(f => ({id:f.id, required:false, readonly:false}))}],
-    highlights:(o.fields || []).filter(f => ['SELECT','CURRENCY','ROLLUP'].includes(f.type))
-      .slice(0, 4).map(f => f.id),
     related:'ALL',
     enabled:true,
   };
@@ -1805,7 +1787,11 @@ function ensureRecordTypes(){
          the object is never left with nobody able to manage it. */
       if(!t.access) t.access = defaultAccess(o);
     });
-    allLayouts(o).forEach(L => { delete L.assigned; if(L.enabled === undefined) L.enabled = true; });
+    allLayouts(o).forEach(L => {
+      delete L.assigned; delete L.highlights;
+      if(L.enabled === undefined) L.enabled = true;
+      L.sections.forEach(sec => { delete sec.cols; });
+    });
     const live = new Set(allLayouts(o).map(L => L.id));
     Object.values(assignMap(o)).forEach(row =>
       Object.keys(row).forEach(k => { if(!live.has(row[k])) delete row[k]; }));
@@ -1825,7 +1811,6 @@ function addFieldToLayouts(o, fieldId){
 function removeFieldFromLayouts(o, fieldId){
   allLayouts(o).forEach(L => {
     L.sections.forEach(sec => { sec.fields = sec.fields.filter(x => x.id !== fieldId); });
-    L.highlights = L.highlights.filter(x => x !== fieldId);
   });
   allTypes(o).forEach(rt => { if(rt.picklists) delete rt.picklists[fieldId]; });
 }
@@ -3610,8 +3595,7 @@ function layDrawerSave(){
       made.sections.forEach(sec => { sec.id = uid('sec'); });
     }else{
       made = newLayout(o, name);
-      made.sections = [{id:uid('sec'), title:'Details', cols:2, fields:[]}];
-      made.highlights = [];
+      made.sections = [{id:uid('sec'), title:'Details', fields:[]}];
     }
     made.name = name; made.description = d.description;
     o.layouts.push(made);
@@ -3802,9 +3786,11 @@ function rtSave(){
    and made you add them one at a time through a dropdown. Fourteen
    fields was fourteen trips through a select.
 
-   Right is the record, top to bottom: highlights where highlights go,
-   sections where sections go, related lists at the end. The editor is
-   shaped like the thing it makes rather than like a settings page. */
+   Right is the record, top to bottom: sections where sections go,
+   related lists at the end. The editor is shaped like the thing it
+   makes rather than like a settings page. Fields are dragged -- within
+   a section and across sections -- because that is the one gesture a
+   layout is made of. */
 let layTarget = '';
 
 function viewLayout(){
@@ -3852,7 +3838,9 @@ function viewLayout(){
             oninput="setLayQ(this.value)"></div>` : ''}
         <div class="co-pal-list">
           ${shown.length ? shown.map(f => `
-            <button class="co-pal-i" onclick="layAdd('${o.id}','${L.id}', layTarget, '${f.id}')">
+            <button class="co-pal-i" draggable="true"
+              ondragstart="layDragStart(event,'','${f.id}')" ondragend="layDragEnd()"
+              onclick="layAdd('${o.id}','${L.id}', layTarget, '${f.id}')">
               ${typeIcon(f.type)}<span class="co-pal-l">${esc(f.label)}</span>
               ${f.required ? '<span class="co-pal-req" title="Required on the field itself">!</span>' : ''}
             </button>`).join('')
@@ -3864,45 +3852,20 @@ function viewLayout(){
     </aside>
 
     <div class="co-canvas">
-      ${/* The record, in the order a person meets it. */''}
-      ${/* Highlights are the cards across the top of the record, the
-           way an account leads with Account Info. Empty, the strip said
-           only "HIGHLIGHTS 0/4" beside a dropdown, which told you
-           nothing about what it makes -- so the empty slots are drawn
-           as the cards they will become. */''}
-      <div class="co-cv-strip">
-        <div class="co-cv-lab">Highlights <span>${L.highlights.length}/4</span></div>
-        <div class="co-cv-sub">The cards across the top of the record, read before anything else.</div>
-        <div class="co-hl">
-          ${L.highlights.map(id => {
-            const f = o.fields.find(x => x.id === id);
-            return f ? `<div class="co-hlc">
-              <div class="co-hlc-l">${esc(f.label)}</div>
-              <div class="co-hlc-v">${esc(sampleValue(o, f)) || '—'}</div>
-              <button class="co-hlc-x" onclick="layHighlight('${o.id}','${L.id}','${id}')" aria-label="Remove">${ICO.x}</button>
-            </div>` : '';
-          }).join('')}
-          ${Array.from({length: Math.max(0, (L.highlights.length ? 4 : 3) - L.highlights.length)},
-            () => '<div class="co-hlc is-empty"></div>').join('')}
-        </div>
-        ${L.highlights.length < 4 ? `<select class="co-input co-hl-add" onchange="layHighlight('${o.id}','${L.id}', this.value)">
-          <option value="">Add a highlight…</option>
-          ${o.fields.filter(f => !L.highlights.includes(f.id) && !['MULTILINE','MSLOOKUP'].includes(f.type))
-            .map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join('')}
-        </select>` : ''}
-      </div>
+      ${/* The record, top to bottom. A section is a drop target: a
+           field dragged into it lands where the pointer is, whether it
+           came from the palette or from another section. */''}
+      <button class="co-addsec" onclick="layAddSection('${o.id}','${L.id}')">${ICO.plus} Add section</button>
 
       ${L.sections.map((sec, si) => `
-        <div class="co-sec${layTarget === sec.id ? ' on' : ''}" onclick="layTarget='${sec.id}'; render()">
+        <div class="co-sec${layTarget === sec.id ? ' on' : ''}" onclick="layTarget='${sec.id}'; render()"
+          ondragover="layOver(event)" ondragleave="layOut(event)"
+          ondrop="layDrop(event,'${o.id}','${L.id}','${sec.id}')">
           <div class="co-sec-h">
             <input class="co-input co-sec-title" value="${esc(sec.title)}"
               onclick="event.stopPropagation()"
               oninput="laySet('${o.id}','${L.id}','${sec.id}','title', this.value)">
             <div class="co-sec-tools" onclick="event.stopPropagation()">
-              <select class="co-input co-sec-cols" onchange="laySet('${o.id}','${L.id}','${sec.id}','cols', +this.value)">
-                <option value="1" ${sec.cols === 1 ? 'selected' : ''}>1 column</option>
-                <option value="2" ${sec.cols === 2 ? 'selected' : ''}>2 columns</option>
-              </select>
               <button class="co-icon-btn" onclick="laySection('${o.id}','${L.id}','${sec.id}',-1)"
                 ${si === 0 ? 'disabled' : ''} title="Move up">${ICO.chevUp}</button>
               <button class="co-icon-btn" onclick="laySection('${o.id}','${L.id}','${sec.id}',1)"
@@ -3913,18 +3876,16 @@ function viewLayout(){
             </div>
           </div>
           ${sec.fields.length ? `
-            <div class="co-grid c${sec.cols}">
-              ${sec.fields.map((ref, fi) => {
+            <div class="co-grid">
+              ${sec.fields.map(ref => {
                 const f = o.fields.find(x => x.id === ref.id);
                 if(!f) return '';
                 const calc = ['FORMULA','ROLLUP','MIRROR'].includes(f.type);
-                return `<div class="co-tile" onclick="event.stopPropagation()">
+                return `<div class="co-tile" draggable="true" onclick="event.stopPropagation()"
+                  ondragstart="layDragStart(event,'${sec.id}','${ref.id}')" ondragend="layDragEnd()">
                   <div class="co-tile-top">
+                    <span class="co-tile-grip" title="Drag to move">${ICO_GRIP}</span>
                     ${typeIcon(f.type)}<span class="co-tile-l">${esc(f.label)}</span>
-                    <button class="co-icon-btn" onclick="layMove('${o.id}','${L.id}','${sec.id}','${ref.id}',-1)"
-                      ${fi === 0 ? 'disabled' : ''} title="Move up">${ICO.chevUp}</button>
-                    <button class="co-icon-btn" onclick="layMove('${o.id}','${L.id}','${sec.id}','${ref.id}',1)"
-                      ${fi === sec.fields.length - 1 ? 'disabled' : ''} title="Move down">${ICO.chevDown}</button>
                     <button class="co-icon-btn" onclick="layRemove('${o.id}','${L.id}','${sec.id}','${ref.id}')"
                       title="Back to the palette">${ICO.x}</button>
                   </div>
@@ -3943,12 +3904,8 @@ function viewLayout(){
                 </div>`;
               }).join('')}
             </div>`
-          : `<div class="co-sec-empty">${spare.length
-              ? 'Empty. Pick fields on the left, or <b>Place all</b>.'
-              : 'Empty. Drag a field here from another section.'}</div>`}
+          : `<div class="co-sec-empty">Empty. Drag a field in, or pick one on the left.</div>`}
         </div>`).join('')}
-
-      <button class="co-addsec" onclick="layAddSection('${o.id}','${L.id}')">${ICO.plus} Add section</button>
 
       <div class="co-cv-strip">
         <div class="co-cv-lab">Related lists</div>
@@ -3965,12 +3922,6 @@ function viewLayout(){
     </div>
   </div>`;
 }
-/* A real value off the first record, so a highlight card shows what it
-   will actually look like rather than a label over nothing. */
-function sampleValue(o, f){
-  const rec = (o.rows || [])[0];
-  return rec ? cellText(o, f, rec) : '';
-}
 let layQ = '';
 function setLayQ(q){
   layQ = q;
@@ -3980,6 +3931,77 @@ function setLayQ(q){
   const el2 = document.querySelector('.co-pal-q .co-input');
   if(el2){ el2.focus(); if(pos != null) el2.setSelectionRange(pos, pos); }
 }
+/* Dragging a field is the gesture the editor is for, so it works the
+   same from the palette as between two sections: pick a tile up, point
+   at where it should land, let go. The index comes from reading order
+   -- the first tile the pointer sits before. */
+let layDrag = null;
+function layDragStart(ev, secId, fieldId){
+  layDrag = {secId, fieldId};
+  ev.dataTransfer.effectAllowed = 'move';
+  try{ ev.dataTransfer.setData('text/plain', fieldId); }catch(e){}
+  const el = ev.currentTarget;
+  setTimeout(() => el.classList.add('is-dragging'), 0);
+}
+function layDragEnd(){ layDrag = null; layClear(); }
+function layClear(){
+  document.querySelectorAll('.is-dragging, .is-over, .is-next, .is-last')
+    .forEach(x => x.classList.remove('is-dragging', 'is-over', 'is-next', 'is-last'));
+}
+function layIndexAt(tiles, x, y){
+  for(let k = 0; k < tiles.length; k++){
+    const r = tiles[k].getBoundingClientRect();
+    if(y < r.top) return k;
+    if(y <= r.bottom && x < r.left + r.width / 2) return k;
+  }
+  return tiles.length;
+}
+function layOver(ev){
+  if(!layDrag) return;
+  ev.preventDefault();
+  ev.dataTransfer.dropEffect = 'move';
+  const sec = ev.currentTarget;
+  layClearMarks(sec);
+  sec.classList.add('is-over');
+  const tiles = [...sec.querySelectorAll('.co-tile')];
+  const i = layIndexAt(tiles, ev.clientX, ev.clientY);
+  if(tiles[i]) tiles[i].classList.add('is-next');
+  else if(tiles.length) tiles[tiles.length - 1].classList.add('is-last');
+}
+function layClearMarks(keep){
+  document.querySelectorAll('.co-sec.is-over').forEach(x => { if(x !== keep) x.classList.remove('is-over'); });
+  document.querySelectorAll('.is-next, .is-last').forEach(x => x.classList.remove('is-next', 'is-last'));
+}
+function layOut(ev){
+  const sec = ev.currentTarget;
+  if(sec.contains(ev.relatedTarget)) return;
+  sec.classList.remove('is-over');
+  layClearMarks(null);
+}
+function layDrop(ev, objId, layId, secId){
+  if(!layDrag) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const tiles = [...ev.currentTarget.querySelectorAll('.co-tile')];
+  let at = layIndexAt(tiles, ev.clientX, ev.clientY);
+  const {L} = layOf(objId, layId);
+  const to = L.sections.find(x => x.id === secId);
+  let ref;
+  if(layDrag.secId){
+    const from = L.sections.find(x => x.id === layDrag.secId);
+    const i = from.fields.findIndex(x => x.id === layDrag.fieldId);
+    if(i < 0){ layDragEnd(); return; }
+    /* The tile was still in the DOM when the index was read. */
+    if(layDrag.secId === secId && at > i) at--;
+    [ref] = from.fields.splice(i, 1);
+  }else{
+    if(L.sections.some(x => x.fields.some(y => y.id === layDrag.fieldId))){ layDragEnd(); return; }
+    ref = {id:layDrag.fieldId, required:false, readonly:false};
+  }
+  to.fields.splice(Math.max(0, Math.min(at, to.fields.length)), 0, ref);
+  layDrag = null; layTarget = secId;
+  layClear(); laySave();
+}
+
 /* The whole point of the palette: one click, not fourteen. */
 function layAddAll(objId, layId){
   const {o, L} = layOf(objId, layId);
@@ -4007,7 +4029,9 @@ function laySet(objId, rtId, secId, k, v){
 }
 function layAddSection(objId, rtId){
   const {L} = layOf(objId, rtId);
-  L.sections.push({id:uid('sec'), title:'New section', cols:2, fields:[]});
+  /* The button sits at the top of the canvas, so the section it makes
+     appears right under it rather than somewhere off the bottom. */
+  L.sections.unshift({id:uid('sec'), title:'New section', fields:[]});
   laySave();
 }
 function layDropSection(objId, rtId, secId){
@@ -4038,28 +4062,12 @@ function layRemove(objId, rtId, secId, fieldId){
   sec.fields = sec.fields.filter(x => x.id !== fieldId);
   laySave();
 }
-function layMove(objId, rtId, secId, fieldId, d){
-  const {L} = layOf(objId, rtId);
-  const sec = L.sections.find(x => x.id === secId);
-  const i = sec.fields.findIndex(x => x.id === fieldId);
-  const [ref] = sec.fields.splice(i, 1);
-  sec.fields.splice(i + d, 0, ref);
-  laySave();
-}
 function layFlag(objId, rtId, secId, fieldId, k){
   const {L} = layOf(objId, rtId);
   const ref = L.sections.find(x => x.id === secId).fields.find(x => x.id === fieldId);
   ref[k] = !ref[k];
   /* A field cannot be demanded and locked on the same screen. */
   if(ref.required && ref.readonly) ref[k === 'required' ? 'readonly' : 'required'] = false;
-  laySave();
-}
-function layHighlight(objId, rtId, fieldId){
-  if(!fieldId) return;
-  const {L} = layOf(objId, rtId);
-  L.highlights = L.highlights.includes(fieldId)
-    ? L.highlights.filter(x => x !== fieldId)
-    : [...L.highlights, fieldId].slice(0, 4);
   laySave();
 }
 function layRelated(objId, rtId, key){
