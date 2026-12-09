@@ -927,11 +927,11 @@ const STORE_KEY = 'rl.customObjects.v14';
 const TYPES = {
   TEXT:        {label:'Text',            glyph:'Aa', cls:'g-text',   group:'basic',  desc:'Single line, up to 255 characters.', unique:true},
   MULTILINE:   {label:'Multi-line text', glyph:'¶',  cls:'g-text',   group:'basic',  desc:'Up to 32,000 characters.'},
-  NUMBER:      {label:'Number',          glyph:'#',  cls:'g-num',    group:'basic',  desc:'Whole or decimal. Blank is not 0.', unique:true},
+  NUMBER:      {label:'Number',          glyph:'#',  cls:'g-num',    group:'basic',  desc:'Whole or decimal.', unique:true},
   CURRENCY:    {label:'Currency',        glyph:'$',  cls:'g-num',    group:'basic',  desc:'Amount with a currency.'},
-  PERCENT:     {label:'Percent',         glyph:'%',  cls:'g-num',    group:'basic',  desc:'Stored as a number — 15% is 15.'},
+  PERCENT:     {label:'Percent',         glyph:'%',  cls:'g-num',    group:'basic',  desc:'A number shown with a % sign.'},
   DATE:        {label:'Date',            glyph:'31', cls:'g-num',    group:'basic',  desc:'Calendar date, no time.'},
-  CHECKBOX:    {label:'Checkbox',        glyph:'☑',  cls:'g-choice', group:'basic',  desc:'True or false. Never blank.'},
+  CHECKBOX:    {label:'Checkbox',        glyph:'☑',  cls:'g-choice', group:'basic',  desc:'Ticked or not ticked.'},
   SELECT:      {label:'Single select',   glyph:'▾',  cls:'g-choice', group:'choice', desc:'One value from a list you define.'},
   MULTISELECT: {label:'Multi select',    glyph:'≡',  cls:'g-choice', group:'choice', desc:'Several values from a list.'},
   USER:        {label:'User',            glyph:'@',  cls:'g-rel',    group:'rel',    desc:'One or more Rocketlane users.'},
@@ -982,7 +982,7 @@ function seed(){
          description:'Sync key. Matches the Opportunity record in Salesforce.', help:'', required:false,
          unique:true, showInReports:false, settings:{maxLength:255}},
         {id:'so_status', display:true, label:'Status', type:'SELECT', description:'', help:'Moves forward only.',
-         required:true, showInReports:true, def:'Draft',
+         required:true, showInReports:true,
          settings:{options:[{label:'Draft',color:'#F3F4F6'},{label:'Signed',color:'#DBEAFE'},
            {label:'Handed to Delivery',color:'#FEF3C7'},{label:'Kicked Off',color:'#DCFCE7'},
            {label:'Invoiced',color:'#E0F2FE'},{label:'Closed',color:'#F3E8FF'}], sort:'entered'}},
@@ -991,23 +991,23 @@ function seed(){
          settings:{options:[{label:'Services',color:'#DBEAFE'},{label:'License',color:'#FFEDD5'},
            {label:'Hybrid',color:'#DCFCE7'}], sort:'entered'}},
         {id:'so_signed', label:'Signed Date', type:'DATE', description:'', help:'',
-         required:false, showInReports:true, settings:{dateDefault:'blank'}},
+         required:false, showInReports:true, settings:{}},
         {id:'so_start', label:'Contract Start Date', type:'DATE', description:'', help:'',
-         required:false, showInReports:true, settings:{dateDefault:'blank'}},
+         required:false, showInReports:true, settings:{}},
         {id:'so_end', label:'Contract End Date', type:'DATE', description:'', help:'',
-         required:false, showInReports:true, settings:{dateDefault:'blank'}},
+         required:false, showInReports:true, settings:{}},
         {id:'so_tcv', label:'Total Contract Value', type:'CURRENCY',
          description:'Comes from the CRM sync, not from the line items.', help:'', required:false,
          showInReports:true, settings:{decimals:2}},
         {id:'so_owner', label:'Delivery Owner', type:'USER', description:'', help:'',
-         required:false, showInReports:true, settings:{userMode:'single', userDefault:'blank'}},
+         required:false, showInReports:true, settings:{userMode:'single'}},
         {id:'so_regions', label:'Regions', type:'MULTISELECT', description:'', help:'',
          required:false, showInReports:true,
          settings:{options:[{label:'EMEA',color:'#DBEAFE'},{label:'Americas',color:'#DCFCE7'},
            {label:'APAC',color:'#FEF3C7'}], sort:'entered'}},
         {id:'so_exc', label:'Exception Approved', type:'CHECKBOX',
          description:'Required when margin is below 20%.', help:'', required:false, showInReports:true,
-         settings:{checkDefault:false}},
+         settings:{}},
         {id:'so_proj', label:'Projects', type:'MSLOOKUP',
          description:'One order can be delivered through several projects.', help:'', required:false, showInReports:true,
          settings:{target:'PROJECT', relatedLabel:'Sales Orders',
@@ -1080,13 +1080,13 @@ function seed(){
          settings:{options:[{label:'Fixed fee',color:'#DBEAFE'},{label:'Time and materials',color:'#FEF3C7'},
            {label:'Milestone',color:'#DCFCE7'}], sort:'entered'}},
         {id:'li_status', label:'Line Status', type:'SELECT', description:'', help:'',
-         required:false, showInReports:true, def:'Active',
+         required:false, showInReports:true,
          settings:{options:[{label:'Active',color:'#DCFCE7'},{label:'Cancelled',color:'#FEE2E2'}], sort:'entered'}},
         {id:'li_from', label:'Line Start Date', type:'DATE',
          description:'Must sit inside the order’s contract period.', help:'', required:false,
-         showInReports:true, settings:{dateDefault:'blank'}},
+         showInReports:true, settings:{}},
         {id:'li_to', label:'Line End Date', type:'DATE', description:'', help:'',
-         required:false, showInReports:true, settings:{dateDefault:'blank'}},
+         required:false, showInReports:true, settings:{}},
       ],
       rules:[
         {id:'r_li1', name:'Quantity must be more than 0', active:true,
@@ -1138,7 +1138,7 @@ function seed(){
          settings:{options:[{label:'Fixed fee',color:'#DBEAFE'},{label:'Time and materials',color:'#FEF3C7'},
            {label:'Milestone',color:'#DCFCE7'}], sort:'entered'}},
         {id:'pr_active', label:'Active', type:'CHECKBOX', description:'', help:'',
-         required:false, showInReports:true, settings:{checkDefault:true}},
+         required:false, showInReports:true, settings:{}},
       ],
     },
   ],
@@ -5384,12 +5384,11 @@ function fdRenderForm(){
       ${calculated ? `
         <div class="co-note">
           <span class="co-note-ico">${ICO.info}</span>
-          <div>Read-only. Cannot be required or carry a default.</div>
+          <div>Read-only, and never required.</div>
         </div>
       ` : `
         ${inLookup ? '' : fdRequiredCheck(d)}
         ${inLookup ? '' : fdUniqueCheck(d)}
-        ${fdDefaultValue(d)}
       `}
       ${inLookup ? '' : fdDisplayCheck(o, d)}
       ${inLookup ? '' : fdReportsSwitch(d)}
@@ -5402,69 +5401,31 @@ function fdRenderForm(){
   if(el && !editing && !fd.focused){ fd.focused = true; setTimeout(()=>el.focus(), 60); }
 }
 
-/* Default value, for the types where a generic control makes sense.
-   Date, checkbox and user carry theirs in the type-specific block. */
-function fdDefaultValue(d){
-  const t = d.type;
-  if(['DATE','CHECKBOX','USER','LOOKUP','MULTISELECT'].includes(t)) return '';
-  let control;
-  if(t === 'SELECT'){
-    const opts = (d.settings.options||[]).filter(o => o.label);
-    control = `<select class="co-input" onchange="fd.d.def = this.value">
-      <option value="">No default</option>
-      ${opts.map(o => `<option ${d.def===o.label?'selected':''}>${esc(o.label)}</option>`).join('')}
-    </select>`;
-  }else if(NUMERIC.includes(t)){
-    control = `<input class="co-input" type="number" value="${esc(d.def)}" placeholder="No default" oninput="fd.d.def = this.value">`;
-  }else{
-    control = `<input class="co-input" value="${esc(d.def)}" placeholder="No default" oninput="fd.d.def = this.value">`;
-  }
-  return `<div style="padding-top:14px;border-top:1px solid var(--border);margin-top:4px">
-    ${field('Default value', false, control, 'New records only.')}
-  </div>`;
-}
-
 /* ── Type-specific settings ───────────────────────────────────────── */
 function fdTypeSettings(o, d){
   const s = d.settings;
-  const dec = (max, hint) => `<div class="co-f" style="max-width:190px"><div class="rl-field">
+  const dec = max => `<div class="co-f" style="max-width:190px"><div class="rl-field">
       <label class="rl-field-label">Decimal places</label>
       <select class="co-input" onchange="fd.d.settings.decimals = parseInt(this.value,10)">
         ${Array.from({length:max+1},(_,i)=>`<option value="${i}" ${s.decimals===i?'selected':''}>${i}</option>`).join('')}
       </select>
-      ${hint ? `<div class="rl-field-hint">${hint}</div>` : ''}
     </div></div>`;
 
   switch(d.type){
     case 'TEXT': return `<div class="co-f" style="max-width:190px">${field('Maximum length', false,
-      `<input class="co-input" type="number" min="1" max="255" value="${esc(s.maxLength)}" oninput="fd.d.settings.maxLength = parseInt(this.value||'255',10)">`,
-      'Up to 255 characters.')}</div>`;
+      `<input class="co-input" type="number" min="1" max="255" value="${esc(s.maxLength)}" oninput="fd.d.settings.maxLength = parseInt(this.value||'255',10)">`)}</div>`;
 
     case 'MULTILINE': return `<div class="co-f" style="max-width:190px">${field('Maximum length', false,
-      `<input class="co-input" type="number" min="1" max="32000" value="${esc(s.maxLength)}" oninput="fd.d.settings.maxLength = parseInt(this.value||'32000',10)">`,
-      'Up to 32,000 characters.')}</div>`;
+      `<input class="co-input" type="number" min="1" max="32000" value="${esc(s.maxLength)}" oninput="fd.d.settings.maxLength = parseInt(this.value||'32000',10)">`)}</div>`;
 
-    case 'NUMBER': return dec(6, 'Blank is not 0.');
+    case 'NUMBER': return dec(6);
 
-    case 'CURRENCY': return dec(4, 'The currency comes from the record, not the field.');
+    case 'CURRENCY': return dec(4);
 
-    case 'PERCENT': return dec(4, '15% is stored as 15.');
+    case 'PERCENT': return dec(4);
 
-    case 'DATE': return `<div class="co-f"><div class="rl-field">
-        <label class="rl-field-label">Default value</label>
-        <div class="co-seg">
-          <button class="${s.dateDefault!=='today'?'active':''}" type="button" onclick="fd.d.settings.dateDefault='blank';fdRender()">Blank</button>
-          <button class="${s.dateDefault==='today'?'active':''}" type="button" onclick="fd.d.settings.dateDefault='today';fdRender()">Today</button>
-        </div>
-      </div></div>`;
-
-    case 'CHECKBOX': return `<div class="co-f"><div class="rl-field">
-        <label class="rl-field-label">Default value</label>
-        <div class="co-seg">
-          <button class="${!s.checkDefault?'active':''}" type="button" onclick="fd.d.settings.checkDefault=false;fdRender()">Unchecked</button>
-          <button class="${s.checkDefault?'active':''}" type="button" onclick="fd.d.settings.checkDefault=true;fdRender()">Checked</button>
-        </div>
-      </div></div>`;
+    case 'DATE':
+    case 'CHECKBOX': return '';
 
     case 'SELECT':
     case 'MULTISELECT': return `
@@ -5486,7 +5447,7 @@ function fdTypeSettings(o, d){
         </select>`)}
         <div class="co-f"></div>
       </div>
-      <div style="font-size:12px;color:var(--muted-foreground)">Values are restricted to this list. Deleting one asks what replaces it.</div>`;
+`;
 
     case 'USER': return `
       <div class="co-f"><div class="rl-field">
@@ -5494,13 +5455,6 @@ function fdTypeSettings(o, d){
         <div class="co-seg">
           <button class="${s.userMode!=='multiple'?'active':''}" type="button" onclick="fd.d.settings.userMode='single';fdRender()">One user</button>
           <button class="${s.userMode==='multiple'?'active':''}" type="button" onclick="fd.d.settings.userMode='multiple';fdRender()">Several users</button>
-        </div>
-      </div></div>
-      <div class="co-f"><div class="rl-field">
-        <label class="rl-field-label">Default value</label>
-        <div class="co-seg">
-          <button class="${s.userDefault!=='current'?'active':''}" type="button" onclick="fd.d.settings.userDefault='blank';fdRender()">Blank</button>
-          <button class="${s.userDefault==='current'?'active':''}" type="button" onclick="fd.d.settings.userDefault='current';fdRender()">The current user</button>
         </div>
       </div></div>`;
 
@@ -6506,11 +6460,11 @@ function defaultSettings(type){
     case 'NUMBER':      return {decimals:0};
     case 'CURRENCY':    return {decimals:2};
     case 'PERCENT':     return {decimals:2};
-    case 'DATE':        return {dateDefault:'blank'};
-    case 'CHECKBOX':    return {checkDefault:false};
+    case 'DATE':
+    case 'CHECKBOX':    return {};
     case 'SELECT':
     case 'MULTISELECT': return {options:[{label:'',color:PALETTE[0]}], sort:'entered'};
-    case 'USER':        return {userMode:'single', userDefault:'blank'};
+    case 'USER':        return {userMode:'single'};
     case 'LOOKUP':      return {target:'', relatedListLabel:'', onDelete:'CLEAR', pickerFields:[], mappings:[]};
     case 'MSLOOKUP':    return {target:'', relatedLabel:'', linkLabel:'', link:'', requireOne:false};
     case 'FORMULA':     return {returns:'NUMBER', expr:''};
@@ -6531,7 +6485,7 @@ function openFieldDrawer(objId, fieldId){
     err:{},
     d: f ? JSON.parse(JSON.stringify(f))
          : {label:'', type, description:'', help:'', required:false, unique:false,
-            def:'', showInReports:true, settings:defaultSettings(type)},
+            showInReports:true, settings:defaultSettings(type)},
   };
   fdRender();
 }
@@ -6569,7 +6523,6 @@ function pickType(k){
   if(fd.d.type === k) return;
   fd.d.type = k;
   fd.d.settings = defaultSettings(k);
-  fd.d.def = '';
   /* A long text or a multi-select cannot sit under a record name. */
   if(!canBeDisplay(fd.d)) fd.d.display = false;
   fdRender();
@@ -6582,7 +6535,6 @@ function fdRender(){ fdRenderForm(); }
 function fdAddOption(){ fd.d.settings.options.push({label:'', color:PALETTE[fd.d.settings.options.length % PALETTE.length]}); delete fd.err.options; fdRender(); }
 function fdRemoveOption(i){
   const opts = fd.d.settings.options;
-  if(fd.d.def === opts[i].label) fd.d.def = '';
   opts.splice(i,1); if(!opts.length) opts.push({label:'', color:PALETTE[0]});
   fdRender();
 }
