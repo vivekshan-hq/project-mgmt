@@ -550,6 +550,13 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
   border-bottom:1px solid var(--co-border-soft); }
 .co-sec-title{ flex:1; height:30px; max-width:260px; font-size:14px; font-weight:600; background:var(--background); }
 .co-sec-tools{ display:flex; align-items:center; gap:2px; }
+.co-sec-grip{ display:grid; place-items:center; color:var(--muted-foreground);
+  opacity:0; cursor:grab; flex-shrink:0; }
+.co-sec-grip:active{ cursor:grabbing; }
+.co-sec:hover .co-sec-grip{ opacity:.7; }
+.co-sec.is-dragging{ opacity:.4; }
+.co-sec.is-above{ box-shadow:0 -3px 0 var(--co-blue); }
+.co-sec.is-below{ box-shadow:0 3px 0 var(--co-blue); }
 .co-sec-empty{ padding:20px 14px; font-size:13px; color:var(--muted-foreground); }
 .co-band .co-icon-btn{ margin-left:4px; }
 .co-band .co-band-n{ margin-left:12px; }
@@ -3859,19 +3866,23 @@ function viewLayout(){
           <span class="rl-btn-label">Add section</span>${ICO.plus}</button>
       </div>
 
-      ${L.sections.map((sec, si) => `
-        <div class="co-sec${layTarget === sec.id ? ' on' : ''}" onclick="layTarget='${sec.id}'; render()"
+      ${L.sections.map(sec => `
+        <div class="co-sec${layTarget === sec.id ? ' on' : ''}" data-sec="${sec.id}"
+          onclick="layTarget='${sec.id}'; render()"
+          ondragstart="laySecDragStart(event,'${sec.id}')" ondragend="laySecDragEnd(event)"
           ondragover="layOver(event)" ondragleave="layOut(event)"
           ondrop="layDrop(event,'${o.id}','${L.id}','${sec.id}')">
           <div class="co-sec-h">
+            ${/* A handle rather than a draggable card: the title is an
+                 input, and an input inside a draggable element cannot be
+                 clicked into. */''}
+            <span class="co-sec-grip" title="Drag to reorder"
+              onmousedown="this.closest('.co-sec').draggable = true"
+              onmouseup="this.closest('.co-sec').draggable = false">${ICO_GRIP}</span>
             <input class="co-input co-sec-title" value="${esc(sec.title)}"
               onclick="event.stopPropagation()"
               oninput="laySet('${o.id}','${L.id}','${sec.id}','title', this.value)">
             <div class="co-sec-tools" onclick="event.stopPropagation()">
-              <button class="co-icon-btn" onclick="laySection('${o.id}','${L.id}','${sec.id}',-1)"
-                ${si === 0 ? 'disabled' : ''} title="Move up">${ICO.chevUp}</button>
-              <button class="co-icon-btn" onclick="laySection('${o.id}','${L.id}','${sec.id}',1)"
-                ${si === L.sections.length - 1 ? 'disabled' : ''} title="Move down">${ICO.chevDown}</button>
               <button class="co-icon-btn" onclick="layDropSection('${o.id}','${L.id}','${sec.id}')"
                 title="Remove section — its fields go back to the palette">${ICO.trash}</button>
             </div>
@@ -3926,8 +3937,9 @@ function setLayQ(q){
    same from the palette as between two sections: pick a tile up, point
    at where it should land, let go. The index comes from reading order
    -- the first tile the pointer sits before. */
-let layDrag = null;
+let layDrag = null, laySecDrag = null;
 function layDragStart(ev, secId, fieldId){
+  ev.stopPropagation();           /* never also a section drag */
   layDrag = {secId, fieldId};
   ev.dataTransfer.effectAllowed = 'move';
   try{ ev.dataTransfer.setData('text/plain', fieldId); }catch(e){}
@@ -3936,8 +3948,48 @@ function layDragStart(ev, secId, fieldId){
 }
 function layDragEnd(){ layDrag = null; layClear(); }
 function layClear(){
-  document.querySelectorAll('.is-dragging, .is-over, .is-next, .is-last')
-    .forEach(x => x.classList.remove('is-dragging', 'is-over', 'is-next', 'is-last'));
+  document.querySelectorAll('.is-dragging, .is-over, .is-next, .is-last, .is-above, .is-below')
+    .forEach(x => x.classList.remove('is-dragging', 'is-over', 'is-next', 'is-last', 'is-above', 'is-below'));
+}
+
+/* A section moves the same way a field does, so the order of the record
+   is one gesture end to end. The handle is what starts it, and the drop
+   lands above or below whichever section the pointer is over. */
+function laySecDragStart(ev, secId){
+  if(ev.target !== ev.currentTarget) return;   /* a tile, bubbling */
+  laySecDrag = secId;
+  ev.dataTransfer.effectAllowed = 'move';
+  try{ ev.dataTransfer.setData('text/plain', secId); }catch(e){}
+  const el = ev.currentTarget;
+  setTimeout(() => el.classList.add('is-dragging'), 0);
+}
+function laySecDragEnd(ev){
+  if(ev.currentTarget) ev.currentTarget.draggable = false;
+  laySecDrag = null; layClear();
+}
+function laySecOver(ev){
+  ev.preventDefault();
+  ev.dataTransfer.dropEffect = 'move';
+  const sec = ev.currentTarget;
+  document.querySelectorAll('.is-above, .is-below')
+    .forEach(x => x.classList.remove('is-above', 'is-below'));
+  if(sec.dataset.sec === laySecDrag) return;
+  const r = sec.getBoundingClientRect();
+  sec.classList.add(ev.clientY < r.top + r.height / 2 ? 'is-above' : 'is-below');
+}
+function laySecDrop(ev, objId, layId, secId){
+  ev.preventDefault(); ev.stopPropagation();
+  const from = laySecDrag; laySecDrag = null;
+  if(!from || from === secId){ layClear(); return; }
+  const {L} = layOf(objId, layId);
+  const i = L.sections.findIndex(x => x.id === from);
+  if(i < 0){ layClear(); return; }
+  const [sec] = L.sections.splice(i, 1);
+  let j = L.sections.findIndex(x => x.id === secId);
+  const r = ev.currentTarget.getBoundingClientRect();
+  if(ev.clientY >= r.top + r.height / 2) j++;
+  L.sections.splice(j, 0, sec);
+  layClear(); laySave();
 }
 function layIndexAt(tiles, x, y){
   for(let k = 0; k < tiles.length; k++){
@@ -3948,6 +4000,7 @@ function layIndexAt(tiles, x, y){
   return tiles.length;
 }
 function layOver(ev){
+  if(laySecDrag) return laySecOver(ev);
   if(!layDrag) return;
   ev.preventDefault();
   ev.dataTransfer.dropEffect = 'move';
@@ -3966,10 +4019,11 @@ function layClearMarks(keep){
 function layOut(ev){
   const sec = ev.currentTarget;
   if(sec.contains(ev.relatedTarget)) return;
-  sec.classList.remove('is-over');
+  sec.classList.remove('is-over', 'is-above', 'is-below');
   layClearMarks(null);
 }
 function layDrop(ev, objId, layId, secId){
+  if(laySecDrag) return laySecDrop(ev, objId, layId, secId);
   if(!layDrag) return;
   ev.preventDefault(); ev.stopPropagation();
   const tiles = [...ev.currentTarget.querySelectorAll('.co-tile')];
@@ -4021,9 +4075,9 @@ function laySet(objId, rtId, secId, k, v){
 }
 function layAddSection(objId, rtId){
   const {L} = layOf(objId, rtId);
-  /* The button sits at the top of the canvas, so the section it makes
-     appears right under it rather than somewhere off the bottom. */
-  L.sections.unshift({id:uid('sec'), title:'New section', fields:[]});
+  /* The record reads top to bottom, so a new section joins the end of
+     it. Drag it where it belongs. */
+  L.sections.push({id:uid('sec'), title:'New section', fields:[]});
   laySave();
 }
 function layDropSection(objId, rtId, secId){
@@ -4034,13 +4088,6 @@ function layDropSection(objId, rtId, secId){
      was the only one. */
   if(sec.fields.length && rest.length) rest[rest.length - 1].fields.push(...sec.fields);
   L.sections = rest;
-  laySave();
-}
-function laySection(objId, rtId, secId, d){
-  const {L} = layOf(objId, rtId);
-  const i = L.sections.findIndex(x => x.id === secId);
-  const [sec] = L.sections.splice(i, 1);
-  L.sections.splice(i + d, 0, sec);
   laySave();
 }
 function layAdd(objId, rtId, secId, fieldId){
@@ -4072,8 +4119,8 @@ function viewObject(){
   const tabs = [
     ['fields','Fields & Relationships'],
     ['rules','Validation rules'],
-    ['layouts','Page layouts'],
     ['types','Record types'],
+    ['layouts','Page layouts'],
     ['access','Access'],
     ['details','Details'],
   ];
