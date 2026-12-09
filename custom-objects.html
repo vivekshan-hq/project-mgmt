@@ -1837,6 +1837,10 @@ function removeFieldFromLayouts(o, fieldId){
    A linking object is a real object. It is in the catalogue, marked,
    and reportable; it is only kept out of the places that would treat it
    as something to fill in by hand. */
+/* The table behind a multi-select lookup. It is storage, not an object
+   anyone made, so it stays out of the catalogue, the records nav, the
+   permission sets, the place tabs, the lookup targets and the roll-up
+   children. The link reads as a field on both sides instead. */
 const isLinking = o => !!(o && o.linking);
 const linkObj = f => obj(f.settings.link);
 /* Which of the linking object's two lookups faces which way. */
@@ -3292,7 +3296,10 @@ function mandatoryBox(on){
 
 /* ── Objects list ─────────────────────────────────────────────────── */
 function viewList(){
-  const os = state.objects;
+  /* The table a multi-select lookup keeps is not an object anyone made,
+     so it is not in the catalogue. The link shows as a field on both
+     sides, which is where a person looks for it. */
+  const os = state.objects.filter(o => !isLinking(o));
   const head = `
     <div class="co-head">
       <div style="display:flex;align-items:flex-start;gap:14px">
@@ -3317,11 +3324,10 @@ function viewList(){
     return `<tr class="is-clickable" onclick="go('object','${o.id}','fields')">
       <td class="col-grip">${ICO_GRIP}</td>
       <td>
-        <div class="co-fname">${esc(o.label)}${isLinking(o) ? ' ' + tag('Linking', 'purple', 'sm', 'Created by a multi-select lookup') : ''}</div>
+        <div class="co-fname">${esc(o.label)}</div>
       </td>
       <td>
         <span class="co-type">${typeIcon(o.recordNameType === 'AUTONUMBER' ? 'AUTONUMBER' : 'TEXT')}${esc(o.recordNameLabel)}</span>
-        ${o.recordNameType === 'AUTONUMBER' ? ' ' + tag(esc(o.autoFormat), '', 'sm') : ''}
       </td>
       <td class="co-desc-cell" style="color:var(--muted-foreground)" title="${esc(o.description || '')}">${esc(o.description || '') || '—'}</td>
       <td style="color:var(--muted-foreground)">${esc(o.updated)}</td>
@@ -4486,7 +4492,8 @@ function viewPermSet(){
   /* Default to the first object, which is the common task. The manage
      permission is a different thing — configuring objects, not using
      their records — so it gets its own entry, as the spec separates it. */
-  if(permObj === null) permObj = state.objects.length ? state.objects[0].id : 'manage';
+  const permObjs = state.objects.filter(o => !isLinking(o));
+  if(permObj === null || isLinking(obj(permObj))) permObj = permObjs.length ? permObjs[0].id : 'manage';
 
   const navItem = (key, label) =>
     `<button class="co-mod-i${permObj===key?' on':''}" onclick="selectPermObj('${key}')">${label}</button>`;
@@ -4509,10 +4516,10 @@ function viewPermSet(){
           <div class="co-mod-sep"></div>
           <div class="co-mod-label">Custom objects</div>
           ${acct ? navItem('manage', 'Manage objects') : ''}
-          ${state.objects.map(o => navItem(o.id, esc(o.label))).join('')}
+          ${state.objects.filter(o => !isLinking(o)).map(o => navItem(o.id, esc(o.label))).join('')}
         </div>
         <div class="co-pbody">
-          ${permObj === 'manage' ? managePane(ps) : objectPane(ps, obj(permObj) || state.objects[0])}
+          ${permObj === 'manage' ? managePane(ps) : objectPane(ps, obj(permObj) || permObjs[0])}
         </div>
       </div>
     </div>
