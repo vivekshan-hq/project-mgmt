@@ -636,10 +636,9 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-pill:hover{ color:var(--foreground); }
 .co-pill.on{ background:color-mix(in oklab, var(--co-blue) 11%, transparent); color:#11325E; }
 .co-pill.is-fixed{ opacity:.65; cursor:default; }
-.co-addsec{ display:flex; align-items:center; justify-content:center; gap:8px; padding:12px;
-  border:1px dashed var(--border); border-radius:10px; font-size:13.5px; color:var(--muted-foreground); }
-.co-addsec:hover{ border-color:var(--co-blue); color:var(--co-blue); }
-.co-addsec svg{ width:14px; height:14px; }
+.co-cv-top{ display:flex; justify-content:flex-end; }
+.co-pal-wait{ padding:10px 14px; font-size:12.5px; color:var(--muted-foreground);
+  border-bottom:1px solid var(--co-border-soft); }
 .co-cv-foot{ font-size:12.5px; color:var(--muted-foreground); padding:2px 2px 8px; }
 
 /* ══ Lookup field ════════════════════════════════════════════════════
@@ -1804,8 +1803,8 @@ function ensureRecordTypes(){
 function addFieldToLayouts(o, fieldId){
   allLayouts(o).forEach(L => {
     if(L.sections.some(sec => sec.fields.some(x => x.id === fieldId))) return;
-    (L.sections[L.sections.length - 1] || L.sections[0])
-      .fields.push({id:fieldId, required:false, readonly:false});
+    const sec = L.sections[L.sections.length - 1];
+    if(sec) sec.fields.push({id:fieldId, required:false, readonly:false});
   });
 }
 function removeFieldFromLayouts(o, fieldId){
@@ -3409,7 +3408,9 @@ function viewLayouts(o){
               <td style="padding-left:20px"><div class="co-fname">${esc(L.name)}</div>
                 ${o.defaultLayoutId === L.id ? ' ' + tag('Default', 'blue', 'sm', 'Used by a new record type unless you pick another') : ''}
                 ${L.description ? `<div style="font-size:12.5px;color:var(--muted-foreground)">${esc(L.description)}</div>` : ''}</td>
-              <td style="color:var(--muted-foreground)">${L.sections.length} section${L.sections.length === 1 ? '' : 's'} · ${fields} fields</td>
+              <td style="color:var(--muted-foreground)">${L.sections.length
+                ? `${L.sections.length} section${L.sections.length === 1 ? '' : 's'} · ${fields} fields`
+                : '<span style="opacity:.6">Empty</span>'}</td>
               <td style="color:var(--muted-foreground)">${(() => {
                 const n = assignCount(o, L.id);
                 return n ? `${n} permission set${n === 1 ? '' : 's'}` : '<span style="opacity:.6">None</span>';
@@ -3594,12 +3595,16 @@ function layDrawerSave(){
       made.id = uid('lay'); made.assigned = [];
       made.sections.forEach(sec => { sec.id = uid('sec'); });
     }else{
+      /* Empty means empty. A section invented here would be one the
+         admin has to rename or delete before building their own. */
       made = newLayout(o, name);
-      made.sections = [{id:uid('sec'), title:'Details', fields:[]}];
+      made.sections = [];
     }
     made.name = name; made.description = d.description;
     o.layouts.push(made);
-    toast(`${name} created. Assign it, then point a record type at it.`);
+    toast(made.sections.length
+      ? `${name} created. Assign it, then point a record type at it.`
+      : `${name} created. Add a section, then place fields in it.`);
     o.updated = 'Just now'; save(); closeDrawer(); go('layout', o.id, made.id); return;
   }
   o.updated = 'Just now'; save(); closeDrawer(); render();
@@ -3828,11 +3833,11 @@ function viewLayout(){
         <div class="co-pal-n">${spare.length}</div>
       </div>
       ${spare.length ? `
-        <div class="co-pal-to">Add to
+        ${L.sections.length ? `<div class="co-pal-to">Add to
           <select class="co-input" onchange="layTarget = this.value; render()">
             ${L.sections.map(sec => `<option value="${sec.id}" ${layTarget === sec.id ? 'selected' : ''}>${esc(sec.title)}</option>`).join('')}
           </select>
-        </div>
+        </div>` : '<div class="co-pal-wait">Add a section first — fields live inside one.</div>'}
         ${spare.length > 6 ? `<div class="co-pick-search co-pal-q">${ICO.search}
           <input class="co-input" placeholder="Search fields" value="${esc(layQ)}"
             oninput="setLayQ(this.value)"></div>` : ''}
@@ -3846,16 +3851,23 @@ function viewLayout(){
             </button>`).join('')
           : `<div class="co-pal-none">Nothing matches “${esc(layQ)}”.</div>`}
         </div>
-        <button class="rl-btn v-outline sz-md co-pal-all" onclick="layAddAll('${o.id}','${L.id}')">
-          <span class="rl-btn-label">Place all ${spare.length}</span></button>
+        ${L.sections.length ? `<button class="rl-btn v-outline sz-md co-pal-all" onclick="layAddAll('${o.id}','${L.id}')">
+          <span class="rl-btn-label">Place all ${spare.length}</span></button>` : ''}
       ` : `<div class="co-pal-done">${ICO.check}<div>Every field is on this layout.</div></div>`}
     </aside>
 
     <div class="co-canvas">
       ${/* The record, top to bottom. A section is a drop target: a
            field dragged into it lands where the pointer is, whether it
-           came from the palette or from another section. */''}
-      <button class="co-addsec" onclick="layAddSection('${o.id}','${L.id}')">${ICO.plus} Add section</button>
+           came from the palette or from another section.
+
+           An empty layout shows nothing but the button that starts it
+           -- no invented section, no placeholder standing in for a
+           decision the admin has not made. */''}
+      <div class="co-cv-top">
+        <button class="rl-btn v-outline sz-sm" onclick="layAddSection('${o.id}','${L.id}')">
+          <span class="rl-btn-label">Add section</span>${ICO.plus}</button>
+      </div>
 
       ${L.sections.map((sec, si) => `
         <div class="co-sec${layTarget === sec.id ? ' on' : ''}" onclick="layTarget='${sec.id}'; render()"
@@ -3871,8 +3883,7 @@ function viewLayout(){
               <button class="co-icon-btn" onclick="laySection('${o.id}','${L.id}','${sec.id}',1)"
                 ${si === L.sections.length - 1 ? 'disabled' : ''} title="Move down">${ICO.chevDown}</button>
               <button class="co-icon-btn" onclick="layDropSection('${o.id}','${L.id}','${sec.id}')"
-                ${L.sections.length < 2 ? 'disabled' : ''}
-                title="${L.sections.length < 2 ? 'A layout keeps one section' : 'Remove section — its fields go back to the palette'}">${ICO.trash}</button>
+                title="Remove section — its fields go back to the palette">${ICO.trash}</button>
             </div>
           </div>
           ${sec.fields.length ? `
@@ -4007,6 +4018,7 @@ function layAddAll(objId, layId){
   const {o, L} = layOf(objId, layId);
   const placed = new Set(L.sections.flatMap(sec => sec.fields.map(x => x.id)));
   const sec = L.sections.find(x => x.id === layTarget) || L.sections[0];
+  if(!sec) return;
   o.fields.filter(f => !placed.has(f.id))
     .forEach(f => sec.fields.push({id:f.id, required:false, readonly:false}));
   laySave();
@@ -4038,8 +4050,9 @@ function layDropSection(objId, rtId, secId){
   const {L} = layOf(objId, rtId);
   const sec = L.sections.find(x => x.id === secId);
   const rest = L.sections.filter(x => x.id !== secId);
-  /* Its fields go back to the layout, not off it. */
-  if(sec.fields.length) rest[rest.length - 1].fields.push(...sec.fields);
+  /* Its fields go to the section below, or back to the palette when it
+     was the only one. */
+  if(sec.fields.length && rest.length) rest[rest.length - 1].fields.push(...sec.fields);
   L.sections = rest;
   laySave();
 }
@@ -4053,7 +4066,9 @@ function laySection(objId, rtId, secId, d){
 function layAdd(objId, rtId, secId, fieldId){
   if(!fieldId) return;
   const {L} = layOf(objId, rtId);
-  L.sections.find(x => x.id === secId).fields.push({id:fieldId, required:false, readonly:false});
+  const sec = L.sections.find(x => x.id === secId);
+  if(!sec) return;
+  sec.fields.push({id:fieldId, required:false, readonly:false});
   laySave();
 }
 function layRemove(objId, rtId, secId, fieldId){
