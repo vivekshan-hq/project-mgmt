@@ -4155,10 +4155,7 @@ function fieldRow(o, f){
   const m = typeMeta(f.type);
   return `<tr class="is-clickable" onclick="openFieldDrawer('${o.id}','${f.id}')">
     <td class="col-grip">${ICO_GRIP}</td>
-    ${/* The three slots are chosen one field at a time, so the list is
-          the only place an admin can see which three hold them. */''}
-    <td><div class="co-fname">${esc(f.label)}${f.display
-      ? ' ' + tag('Shown with name', '', 'sm', 'Sits under the record name in search, lookup pickers and related lists') : ''}</div></td>
+    <td><div class="co-fname">${esc(f.label)}</div></td>
     <td><span class="co-type">${typeIcon(f.type)}${esc(m.label)}</span></td>
     <td>${mandatoryBox(!!f.required)}</td>
     <td class="col-menu"><button class="co-menu-btn" onclick="event.stopPropagation();fieldMenu(event,'${o.id}','${f.id}')" aria-label="More">${ICO.dots}</button></td>
