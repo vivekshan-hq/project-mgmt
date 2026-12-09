@@ -297,6 +297,9 @@ select.co-input{
 .co-seg button:hover{ color:var(--foreground); }
 .co-seg button.active{ background:var(--background); color:var(--foreground); box-shadow:var(--shadow-xs); }
 
+.co-check.is-off{ cursor:default; }
+.co-check.is-off .sc-check{ opacity:.45; }
+.co-check.is-off .co-ctl-t{ color:var(--muted-foreground); }
 .co-check{ display:flex; align-items:flex-start; gap:9px; padding:9px 0; cursor:pointer; }
 .co-check + .co-check, .co-sw + .co-sw, .co-check + .co-sw, .co-sw + .co-check{ border-top:1px solid var(--border); }
 .co-check .sc-check{ margin-top:1px; flex-shrink:0; }
@@ -500,9 +503,6 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-tabbar{ padding:0 16px 14px; margin-bottom:0; border-bottom:1px solid var(--border); padding-top:2px; }
 
 /* ── Choosing picker columns ─────────────────────────────────────── */
-.co-dispr{ display:flex; align-items:center; gap:8px; margin-bottom:8px; }
-.co-dispr .co-input{ height:34px; }
-.co-dispr-t{ max-width:170px; flex-shrink:0; }
 .co-ms{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
 .co-ms-add{
   display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 11px;
@@ -918,7 +918,7 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
    type that rides on a lookup rather than a privilege of master-detail.
    ══════════════════════════════════════════════════════════════════════ */
 
-const STORE_KEY = 'rl.customObjects.v13';
+const STORE_KEY = 'rl.customObjects.v14';
 
 /* ── Data types ───────────────────────────────────────────────────────
    One shared list, which is the recommendation in both docs: the same
@@ -970,19 +970,18 @@ function seed(){
     {
       id:'so', label:'Sales Order', plural:'Sales Orders',
       description:'Holds sales orders synced from Salesforce. One order can create one or more projects.',
-      display:['so_acct','so_status'],
       recordNameLabel:'Order Number', recordNameType:'AUTONUMBER',
       autoFormat:'SO-{0000000}', autoStart:1, autoNext:1043,
       fieldHistory:true, updated:'21 Nov 2026',
       fields:[
-        {id:'so_acct', label:'Account', type:'LOOKUP',
+        {id:'so_acct', display:true, label:'Account', type:'LOOKUP',
          description:'The customer this order belongs to.', help:'', required:true, showInReports:true,
          settings:{target:'ACCOUNT', relatedListLabel:'Account Sales Orders', onDelete:'BLOCK',
            pickerFields:['Account Owner','Region']}},
         {id:'so_sfid', label:'Salesforce Opportunity ID', type:'TEXT',
          description:'Sync key. Matches the Opportunity record in Salesforce.', help:'', required:false,
          unique:true, showInReports:false, settings:{maxLength:255}},
-        {id:'so_status', label:'Status', type:'SELECT', description:'', help:'Moves forward only.',
+        {id:'so_status', display:true, label:'Status', type:'SELECT', description:'', help:'Moves forward only.',
          required:true, showInReports:true, def:'Draft',
          settings:{options:[{label:'Draft',color:'#F3F4F6'},{label:'Signed',color:'#DBEAFE'},
            {label:'Handed to Delivery',color:'#FEF3C7'},{label:'Kicked Off',color:'#DCFCE7'},
@@ -1051,16 +1050,15 @@ function seed(){
     {
       id:'li', label:'Line Item', plural:'Line Items',
       description:'One product sold on a sales order, with quantity and price.',
-      display:['li_so','li_prod'],
       recordNameLabel:'Line Number', recordNameType:'AUTONUMBER',
       autoFormat:'LI-{000000}', autoStart:1, autoNext:4871,
       fieldHistory:true, updated:'21 Nov 2026',
       fields:[
-        {id:'li_so', label:'Sales Order', type:'LOOKUP',
+        {id:'li_so', display:true, label:'Sales Order', type:'LOOKUP',
          description:'The order this line belongs to.', help:'', required:true, showInReports:true,
          settings:{target:'so', relatedListLabel:'Sales Order Line Items', onDelete:'CASCADE',
            pickerFields:['Account','Status','Contract Start Date']}},
-        {id:'li_prod', label:'Product', type:'LOOKUP',
+        {id:'li_prod', display:true, label:'Product', type:'LOOKUP',
          description:'A line with no product has no price.', help:'', required:true, showInReports:true,
          settings:{target:'prod', relatedListLabel:'Product Line Items', onDelete:'BLOCK',
            pickerFields:['Product Code','Default Price']}},
@@ -1125,14 +1123,13 @@ function seed(){
     {
       id:'prod', label:'Product', plural:'Products',
       description:'Master catalogue of what we sell, with a default price.',
-      display:['pr_code','pr_price'],
       recordNameLabel:'Product Name', recordNameType:'TEXT',
       autoFormat:'', autoStart:1, autoNext:1,
       fieldHistory:true, updated:'4 Nov 2026',
       fields:[
-        {id:'pr_code', label:'Product Code', type:'TEXT', description:'', help:'',
+        {id:'pr_code', display:true, label:'Product Code', type:'TEXT', description:'', help:'',
          required:true, unique:true, showInReports:true, settings:{maxLength:40}},
-        {id:'pr_price', label:'Default Price', type:'CURRENCY',
+        {id:'pr_price', display:true, label:'Default Price', type:'CURRENCY',
          description:'Copied onto a new line item, where it can be overridden.', help:'', required:false,
          showInReports:true, settings:{decimals:2}},
         {id:'pr_billing', label:'Allowed Billing Types', type:'MULTISELECT',
@@ -2389,7 +2386,7 @@ const activeFilterCount = (o, key) => {
    scans. */
 function listColumns(o){
   /* What the object says identifies a record comes first. */
-  const shown = new Set((o.display || []));
+  const shown = new Set(displayFields(o).map(f => f.id));
   const rank = f => shown.has(f.id) ? -1
     : ['LOOKUP','SELECT','USER'].includes(f.type) ? 0
     : ['CURRENCY','DATE','ROLLUP','NUMBER','PERCENT'].includes(f.type) ? 1 : 2;
@@ -4165,7 +4162,10 @@ function fieldRow(o, f){
   const m = typeMeta(f.type);
   return `<tr class="is-clickable" onclick="openFieldDrawer('${o.id}','${f.id}')">
     <td class="col-grip">${ICO_GRIP}</td>
-    <td><div class="co-fname">${esc(f.label)}</div></td>
+    ${/* The three slots are chosen one field at a time, so the list is
+          the only place an admin can see which three hold them. */''}
+    <td><div class="co-fname">${esc(f.label)}${f.display
+      ? ' ' + tag('Shown with name', '', 'sm', 'Sits under the record name in search, lookup pickers and related lists') : ''}</div></td>
     <td><span class="co-type">${typeIcon(f.type)}${esc(m.label)}</span></td>
     <td>${mandatoryBox(!!f.required)}</td>
     <td class="col-menu"><button class="co-menu-btn" onclick="event.stopPropagation();fieldMenu(event,'${o.id}','${f.id}')" aria-label="More">${ICO.dots}</button></td>
@@ -5261,11 +5261,10 @@ function openObjectDrawer(id){
         recordNameLabel:o.recordNameLabel, recordNameType:o.recordNameType,
         autoFormat:o.autoFormat, autoStart:o.autoStart,
         reports:o.reports !== false, fieldHistory:o.fieldHistory, search:o.search !== false,
-        display:(o.display || []).slice(),
       }))
       : {label:'', plural:'', description:'', recordNameLabel:'',
          recordNameType:'TEXT', autoFormat:'', autoStart:1,
-         reports:true, fieldHistory:true, search:true, displayNew:[]},
+         reports:true, fieldHistory:true, search:true},
   };
   odRender();
 }
@@ -5306,47 +5305,6 @@ function odRender(){
             : 'Numbered by Rocketlane.'}</div>
         `}
       </div></div>
-
-      ${(() => {
-        const rows = od.d.displayNew || [];
-        const chosen = od.d.display || [];
-        const pickable = editing ? (o.fields || []).filter(f =>
-          !['MULTILINE','MSLOOKUP','FORMULA'].includes(f.type)) : [];
-        return `<div class="co-f"><div class="rl-field">
-          <label class="rl-field-label">Shown with the name
-            ${tag(`${editing ? chosen.length : rows.length}/${DISPLAY_MAX}`)}</label>
-          <div class="rl-field-hint" style="margin:0 0 10px">Fields that sit under the record name
-            wherever a record is identified &mdash; search, a lookup picker, a related list. Two
-            ${esc(d.label ? pluralise(d.label).toLowerCase() : 'records')} with the same name are told apart by these.</div>
-
-          ${editing ? `
-            ${chosen.length ? `<div class="co-chips">${chosen.map(id => {
-              const f = (o.fields || []).find(x => x.id === id);
-              return f ? `<span class="co-chip">${esc(f.label)}
-                <button onclick="odToggleDisplay('${id}')" aria-label="Remove">${ICO.x}</button></span>` : '';
-            }).join('')}</div>` : ''}
-            ${chosen.length < DISPLAY_MAX ? `<select class="co-input" style="max-width:300px"
-              onchange="odToggleDisplay(this.value)">
-              <option value="">Add a field\u2026</option>
-              ${pickable.filter(f => !chosen.includes(f.id))
-                .map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join('')}
-            </select>` : '<div class="co-rel-empty">Three chosen. Remove one to swap it.</div>'}
-          ` : `
-            ${rows.map((r, i) => `<div class="co-dispr">
-              <input class="co-input" value="${esc(r.label)}" placeholder="eg. Account"
-                oninput="od.d.displayNew[${i}].label = this.value">
-              <select class="co-input co-dispr-t" onchange="odSetDisplayType(${i}, this.value)">
-                ${DISPLAY_TYPES.map(t => `<option value="${t}" ${r.type === t ? 'selected' : ''}>${esc(typeMeta(t).label)}</option>`).join('')}
-              </select>
-              <button class="co-icon-btn" onclick="odDropDisplay(${i})" title="Remove">${ICO.trash}</button>
-            </div>`).join('')}
-            ${rows.length < DISPLAY_MAX ? `<button class="co-ms-add" onclick="odAddDisplay()">
-              ${ICO.plus}<span>${rows.length ? 'Add another' : 'Add a field'}</span></button>`
-              : '<div class="co-rel-empty">Three is the limit.</div>'}
-            ${rows.length ? '<div class="rl-field-hint" style="margin:9px 0 0">These are created as fields on the object, so they work everywhere a field does.</div>' : ''}
-          `}
-        </div></div>`;
-      })()}
 
       ${d.recordNameType === 'AUTONUMBER' ? `
         <div class="co-f-row">
@@ -5433,6 +5391,7 @@ function fdRenderForm(){
         ${inLookup ? '' : fdUniqueCheck(d)}
         ${fdDefaultValue(d)}
       `}
+      ${inLookup ? '' : fdDisplayCheck(o, d)}
       ${inLookup ? '' : fdReportsSwitch(d)}
     </div>` +
     drawerFoot('', editing ? 'Save field'
@@ -5603,6 +5562,7 @@ function fdLookupSettings(o, d){
           : `The ${esc(o.label)} is kept and this field is emptied.`)
         + (fd.requiredNote
           ? ` <b>A required lookup cannot be cleared, so this moved to “Block the delete”.</b>` : ''))}
+      ${fdDisplayCheck(o, fd.d)}
       ${fdReportsSwitch(fd.d)}
 
       <div class="co-lk-gap"></div>
@@ -6384,32 +6344,16 @@ function fdRollupSettings(o, d){
 
 /* ══ Field + object logic (unchanged from the first build) ═════════ */
 /* Salesforce names the primary by the object -- Account Name, Case
-   Number -- and that is already how the Record Name label fills in.
-   HubSpot's other half is the one that was missing: the properties
-   shown *under* the name wherever a record is identified, which is a
-   search result, a lookup picker and a related list.
+   Number -- which is how the Record Name label fills in. HubSpot's
+   other half is what sits *under* the name wherever a record is
+   identified: a search result, a lookup picker, a related list.
 
-   On a new object they do not exist yet, so they are made here, the
-   way HubSpot makes them. On an existing one they are chosen from the
-   fields the object already has. */
-const DISPLAY_TYPES = ['TEXT','NUMBER','CURRENCY','DATE','SELECT','USER','CHECKBOX'];
+   It is a property of the field, ticked where the field is made.
+   Asking at object creation meant inventing fields on a screen that
+   has none yet, which is the Fields tab's job. */
 const DISPLAY_MAX = 3;
-const displayFields = o => (o.display || [])
-  .map(id => (o.fields || []).find(f => f.id === id)).filter(Boolean);
-
-function odAddDisplay(){
-  (od.d.displayNew || (od.d.displayNew = [])).push({label:'', type:'TEXT'});
-  odRender();
-}
-function odDropDisplay(i){ od.d.displayNew.splice(i, 1); odRender(); }
-function odSetDisplayType(i, v){ od.d.displayNew[i].type = v; odRender(); }
-function odToggleDisplay(fieldId){
-  const cur = od.d.display || (od.d.display = []);
-  const i = cur.indexOf(fieldId);
-  if(i >= 0) cur.splice(i, 1);
-  else if(cur.length < DISPLAY_MAX) cur.push(fieldId);
-  odRender();
-}
+const displayFields = o => (o.fields || []).filter(f => f.display).slice(0, DISPLAY_MAX);
+const canBeDisplay = f => !['MULTILINE','MSLOOKUP','RICHTEXT','FILE'].includes(f.type);
 
 function odSet(k, v){
   od.d[k] = v;
@@ -6463,7 +6407,6 @@ function odSave(){
       autoFormat:d.autoFormat, autoStart:d.autoStart,
       reports:d.reports, fieldHistory:d.fieldHistory, search:d.search,
       updated:'Just now',
-      display:(d.display || []).slice(),
     });
     if(d.recordNameType === 'AUTONUMBER' && o.autoNext < d.autoStart) o.autoNext = d.autoStart;
     save(); closeDrawer(); render(); toast(`${label} updated.`);
@@ -6473,16 +6416,8 @@ function odSave(){
       description:d.description, recordNameLabel:d.recordNameLabel.trim(),
       recordNameType:d.recordNameType, autoFormat:d.autoFormat, autoStart:d.autoStart,
       autoNext:d.autoStart, reports:d.reports, fieldHistory:d.fieldHistory, search:d.search,
-      updated:'Just now', fields:[], rules:[], display:[],
+      updated:'Just now', fields:[], rules:[],
     };
-    /* HubSpot's secondary properties are created with the object, so
-       they exist as real fields from the first record onwards. */
-    (d.displayNew || []).filter(r => (r.label || '').trim()).slice(0, DISPLAY_MAX).forEach(r => {
-      const f = {id:uid('f'), label:r.label.trim(), type:r.type, description:'', help:'',
-                 required:false, showInReports:true, settings:defaultSettings(r.type)};
-      o.fields.push(f);
-      o.display.push(f.id);
-    });
     state.objects.push(o);
     seedObjectPermissions(o.id);
     save(); closeDrawer(); go('object', o.id, 'fields');
@@ -6507,6 +6442,22 @@ function fdUniqueCheck(d){
     <span class="sc-check${d.unique?' sc-check--on':''}">${d.unique?ICO.check:''}</span>
     <div><div class="co-ctl-t">Unique</div>
       <div class="co-ctl-d">No two records share a value.</div></div>
+  </div>`;
+}
+/* Three slots, the same three a lookup picker and a search result
+   show. When they are taken the tick says which fields hold them
+   rather than failing on save. */
+function fdDisplayCheck(o, d){
+  if(!o || !canBeDisplay(d)) return '';
+  const others = (o.fields || []).filter(f => f.display && f.id !== fd.fieldId);
+  const full = !d.display && others.length >= DISPLAY_MAX;
+  return `<div class="co-check${full ? ' is-off' : ''}"
+    ${full ? '' : 'onclick="fd.d.display = !fd.d.display; fdRender()"'}>
+    <span class="sc-check${d.display ? ' sc-check--on' : ''}">${d.display ? ICO.check : ''}</span>
+    <div><div class="co-ctl-t">Show with the record name</div>
+      <div class="co-ctl-d">${full
+        ? `${esc(others.map(f => f.label).join(', '))} already fill the three slots. Untick one to use this instead.`
+        : `Sits under the ${esc(o.recordNameLabel.toLowerCase())} in search, lookup pickers and related lists.`}</div></div>
   </div>`;
 }
 function fdReportsSwitch(d){
@@ -6619,6 +6570,8 @@ function pickType(k){
   fd.d.type = k;
   fd.d.settings = defaultSettings(k);
   fd.d.def = '';
+  /* A long text or a multi-select cannot sit under a record name. */
+  if(!canBeDisplay(fd.d)) fd.d.display = false;
   fdRender();
 }
 
