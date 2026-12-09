@@ -609,11 +609,6 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-pal-done svg{ width:15px; height:15px; color:var(--built, #2E6B4C); flex-shrink:0; margin-top:1px; }
 
 .co-canvas{ flex:1; min-width:0; display:flex; flex-direction:column; gap:14px; }
-.co-cv-strip{ border:1px solid var(--co-border); border-radius:10px; background:var(--card); padding:12px 14px; }
-.co-cv-lab{ font-size:11px; font-weight:600; letter-spacing:.07em; text-transform:uppercase;
-  color:var(--muted-foreground); margin-bottom:9px; }
-.co-cv-lab span{ font-weight:400; letter-spacing:0; }
-.co-rel{ display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
 .co-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:12px; }
 @media (max-width:1100px){ .co-grid{ grid-template-columns:1fr; } }
 .co-tile{ border:1px solid var(--co-border-soft); border-radius:8px; padding:9px 10px;
@@ -1690,7 +1685,6 @@ function newLayout(o, name){
     id:uid('lay'), name, description:'',
     sections:[{id:uid('sec'), title:'Details',
       fields:(o.fields || []).map(f => ({id:f.id, required:false, readonly:false}))}],
-    related:'ALL',
     enabled:true,
   };
 }
@@ -1787,7 +1781,7 @@ function ensureRecordTypes(){
       if(!t.access) t.access = defaultAccess(o);
     });
     allLayouts(o).forEach(L => {
-      delete L.assigned; delete L.highlights;
+      delete L.assigned; delete L.highlights; delete L.related;
       if(L.enabled === undefined) L.enabled = true;
       L.sections.forEach(sec => { delete sec.cols; });
     });
@@ -2518,9 +2512,7 @@ function viewRecord(){
   /* Each multi-select lookup gets its own list of the records on the
      other side -- the links read as what they join, never as the rows
      that join them. */
-  const RL = typeLayout(o, rec);
-  const inRel = k => RL.related === 'ALL' || (RL.related || []).includes(k);
-  const msLists = o.fields.filter(f => f.type === 'MSLOOKUP' && inRel(f.id)).map(f => {
+  const msLists = o.fields.filter(f => f.type === 'MSLOOKUP').map(f => {
     const names = msNames(o, f, rec);
     const t = obj(f.settings.target);
     const sub = n => t ? (t.rows || []).find(x => x.name === n) : null;
@@ -3807,8 +3799,6 @@ function viewLayout(){
   const placed = new Set(L.sections.flatMap(sec => sec.fields.map(x => x.id)));
   const spare = o.fields.filter(f => !placed.has(f.id));
   if(!L.sections.some(sec => sec.id === layTarget)) layTarget = (L.sections[0] || {}).id || '';
-  const lookups = o.fields.filter(f => ['LOOKUP','MSLOOKUP'].includes(f.type));
-  const inRelated = k => L.related === 'ALL' || (L.related || []).includes(k);
   const q = layQ.trim().toLowerCase();
   const shown = q ? spare.filter(f => f.label.toLowerCase().includes(q)) : spare;
 
@@ -3917,16 +3907,6 @@ function viewLayout(){
             </div>`
           : `<div class="co-sec-empty">Empty. Drag a field in, or pick one on the left.</div>`}
         </div>`).join('')}
-
-      <div class="co-cv-strip">
-        <div class="co-cv-lab">Related lists</div>
-        <div class="co-rel">
-          ${lookups.length ? lookups.map(f => `
-            <button class="co-pill${inRelated(f.id) ? ' on' : ''}" onclick="layRelated('${o.id}','${L.id}','${f.id}')">
-              ${esc(f.settings.relatedListLabel || f.label)}</button>`).join('')
-          : '<span class="co-pal-none" style="padding:0">No lookups on this object yet.</span>'}
-        </div>
-      </div>
 
       <div class="co-cv-foot">Always on the record:
         ${esc(o.recordNameLabel)}, ${SYSTEM_ON_LAYOUT.map(x => esc(x)).join(', ')}.</div>
@@ -4085,26 +4065,17 @@ function layFlag(objId, rtId, secId, fieldId, k){
   if(ref.required && ref.readonly) ref[k === 'required' ? 'readonly' : 'required'] = false;
   laySave();
 }
-function layRelated(objId, rtId, key){
-  const {o, L} = layOf(objId, rtId);
-  const all = o.fields.filter(f => ['LOOKUP','MSLOOKUP'].includes(f.type)).map(f => f.id);
-  const cur = L.related === 'ALL' ? all.slice() : (L.related || []).slice();
-  const next = cur.includes(key) ? cur.filter(x => x !== key) : [...cur, key];
-  L.related = next.length === all.length ? 'ALL' : next;
-  laySave();
-}
-
 /* ── Object detail ────────────────────────────────────────────────── */
 function viewObject(){
   const o = obj(route.id);
   if(!o){ route.view = 'list'; return viewList(); }
   const tabs = [
-    ['fields','Fields & Relationships', o.fields.length],
-    ['rules','Validation rules', (o.rules || []).length],
-    ['layouts','Page layouts', allLayouts(o).length],
-    ['types','Record types', hasTypes(o) ? allTypes(o).length : null],
-    ['access','Access', null],
-    ['details','Details', null],
+    ['fields','Fields & Relationships'],
+    ['rules','Validation rules'],
+    ['layouts','Page layouts'],
+    ['types','Record types'],
+    ['access','Access'],
+    ['details','Details'],
   ];
   /* Page layouts is not a tab of its own: a layout belongs to its
      record type, and the doc has no step that links the two. */
@@ -4120,7 +4091,7 @@ function viewObject(){
         </div>
       </div>
       <div class="co-tabs">
-        ${tabs.map(([k,t,n]) => `<button class="co-tab${route.tab===k?' on':''}" onclick="go('object','${o.id}','${k}')">${t}${n!==null?' <span style="color:var(--muted-foreground);font-variant-numeric:tabular-nums">'+n+'</span>':''}</button>`).join('')}
+        ${tabs.map(([k,t]) => `<button class="co-tab${route.tab===k?' on':''}" onclick="go('object','${o.id}','${k}')">${t}</button>`).join('')}
         ${later.map(t => `<button class="co-tab" disabled title="Not in this prototype yet">${t}</button>`).join('')}
       </div>
     </div>`;
