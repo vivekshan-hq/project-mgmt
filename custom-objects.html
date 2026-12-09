@@ -372,17 +372,11 @@ select.co-input{
 .co-link{ background:none; border:0; padding:0; color:var(--co-blue); cursor:pointer; font:inherit; }
 .co-link:hover{ text-decoration:underline; }
 
-/* Objects list bar, saved views, and the record page. */
+/* Objects list bar and the record page. */
 .co-listbar{ display:flex; align-items:center; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
-.co-viewsel{ width:auto; min-width:190px; }
-.co-groupsel{ width:auto; min-width:130px; }
 .co-listsearch{ width:200px; }
 .co-nav-n{ margin-left:auto; font-size:12px; color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
 .co-nav-i.on .co-nav-n{ color:#4C74A8; }
-.co-views{ padding:2px 0 6px 34px; display:flex; flex-direction:column; gap:1px; }
-.co-view-i{ text-align:left; padding:5px 10px; border-radius:6px; font-size:13px; color:var(--muted-foreground); }
-.co-view-i:hover{ background:var(--co-rail-hover); color:var(--foreground); }
-.co-view-i.on{ color:var(--co-blue); font-weight:500; }
 
 .co-hl{ display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin-bottom:18px; }
 .co-hl-card{ border:1px solid var(--co-border); border-radius:10px; padding:12px 14px; background:var(--background); }
@@ -2162,18 +2156,9 @@ function viewPlace(kind){
             </div>
 
             <div class="co-listbar co-tabbar">
-              <select class="co-input co-viewsel" onchange="setListView('${key}', this.value)">
-                <option value="all" ${st.view === 'all' ? 'selected' : ''}>All ${esc(sel.plural.toLowerCase())}</option>
-                ${savedViews(sel.id).map(v => `<option value="${v.id}" ${st.view === v.id ? 'selected' : ''}>${esc(v.name)}${v.mine ? '' : ' (shared)'}</option>`).join('')}
-              </select>
               <button class="rl-btn v-outline sz-md" onclick="openListFilter('${key}')">
                 ${ICO.filter}<span class="rl-btn-label">Filter${nFilters ? ` · ${nFilters}` : ''}</span></button>
               ${nFilters ? `<button class="co-icon-btn" title="Clear the filter" onclick="clearListFilter('${key}')">${ICO.x}</button>` : ''}
-              <select class="co-input co-groupsel" onchange="setListGroup('${key}', this.value)">
-                <option value="">Group by…</option>
-                ${sel.fields.filter(f => ['SELECT','USER','LOOKUP'].includes(f.type))
-                  .map(f => `<option value="${f.id}" ${st.group === f.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
-              </select>
               <input class="co-input co-listsearch" placeholder="Search ${esc(sel.recordNameLabel.toLowerCase())}"
                      value="${esc(st.q || '')}" oninput="setListQuery('${key}', this.value)">
             </div>
@@ -2283,21 +2268,15 @@ function lxRender(){
    One Objects entry in the rail, never one per object. The page is the
    project List tab: objects down the left with search, the selected
    object's list on the right. The list itself is the Accounts page —
-   saved view, Filter, Group by, search, New.
+   Filter, search, New.
 
    Nothing here is a new pattern, which is the point of the spec.
    ══════════════════════════════════════════════════════════════════ */
-let LIST = {};        // objectId → {q, filter, group, view}
+let LIST = {};        // objectId → {q, filter}
 const listState = id => LIST[id] || (LIST[id] = {
-  q:'', group:'', view:'all',
+  q:'',
   filter:{mode:'BUILDER', match:'ALL', rows:[], formula:''},
 });
-
-const SAVED_VIEWS = {
-  so:   [{id:'v_open', name:'Not yet handed over', mine:true,
-          filter:{mode:'BUILDER', match:'ALL', rows:[{kind:'cond', field:'{Status}', op:'is not', value:'Handed to Delivery', valueIs:'VALUE', valueField:''}]}}],
-};
-const savedViews = id => SAVED_VIEWS[id] || [];
 
 /* ── Filtering ───────────────────────────────────────────────────── */
 function rowMatches(o, rec, cond){
@@ -2351,19 +2330,14 @@ function rowMatches(o, rec, cond){
 
 function visibleRows(o, rows0, key){
   const st = listState(key || o.id);
-  const view = savedViews(o.id).find(v => v.id === st.view);
-  const cond = view ? view.filter : st.filter;
-  let rows = (rows0 || o.rows || []).filter(rec => rowMatches(o, rec, cond));
+  let rows = (rows0 || o.rows || []).filter(rec => rowMatches(o, rec, st.filter));
   if(st.q){
     const q = st.q.toLowerCase();
     rows = rows.filter(rec => rec.name.toLowerCase().includes(q));
   }
   return rows;
 }
-const activeFilterCount = (o, key) => {
-  const st = listState(key || o.id);
-  return st.view === 'all' ? st.filter.rows.length : 0;
-};
+const activeFilterCount = (o, key) => listState(key || o.id).filter.rows.length;
 
 /* The spec's default columns: key lookups and the choice fields that
    say where a record stands, not whichever fields happen to be first.
@@ -2392,27 +2366,12 @@ function viewObjects(){
 
   const cols = listColumns(o);
 
-  const grouped = () => {
-    if(!st.group) return [{label:null, rows}];
-    const g = o.fields.find(f => f.id === st.group);
-    const buckets = new Map();
-    rows.forEach(rec => {
-      const k = g ? (cellText(o, g, rec) || '—') : '—';
-      if(!buckets.has(k)) buckets.set(k, []);
-      buckets.get(k).push(rec);
-    });
-    return [...buckets.entries()].sort().map(([label, rs]) => ({label, rows:rs}));
-  };
-
-  const body = grouped().map(bucket => `
-    ${bucket.label !== null ? `<tr class="co-grouprow"><td colspan="${cols.length + 2}" style="padding-left:20px">
-        ${esc(bucket.label)} <span style="font-weight:400;color:var(--muted-foreground)">${bucket.rows.length}</span></td></tr>` : ''}
-    ${bucket.rows.map(rec => `
-      <tr class="is-clickable" onclick="go('record','${o.id}','${rec.id}')">
-        <td style="padding-left:20px"><div class="co-fname" style="color:var(--co-blue)">${esc(rec.name)}</div></td>
-        ${cols.map(f => `<td style="color:var(--muted-foreground)">${esc(cellText(o, f, rec))}</td>`).join('')}
-        <td class="col-menu"><button class="co-menu-btn" onclick="event.stopPropagation();recordMenu(event,'${o.id}','${rec.id}')">${ICO.dots}</button></td>
-      </tr>`).join('')}`).join('');
+  const body = rows.map(rec => `
+    <tr class="is-clickable" onclick="go('record','${o.id}','${rec.id}')">
+      <td style="padding-left:20px"><div class="co-fname" style="color:var(--co-blue)">${esc(rec.name)}</div></td>
+      ${cols.map(f => `<td style="color:var(--muted-foreground)">${esc(cellText(o, f, rec))}</td>`).join('')}
+      <td class="col-menu"><button class="co-menu-btn" onclick="event.stopPropagation();recordMenu(event,'${o.id}','${rec.id}')">${ICO.dots}</button></td>
+    </tr>`).join('');
 
   const nameField = o.recordNameLabel;
   return `
@@ -2423,20 +2382,9 @@ function viewObjects(){
 
     <div class="co-scroll" style="padding-top:14px">
       <div class="co-listbar">
-        <select class="co-input co-viewsel" onchange="setListView('${o.id}', this.value)">
-          <option value="all" ${st.view==='all'?'selected':''}>All ${esc(o.plural.toLowerCase())}</option>
-          ${savedViews(o.id).map(v => `<option value="${v.id}" ${st.view===v.id?'selected':''}>${esc(v.name)}${v.mine?'':' (shared)'}</option>`).join('')}
-        </select>
-
         <button class="rl-btn v-outline sz-md" onclick="openListFilter('${o.id}')">
           ${ICO.filter}<span class="rl-btn-label">Filter${nFilters?` · ${nFilters}`:''}</span></button>
         ${nFilters ? `<button class="co-icon-btn" title="Clear the filter" onclick="clearListFilter('${o.id}')">${ICO.x}</button>` : ''}
-
-        <select class="co-input co-groupsel" onchange="setListGroup('${o.id}', this.value)">
-          <option value="">Group by…</option>
-          ${o.fields.filter(f => ['SELECT','USER','LOOKUP'].includes(f.type))
-            .map(f => `<option value="${f.id}" ${st.group===f.id?'selected':''}>${esc(f.label)}</option>`).join('')}
-        </select>
 
         <input class="co-input co-listsearch" placeholder="Search ${esc(nameField.toLowerCase())}"
                value="${esc(st.q)}" oninput="setListQuery('${o.id}', this.value)">
@@ -2470,8 +2418,6 @@ function unlinkRecord(objId, fieldId, recName, otherName){
   toast(`${otherName} unlinked. Both records are untouched.`);
 }
 
-function setListView(id, v){ listState(id).view = v; render(); }
-function setListGroup(id, g){ listState(id).group = g; render(); }
 function setListQuery(id, q){
   listState(id).q = q;
   /* On an account or project tab the key is object@place, which is not
@@ -3194,13 +3140,7 @@ function sidebarObjects(){
           <span class="co-nav-ico" style="background:#EDE9FE;color:#7C3AED">${ICON_CUBE}</span>
           <span>${esc(o.plural)}</span>
           <span class="co-nav-n">${(o.rows||[]).length}</span>
-        </button>
-        ${sel && o.id === sel.id && savedViews(o.id).length ? `
-          <div class="co-views">
-            ${savedViews(o.id).map(v => `
-              <button class="co-view-i${listState(o.id).view===v.id?' on':''}"
-                onclick="setListView('${o.id}','${v.id}')">${esc(v.name)}</button>`).join('')}
-          </div>` : ''}`).join('')
+        </button>`).join('')
       : `<div style="padding:12px;color:var(--muted-foreground);font-size:13px">No object matches.</div>`}
     </div>`;
 }
