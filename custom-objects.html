@@ -599,6 +599,51 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-autoset-p{ font-size:12.5px; color:var(--muted-foreground); margin-top:9px; line-height:1.55; }
 
 
+/* ══ Automations ═════════════════════════════════════════════════════
+   One column, read top to bottom: when it runs, then what it does. The
+   blocks are the engine's own shape, so the screen is the rule. */
+.co-au{ max-width:860px; display:flex; flex-direction:column; gap:14px; }
+.co-au-step{ border:1px solid var(--co-border); border-radius:10px; background:var(--card); }
+.co-au-h{ display:flex; align-items:center; gap:10px; padding:11px 16px;
+  border-bottom:1px solid var(--co-border-soft); }
+.co-au-k{ font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--co-blue); min-width:42px; }
+.co-au-t{ font-size:14px; font-weight:500; flex:1; min-width:0; }
+.co-au-b{ padding:14px 16px; }
+.co-au-b .co-f{ margin-bottom:12px; }
+.co-au-b .co-f:last-child{ margin-bottom:0; }
+.co-au-act{ border:1px solid var(--co-border-soft); border-radius:9px; background:var(--background);
+  margin-bottom:10px; }
+.co-au-act-h{ display:flex; align-items:center; gap:9px; padding:10px 12px; }
+.co-au-act-n{ flex:1; min-width:0; font-size:13.5px; font-weight:500; }
+.co-au-act-b{ padding:0 12px 12px; }
+.co-au-set{ display:flex; gap:8px; align-items:center; margin-bottom:7px; }
+.co-au-set .co-input{ height:34px; font-size:13px; }
+.co-au-set-f{ flex:1; min-width:0; }
+.co-au-set-v{ flex:1.2; min-width:0; }
+.co-au-add{ display:flex; align-items:center; justify-content:center; gap:7px; width:100%;
+  padding:10px; border:1px dashed var(--border); border-radius:9px; font-size:13px;
+  color:var(--muted-foreground); }
+.co-au-add:hover{ border-color:var(--co-blue); color:var(--co-blue); }
+.co-au-add svg{ width:14px; height:14px; }
+.co-au-chip{ display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 7px 0 11px;
+  border-radius:999px; font-size:12.5px; background:color-mix(in oklab, var(--co-blue) 10%, transparent);
+  color:#11325E; }
+.co-au-chip button{ display:grid; place-items:center; color:inherit; opacity:.6; }
+.co-au-chip button:hover{ opacity:1; }
+.co-au-chip svg{ width:12px; height:12px; }
+.co-au-chips{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:9px; }
+.co-au-pick{ display:flex; flex-direction:column; gap:7px; }
+.co-au-pick-g{ font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--muted-foreground); margin:10px 0 2px; }
+.co-au-pick-i{ display:flex; align-items:flex-start; gap:10px; padding:11px 13px; text-align:left;
+  border:1px solid var(--border); border-radius:var(--radius-md); background:var(--card); }
+.co-au-pick-i:hover:not(:disabled){ border-color:color-mix(in oklab, var(--co-blue) 35%, var(--border)); }
+.co-au-pick-i:disabled{ opacity:.55; cursor:not-allowed; }
+.co-au-pick-n{ display:block; font-size:14px; font-weight:600; }
+.co-au-pick-d{ display:block; font-size:12.5px; color:var(--muted-foreground); margin-top:2px; line-height:1.5; }
+.co-au-when{ font-size:13.5px; color:var(--muted-foreground); }
+
 /* ══ Layout editor ═══════════════════════════════════════════════════
    Palette left, the record right. */
 .co-ed{ display:flex; gap:22px; align-items:flex-start; }
@@ -1335,6 +1380,7 @@ function systemFields(o){
   return rows;
 }
 const ICO = {
+  bolt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12z"/></svg>',
   plus:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
   back:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>',
   x:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>',
@@ -1814,6 +1860,7 @@ function ensureRecordTypes(){
     const live = new Set(allLayouts(o).map(L => L.id));
     Object.values(assignMap(o)).forEach(row =>
       Object.keys(row).forEach(k => { if(!live.has(row[k])) delete row[k]; }));
+    if(!o.automations) o.automations = seedAutomations(o.id);
     const def = defaultType(o);
     (o.rows || []).forEach(r => { if(!r.rt) r.rt = def.id; });
   });
@@ -3256,6 +3303,7 @@ function render(){
   const main = document.getElementById('main');
   main.innerHTML =
       route.view === 'layout'   ? viewLayout()
+    : route.view === 'automation' ? viewAutomation()
     : route.view === 'accounts' ? viewAccounts()
     : route.view === 'projects' ? viewProjects()
     : route.view === 'account'  ? viewPlace('ACCOUNT')
@@ -3793,6 +3841,682 @@ function rtSave(){
   save(); closeDrawer(); render();
 }
 
+/* The doc's U1, U3 and U7, built out of the pieces below so the tab
+   shows what an automation looks like rather than an empty table. */
+function seedAutomations(objId){
+  const mk = (name, description, trigger, actions) => ({
+    id:uid('au'), name, description, active:true, trigger,
+    blocks:[{id:uid('blk'), condition:null, actions:actions.map(a => Object.assign({id:uid('act')}, a))}],
+    createdBy:'Vivek S', updated:'24 Nov 2026'});
+  if(objId === 'so') return [
+    mk('Stamp the signed date', 'Fills Signed Date in when the order is signed.',
+       {type:'FIELD', field:'so_status', to:'Signed', from:''},
+       [{type:'UPDATE_THIS', sets:[{field:'so_signed', value:'', mode:'TODAY'}]}]),
+    mk('Tell delivery about the handoff', 'The delivery owner hears it in the app and by email.',
+       {type:'FIELD', field:'so_status', to:'Handed to Delivery', from:''},
+       [{type:'NOTIFY', to:['f:so_owner'], body:'{Order Number} was handed to delivery.'},
+        {type:'EMAIL',  to:['f:so_owner'], subject:'{Order Number} is ready for delivery',
+         body:'{Account} signed {Order Number} for {Total Contract Value}. Delivery starts now.'}]),
+  ];
+  if(objId === 'li') return [
+    mk('Flag the order when a line is cancelled', 'The order is marked for review, and the owner hears about it.',
+       {type:'FIELD', field:'li_status', to:'Cancelled', from:'Active'},
+       [{type:'UPDATE_LINKED', via:'li_so', sets:[{field:'so_exc', value:'Yes', mode:'VALUE'}]},
+        {type:'NOTIFY', to:['team:Finance team'], body:'A line on {Sales Order} was cancelled.'}]),
+  ];
+  return [];
+}
+
+/* ══ Automations ═════════════════════════════════════════════════════
+   The doc's approach in one line: reuse Rocketlane's engine rather than
+   grow a second one. So this is the engine's own grammar -- a trigger,
+   then action blocks, each block gated by conditions -- with custom
+   object records as a new trigger source and actions that reach the
+   record, the records it links to, and the people who need telling.
+
+   Everything the doc tags Later or Open is in the catalogue and
+   disabled, so the shape of the finished feature is visible at review
+   without pretending it is built. ────────────────────────────────── */
+
+const AUTO_TRIGGERS = {
+  CREATED: {label:'Record is created'},
+  UPDATED: {label:'Record is updated', note:'Any field.'},
+  FIELD:   {label:'A field is updated', note:'Narrow it to a value, or to a change between two values.'},
+  DELETED: {label:'Record is deleted'},
+  DATE:    {label:'A date on the record is reached', later:true,
+            note:'Rocketlane schedules automations today; relative to a record’s own date field is new.'},
+  MANUAL:  {label:'Someone presses a button on the layout', later:true,
+            note:'Arrives with custom buttons.'},
+};
+
+const AUTO_GROUPS = [
+  ['record',   'On custom object records'],
+  ['standard', 'On Rocketlane records'],
+  ['comms',    'Communication'],
+  ['other',    'Other systems and AI'],
+  ['logic',    'Logic'],
+];
+const AUTO_ACTIONS = {
+  UPDATE_THIS:    {g:'record', label:'Update this record',
+                   desc:'Set fields on the record that started the automation.'},
+  UPDATE_LINKED:  {g:'record', label:'Update a linked record',
+                   desc:'Set fields on a record this one looks up to, such as a line item’s sales order.'},
+  CREATE_RECORD:  {g:'record', label:'Create a record',
+                   desc:'Create a record of any custom object, with values from this one.'},
+  LINK_RECORDS:   {g:'record', label:'Link records',
+                   desc:'Add a link in a multi-select lookup.'},
+  UPDATE_CHILDREN:{g:'record', label:'Update child records', later:true,
+                   desc:'Set fields on every record that looks up to this one.'},
+  DELETE_RECORDS: {g:'record', label:'Delete records', later:true,
+                   desc:'Delete the records that match a filter.'},
+  UPDATE_PLACE:   {g:'standard', label:'Update a linked Rocketlane record',
+                   desc:'Set fields on the Account, Project, Budget, Phase or Task this record points at.'},
+  CREATE_BUDGET:  {g:'standard', label:'Create a budget', open:true,
+                   desc:'In the linked project, from the record’s total.'},
+  CREATE_BILLING: {g:'standard', label:'Create billing events', open:true,
+                   desc:'From the record, or from each of its children.'},
+  NOTIFY:         {g:'comms', label:'In-app notification',
+                   desc:'Tell the people on the record, or a team.'},
+  EMAIL:          {g:'comms', label:'Send email',
+                   desc:'To the people on the record, a team, or an address. Field values can be used in the text.'},
+  SLACK:          {g:'comms', label:'Slack or Teams message', later:true,
+                   desc:'Post to a channel.'},
+  WEBHOOK:        {g:'other', label:'Webhook', later:true,
+                   desc:'Send the record to another system.'},
+  CRM:            {g:'other', label:'Update CRM record', later:true,
+                   desc:'Write values back to Salesforce or HubSpot.'},
+  AI:             {g:'other', label:'Run a Nitro agent', later:true,
+                   desc:'Summarise the record, or suggest what to do next.'},
+  WAIT:           {g:'logic', label:'Wait', later:true,
+                   desc:'Run the rest later, if the condition still holds.'},
+  FOREACH:        {g:'logic', label:'For each child record', later:true,
+                   desc:'Run the actions once per child.'},
+};
+const actionMeta = t => AUTO_ACTIONS[t] || {label:t, desc:''};
+
+const allAutos = o => (o.automations || (o.automations = []));
+const blankBlock = () => ({id:uid('blk'), condition:null, actions:[]});
+const blankSet = () => ({field:'', value:'', mode:'VALUE'});
+
+/* The lookups an action can travel: one set points at other custom
+   objects, the other at the places Rocketlane already has. */
+const lookupsTo = (o, kind) => o.fields.filter(f =>
+  ['LOOKUP','MSLOOKUP'].includes(f.type) &&
+  (kind === 'PLACE' ? !!PLACE_FIELDS[f.settings.target] : !PLACE_FIELDS[f.settings.target]));
+function fieldsOfTarget(target){
+  if(PLACE_FIELDS[target]) return PLACE_FIELDS[target].map(f => ({id:f[0], label:f[0], type:f[1]}));
+  const t = obj(target);
+  return t ? t.fields.filter(f => !['FORMULA','ROLLUP','MIRROR'].includes(f.type)) : [];
+}
+const settableFields = o => o.fields.filter(f => !['FORMULA','ROLLUP','MIRROR','MSLOOKUP'].includes(f.type));
+
+function recipientOptions(o){
+  const out = o.fields.filter(f => f.type === 'USER').map(f => ({id:'f:' + f.id, label:f.label}));
+  if(lookupsTo(o, 'PLACE').some(f => f.settings.target === 'ACCOUNT'))
+    out.push({id:'role:acct', label:'Account owner'});
+  if(lookupsTo(o, 'PLACE').some(f => f.settings.target === 'PROJECT'))
+    out.push({id:'role:proj', label:'Project owner'});
+  ['Delivery team', 'Finance team', 'Deal desk'].forEach(t => out.push({id:'team:' + t, label:t}));
+  return out;
+}
+const recipientLabel = (o, id) => (recipientOptions(o).find(x => x.id === id) || {label:id}).label;
+
+/* Both lists read the same sentence, so the table says what the builder
+   says without anyone opening it. */
+function triggerText(o, a){
+  const t = a.trigger || {}, name = o.label.toLowerCase();
+  const f = o.fields.find(x => x.id === t.field);
+  switch(t.type){
+    case 'CREATED': return `A ${name} is created`;
+    case 'DELETED': return `A ${name} is deleted`;
+    case 'UPDATED': return `Any field on a ${name} is updated`;
+    case 'FIELD':
+      if(!f) return 'A field is updated';
+      if(t.from && t.to) return `${f.label} changes from ${t.from} to ${t.to}`;
+      if(t.to) return `${f.label} changes to ${t.to}`;
+      return `${f.label} is updated`;
+    default: return (AUTO_TRIGGERS[t.type] || {label:'Not set'}).label;
+  }
+}
+function actionText(o, act){
+  const m = actionMeta(act.type);
+  const names = ids => (ids || []).map(x => recipientLabel(o, x)).join(', ');
+  const sets = (a2, target) => (a2.sets || []).filter(x => x.field)
+    .map(x => (fieldsOfTarget(target).find(f => f.id === x.field) || {label:x.field}).label).join(', ');
+  switch(act.type){
+    case 'UPDATE_THIS':   return sets(act, o.id) ? `Set ${sets(act, o.id)}` : m.label;
+    case 'UPDATE_LINKED':
+    case 'UPDATE_PLACE': {
+      const via = o.fields.find(f => f.id === act.via);
+      if(!via) return m.label;
+      const t = targetLabel(via.settings.target);
+      return sets(act, via.settings.target) ? `Set ${sets(act, via.settings.target)} on the ${t}` : `Update the ${t}`;
+    }
+    case 'CREATE_RECORD': {
+      const t = obj(act.object);
+      return t ? `Create a ${t.label.toLowerCase()}` : m.label;
+    }
+    case 'LINK_RECORDS': {
+      const via = o.fields.find(f => f.id === act.via);
+      return via ? `Link the ${targetLabel(via.settings.target).toLowerCase()}` : m.label;
+    }
+    case 'NOTIFY': return names(act.to) ? `Notify ${names(act.to)}` : m.label;
+    case 'EMAIL':  return names(act.to) ? `Email ${names(act.to)}` : m.label;
+    default: return m.label;
+  }
+}
+const autoActions = a => (a.blocks || []).flatMap(b => b.actions || []);
+function actionSummary(o, a){
+  const acts = autoActions(a);
+  if(!acts.length) return '';
+  return acts.map(x => actionText(o, x)).join(', ');
+}
+
+/* ── Tab: automations ─────────────────────────────────────────────── */
+function tabAutomations(o){
+  const list = allAutos(o);
+  const on = list.filter(a => a.active).length;
+
+  const rows = list.length ? list.map(a => `
+    <tr class="is-clickable" onclick="go('automation','${o.id}','${a.id}')">
+      <td style="padding-left:20px">
+        <div class="co-fname">${esc(a.name)}</div>
+        ${a.description ? `<div style="font-size:12.5px;color:var(--muted-foreground)">${esc(a.description)}</div>` : ''}
+      </td>
+      <td style="color:var(--muted-foreground);white-space:normal;max-width:260px">${esc(triggerText(o, a))}</td>
+      <td style="color:var(--muted-foreground);white-space:normal;max-width:300px">${esc(truncate(actionSummary(o, a), 70)) || '<span style="opacity:.6">No actions yet</span>'}</td>
+      <td style="color:var(--muted-foreground)">${esc(a.updated || '')}</td>
+      <td><button class="sc-switch${a.active ? ' sc-switch--on' : ''}" role="switch" aria-checked="${!!a.active}"
+            onclick="event.stopPropagation();toggleAuto('${o.id}','${a.id}')"><span class="sc-switch-thumb"></span></button></td>
+      <td class="col-menu"><button class="co-menu-btn"
+        onclick="event.stopPropagation();autoMenu(event,'${o.id}','${a.id}')">${ICO.dots}</button></td>
+    </tr>`).join('')
+  : `<tr><td colspan="6" style="padding:22px 20px;color:var(--muted-foreground)">
+      No automations on ${esc(o.label)} yet. One runs when a ${esc(o.label.toLowerCase())} is created,
+      updated or deleted, and can set fields, make records, link them and tell people.</td></tr>`;
+
+  return `
+    <div class="co-actions">
+      <button class="rl-btn v-primary sz-lg" onclick="newAuto('${o.id}')">
+        <span class="rl-btn-label">New automation</span>${ICO.plus}</button>
+    </div>
+    <div class="co-card">
+      <div class="co-band"><span class="co-band-t">Automations</span>
+        <span class="co-band-n">${list.length ? `${on} of ${list.length} enabled` : '(0)'}</span></div>
+      <table class="co-table">
+        <thead><tr>
+          <th style="padding-left:20px">Automation</th><th>When</th><th>Then</th>
+          <th>Last updated</th><th style="width:84px">Enabled</th><th class="col-menu"></th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="co-note">
+      <span class="co-note-ico">${ICO.info}</span>
+      <div>These run on Rocketlane’s automation engine, as the system rather than as the person
+        who set the record off, and what they write still has to pass the object’s validation rules.
+        They are account-wide: custom object records are not part of a project template.</div>
+    </div>`;
+}
+
+function toggleAuto(objId, autoId){
+  const o = obj(objId), a = allAutos(o).find(x => x.id === autoId);
+  a.active = !a.active; a.updated = today();
+  save(); render();
+  toast(`${a.name} ${a.active ? 'enabled.' : 'disabled. It stays here, but stops running.'}`);
+}
+function autoMenu(ev, objId, autoId){
+  const o = obj(objId), a = allAutos(o).find(x => x.id === autoId);
+  showMenu(ev, [
+    {label:'Edit', fn:() => go('automation', objId, autoId)},
+    {label:'Duplicate', fn:() => {
+      const copy = JSON.parse(JSON.stringify(a));
+      copy.id = uid('au'); copy.name = a.name + ' copy'; copy.active = false; copy.updated = today();
+      (copy.blocks || []).forEach(b => { b.id = uid('blk'); });
+      allAutos(o).push(copy); o.updated = today(); save(); render();
+      toast(`${copy.name} created, disabled.`);
+    }},
+    '-',
+    {label:'Delete', danger:true, fn:() => {
+      o.automations = allAutos(o).filter(x => x.id !== autoId);
+      o.updated = today(); save(); render(); toast(`${a.name} deleted.`);
+    }},
+  ]);
+}
+function newAuto(objId){
+  const o = obj(objId);
+  const a = {id:uid('au'), name:`New automation`, description:'', active:false,
+             trigger:{type:'CREATED', field:'', from:'', to:''},
+             blocks:[blankBlock()], createdBy:'Vivek S', updated:today()};
+  allAutos(o).push(a);
+  o.updated = today(); save();
+  go('automation', objId, a.id);
+}
+
+/* ── The automation builder ───────────────────────────────────────
+   A page rather than a drawer: a trigger, its conditions and several
+   action blocks do not fit beside a form, and the thing being built
+   reads top to bottom. ──────────────────────────────────────────── */
+function autoOf(){
+  const o = obj(route.id);
+  if(!o) return {};
+  return {o, a:allAutos(o).find(x => x.id === route.tab)};
+}
+function viewAutomation(){
+  const {o, a} = autoOf();
+  if(!o){ route.view = 'list'; return viewList(); }
+  if(!a){ route.view = 'object'; route.tab = 'automations'; return viewObject(); }
+  const t = a.trigger;
+
+  const head = `
+    <div class="co-head">
+      <div class="co-crumb"><a onclick="go('list')">Custom objects</a><span>›</span>
+        <a onclick="go('object','${o.id}','automations')">${esc(o.label)}</a><span>›</span>
+        <span>${esc(a.name)}</span></div>
+      <div style="display:flex;align-items:flex-start;gap:14px">
+        <div style="flex:1;min-width:0">
+          <div class="co-title">${ICO.bolt} ${esc(a.name)}</div>
+          <div class="co-desc">${esc(triggerText(o, a))}${actionSummary(o, a) ? ', then ' + esc(actionSummary(o, a).toLowerCase()) : ''}.</div>
+        </div>
+        <div class="co-sw" style="margin:0;border:0;padding:0">
+          <button class="sc-switch${a.active ? ' sc-switch--on' : ''}" role="switch" aria-checked="${!!a.active}"
+            onclick="toggleAuto('${o.id}','${a.id}')"><span class="sc-switch-thumb"></span></button>
+          <div style="font-size:13px;color:var(--muted-foreground)">${a.active ? 'Enabled' : 'Disabled'}</div>
+        </div>
+      </div>
+    </div>`;
+
+  return head + `<div class="co-scroll"><div class="co-au">
+    <div class="co-au-step">
+      <div class="co-au-h"><span class="co-au-k">Name</span></div>
+      <div class="co-au-b">
+        <div class="co-f-row">
+          ${field('Automation name', true,
+            `<input class="co-input" value="${esc(a.name)}" placeholder="eg. Stamp the signed date"
+              oninput="auSet('name', this.value)">`)}
+          ${field('Description', false,
+            `<input class="co-input" value="${esc(a.description)}" placeholder="A note for admins"
+              oninput="auSet('description', this.value)">`)}
+        </div>
+      </div>
+    </div>
+
+    <div class="co-au-step">
+      <div class="co-au-h"><span class="co-au-k">When</span>
+        <span class="co-au-t">${esc(triggerText(o, a))}</span></div>
+      <div class="co-au-b">
+        <div class="co-f"><div class="rl-field">
+          <select class="co-input" onchange="auTrig('type', this.value)">
+            ${Object.entries(AUTO_TRIGGERS).map(([k, m]) => `
+              <option value="${k}" ${t.type === k ? 'selected' : ''} ${m.later ? 'disabled' : ''}>
+                ${esc(m.label)}${m.later ? ' (later)' : ''}</option>`).join('')}
+          </select>
+          ${AUTO_TRIGGERS[t.type] && AUTO_TRIGGERS[t.type].note
+            ? `<div class="rl-field-hint">${AUTO_TRIGGERS[t.type].note}</div>` : ''}
+        </div></div>
+
+        ${t.type === 'FIELD' ? `
+          <div class="co-f-row">
+            ${field('Which field', true,
+              `<select class="co-input" onchange="auTrig('field', this.value)">
+                <option value="">Choose a field…</option>
+                ${o.fields.map(f => `<option value="${f.id}" ${t.field === f.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
+              </select>`)}
+            ${(() => {
+              const f = o.fields.find(x => x.id === t.field);
+              const vals = f && f.type === 'SELECT' ? (f.settings.options || []).map(x => x.label) : null;
+              const box = (k, ph) => vals
+                ? `<select class="co-input" onchange="auTrig('${k}', this.value)">
+                     <option value="">${ph}</option>
+                     ${vals.map(v => `<option ${t[k] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+                   </select>`
+                : `<input class="co-input" value="${esc(t[k] || '')}" placeholder="${ph}" oninput="auTrig('${k}', this.value)">`;
+              return field('Changes to', false, box('to', 'Any value'),
+                'Leave it on any value to run on every change.');
+            })()}
+          </div>
+          ${/* Q2: a trigger may read the value a field is leaving, which
+                a validation rule cannot. It is optional, and off by
+                default, because most automations do not need it. */''}
+          ${t.to ? field('Changing from', false, (() => {
+              const f = o.fields.find(x => x.id === t.field);
+              const vals = f && f.type === 'SELECT' ? (f.settings.options || []).map(x => x.label) : null;
+              return vals
+                ? `<select class="co-input" style="max-width:300px" onchange="auTrig('from', this.value)">
+                     <option value="">Any value</option>
+                     ${vals.map(v => `<option ${t.from === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+                   </select>`
+                : `<input class="co-input" style="max-width:300px" value="${esc(t.from || '')}" placeholder="Any value"
+                     oninput="auTrig('from', this.value)">`;
+            })(), 'Only a trigger can read the value a field is leaving. A validation rule cannot.') : ''}
+        ` : ''}
+      </div>
+    </div>
+
+    ${(a.blocks || []).map((b, i) => auBlock(o, a, b, i)).join('')}
+
+    <button class="co-au-add" onclick="auAddBlock()">${ICO.plus} Add another block</button>
+
+    <div class="co-note">
+      <span class="co-note-ico">${ICO.info}</span>
+      <div>Blocks run in order, and a block with conditions is skipped when they do not hold.
+        An update made here can set another automation off; that chain stops at a fixed depth.</div>
+    </div>
+  </div></div>`;
+}
+
+function auBlock(o, a, b, i){
+  const many = (a.blocks || []).length > 1;
+  return `
+    <div class="co-au-step">
+      <div class="co-au-h"><span class="co-au-k">Then</span>
+        <span class="co-au-t">${(() => {
+          const txt = b.condition ? truncate(conditionText(o, b.condition), 60) : '';
+          const cond = b.condition ? (txt ? `only when ${esc(txt)}` : 'only when its conditions hold') : '';
+          return [many ? `Block ${i + 1}` : '', cond].filter(Boolean).join(' · ');
+        })()}</span>
+        ${b.condition
+          ? `<button class="co-icon-btn" title="Run this block every time" onclick="auBlockCond('${b.id}', false)">${ICO.filter}</button>`
+          : `<button class="rl-btn v-ghost sz-sm" onclick="auBlockCond('${b.id}', true)">
+               ${ICO.filter}<span class="rl-btn-label">Add conditions</span></button>`}
+        ${many ? `<button class="co-icon-btn" title="Remove this block" onclick="auDropBlock('${b.id}')">${ICO.trash}</button>` : ''}
+      </div>
+      <div class="co-au-b">
+        ${b.condition ? `
+          ${/* The condition builder talks to whichever root CB points at,
+               and a page can hold several. Pointing it at this block the
+               moment the pointer or the caret lands inside keeps one
+               builder serving them all. */''}
+          <div style="margin-bottom:14px" onmousedown="auCB('${b.id}')" onfocusin="auCB('${b.id}')">
+            ${conditionBuilder(o, b.condition, 'Run this block when')}
+          </div>` : ''}
+
+        ${(b.actions || []).map(act => auAction(o, b, act)).join('')}
+
+        <button class="co-au-add" onclick="auAddAction('${b.id}')">${ICO.plus} Add action</button>
+      </div>
+    </div>`;
+}
+
+function auAction(o, b, act){
+  const m = actionMeta(act.type);
+  return `
+    <div class="co-au-act">
+      <div class="co-au-act-h">
+        <span class="co-au-act-n">${esc(m.label)}</span>
+        <button class="co-icon-btn" title="Remove" onclick="auDropAction('${b.id}','${act.id}')">${ICO.x}</button>
+      </div>
+      <div class="co-au-act-b">${auActionBody(o, b, act)}</div>
+    </div>`;
+}
+
+function auActionBody(o, b, act){
+  const P = `'${b.id}','${act.id}'`;
+  switch(act.type){
+    case 'UPDATE_THIS':
+      return auSets(o, b, act, o.id);
+
+    case 'UPDATE_LINKED':
+    case 'UPDATE_PLACE': {
+      const kind = act.type === 'UPDATE_PLACE' ? 'PLACE' : 'OBJECT';
+      const opts = lookupsTo(o, kind);
+      if(!opts.length) return `<div class="co-rel-empty" style="padding:4px 0">
+        ${esc(o.label)} has no lookup to ${kind === 'PLACE' ? 'an account, project, budget, phase or task' : 'another custom object'} yet.
+        Add one on <button class="co-link" onclick="go('object','${o.id}','fields')">Fields</button>.</div>`;
+      const via = o.fields.find(f => f.id === act.via);
+      return `
+        <div class="co-f" style="margin-bottom:10px"><div class="rl-field">
+          <label class="rl-field-label">Which record</label>
+          <select class="co-input" onchange="auActSet(${P},'via', this.value)">
+            <option value="">Choose a lookup…</option>
+            ${opts.map(f => `<option value="${f.id}" ${act.via === f.id ? 'selected' : ''}>
+              ${esc(f.label)} (${esc(targetLabel(f.settings.target))})</option>`).join('')}
+          </select>
+        </div></div>
+        ${via ? auSets(o, b, act, via.settings.target) : ''}`;
+    }
+
+    case 'CREATE_RECORD': {
+      const targets = state.objects.filter(x => !isLinking(x));
+      const t = obj(act.object);
+      return `
+        <div class="co-f" style="margin-bottom:10px"><div class="rl-field">
+          <label class="rl-field-label">Which object</label>
+          <select class="co-input" onchange="auActSet(${P},'object', this.value)">
+            <option value="">Choose an object…</option>
+            ${targets.map(x => `<option value="${x.id}" ${act.object === x.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
+          </select>
+          <div class="rl-field-hint">Records on Rocketlane’s own objects are not created here. Projects come from the CRM integration.</div>
+        </div></div>
+        ${t ? auSets(o, b, act, t.id) : ''}`;
+    }
+
+    case 'LINK_RECORDS': {
+      const ms = o.fields.filter(f => f.type === 'MSLOOKUP');
+      if(!ms.length) return `<div class="co-rel-empty" style="padding:4px 0">
+        ${esc(o.label)} has no multi-select lookup yet.</div>`;
+      const via = o.fields.find(f => f.id === act.via);
+      const from = via ? o.fields.filter(f => f.type === 'LOOKUP' && f.settings.target === via.settings.target) : [];
+      return `
+        <div class="co-f" style="margin-bottom:10px"><div class="rl-field">
+          <label class="rl-field-label">Which link</label>
+          <select class="co-input" onchange="auActSet(${P},'via', this.value)">
+            <option value="">Choose a multi-select lookup…</option>
+            ${ms.map(f => `<option value="${f.id}" ${act.via === f.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
+          </select>
+        </div></div>
+        ${via ? (from.length ? `
+          <div class="co-f"><div class="rl-field">
+            <label class="rl-field-label">Link the ${esc(targetLabel(via.settings.target).toLowerCase())} found through</label>
+            <select class="co-input" onchange="auActSet(${P},'from', this.value)">
+              <option value="">Choose a lookup…</option>
+              ${from.map(f => `<option value="${f.id}" ${act.from === f.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
+            </select>
+          </div></div>`
+        : `<div class="co-rel-empty" style="padding:4px 0">Nothing on ${esc(o.label)} points at a single
+            ${esc(targetLabel(via.settings.target).toLowerCase())}, so there is no record to link yet.</div>`) : ''}`;
+    }
+
+    case 'NOTIFY':
+    case 'EMAIL': {
+      const opts = recipientOptions(o);
+      const to = act.to || [];
+      return `
+        <div class="co-f" style="margin-bottom:10px"><div class="rl-field">
+          <label class="rl-field-label">Who</label>
+          ${to.length ? `<div class="co-au-chips">${to.map(id => `
+            <span class="co-au-chip">${esc(recipientLabel(o, id))}
+              <button onclick="auTo(${P},'${id}')" aria-label="Remove">${ICO.x}</button></span>`).join('')}</div>` : ''}
+          <select class="co-input" style="max-width:320px" onchange="auTo(${P}, this.value)">
+            <option value="">Add someone…</option>
+            ${opts.filter(x => !to.includes(x.id)).map(x => `<option value="${x.id}">${esc(x.label)}</option>`).join('')}
+          </select>
+        </div></div>
+        ${act.type === 'EMAIL' ? `
+          ${field('Subject', false,
+            `<input class="co-input" value="${esc(act.subject || '')}" placeholder="eg. {Order Number} is ready for delivery"
+              oninput="auActSet(${P},'subject', this.value, true)">`)}
+          ${field('Message', false,
+            `<textarea class="co-input" rows="3" placeholder="Field values can be used, written as {Field}."
+              oninput="auActSet(${P},'body', this.value, true)">${esc(act.body || '')}</textarea>`)}
+        ` : field('Message', false,
+            `<input class="co-input" value="${esc(act.body || '')}" placeholder="eg. {Order Number} was handed to delivery"
+              oninput="auActSet(${P},'body', this.value, true)">`)}`;
+    }
+
+    default:
+      return `<div class="co-rel-empty" style="padding:4px 0">${esc(actionMeta(act.type).desc)}</div>`;
+  }
+}
+
+/* Field and value, over and over: every action that writes uses the
+   same two columns, so they are built once. */
+function auSets(o, b, act, target){
+  const fields = target === o.id ? settableFields(o) : fieldsOfTarget(target);
+  const rows = act.sets || (act.sets = [blankSet()]);
+  return `
+    <div class="rl-field">
+      <label class="rl-field-label">Set</label>
+      ${rows.map((r, i) => {
+        const f = fields.find(x => x.id === r.field);
+        return `<div class="co-au-set">
+          <select class="co-input co-au-set-f" onchange="auSetField('${b.id}','${act.id}',${i}, this.value)">
+            <option value="">Choose a field…</option>
+            ${fields.map(x => `<option value="${x.id}" ${r.field === x.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
+          </select>
+          <span style="color:var(--muted-foreground);font-size:13px">to</span>
+          ${auValue(o, b, act, i, r, f)}
+          <button class="co-icon-btn" title="Remove" onclick="auDropSet('${b.id}','${act.id}',${i})">${ICO.x}</button>
+        </div>`;
+      }).join('')}
+      <button class="rl-btn v-ghost sz-sm" onclick="auAddSet('${b.id}','${act.id}')">
+        ${ICO.plus}<span class="rl-btn-label">Set another field</span></button>
+      <div class="rl-field-hint" style="margin-top:7px">A value from the record that set this off is written as <span class="co-mono">{Field}</span>.</div>
+    </div>`;
+}
+function auValue(o, b, act, i, r, f){
+  const P = `'${b.id}','${act.id}',${i}`;
+  if(!f) return `<input class="co-input co-au-set-v" disabled placeholder="Choose a field first">`;
+  if(['DATE','DATETIME'].includes(f.type))
+    return `<select class="co-input co-au-set-v" onchange="auSetMode(${P}, this.value)">
+      <option value="TODAY" ${r.mode === 'TODAY' ? 'selected' : ''}>Today</option>
+      <option value="VALUE" ${r.mode !== 'TODAY' ? 'selected' : ''}>A date you pick</option>
+    </select>${r.mode !== 'TODAY' ? `<input class="co-input co-au-set-v" type="date" value="${esc(r.value)}"
+      oninput="auSetValue(${P}, this.value)">` : ''}`;
+  if(f.type === 'CHECKBOX')
+    return `<select class="co-input co-au-set-v" onchange="auSetValue(${P}, this.value)">
+      <option value="Yes" ${r.value === 'Yes' ? 'selected' : ''}>Ticked</option>
+      <option value="No" ${r.value !== 'Yes' ? 'selected' : ''}>Not ticked</option>
+    </select>`;
+  if(f.type === 'SELECT' && f.settings && f.settings.options)
+    return `<select class="co-input co-au-set-v" onchange="auSetValue(${P}, this.value)">
+      <option value="">Choose a value…</option>
+      ${f.settings.options.map(x => `<option ${r.value === x.label ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
+    </select>`;
+  if(f.type === 'USER')
+    return `<select class="co-input co-au-set-v" onchange="auSetValue(${P}, this.value)">
+      <option value="">Choose a user…</option>
+      ${PEOPLE.map(x => `<option ${r.value === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
+    </select>`;
+  return `<input class="co-input co-au-set-v" value="${esc(r.value)}" placeholder="A value, or {Field}"
+    oninput="auSetValue(${P}, this.value)">`;
+}
+
+/* ── Editing ──────────────────────────────────────────────────────
+   Typing saves without redrawing, so the caret stays where it is;
+   anything that changes the shape of the page redraws. */
+function auStamp(){ const {o, a} = autoOf(); a.updated = today(); o.updated = today(); }
+function auSave(quiet){ auStamp(); save(); if(!quiet) render(); }
+function auSet(k, v){ autoOf().a[k] = v; auSave(true); }
+function auTrig(k, v){
+  const {a} = autoOf();
+  a.trigger[k] = v;
+  if(k === 'type' && v !== 'FIELD'){ a.trigger.field = ''; a.trigger.to = ''; a.trigger.from = ''; }
+  if(k === 'field'){ a.trigger.to = ''; a.trigger.from = ''; }
+  if(k === 'to' && !v) a.trigger.from = '';
+  auSave();
+}
+function auBlocks(){ const {a} = autoOf(); return a.blocks || (a.blocks = []); }
+const auBlockOf = id => auBlocks().find(x => x.id === id);
+function auAddBlock(){ auBlocks().push(blankBlock()); auSave(); }
+function auDropBlock(id){ const {a} = autoOf(); a.blocks = auBlocks().filter(x => x.id !== id); auSave(); }
+function auBlockCond(id, on){
+  const b = auBlockOf(id);
+  b.condition = on ? {mode:'BUILDER', match:'ALL', rows:[blankRow()], formula:''} : null;
+  auSave();
+}
+/* Several condition builders, one CB: whichever block the pointer or
+   the caret is in owns it. */
+function auCB(id){
+  CB = {root:() => auBlockOf(id).condition, render:() => auSave()};
+}
+function auDropAction(blockId, actId){
+  const b = auBlockOf(blockId);
+  b.actions = (b.actions || []).filter(x => x.id !== actId);
+  auSave();
+}
+function auActSet(blockId, actId, k, v, quiet){
+  const act = auBlockOf(blockId).actions.find(x => x.id === actId);
+  act[k] = v;
+  if(k === 'via' || k === 'object') act.sets = [blankSet()];
+  auSave(quiet);
+}
+function auTo(blockId, actId, id){
+  if(!id) return;
+  const act = auBlockOf(blockId).actions.find(x => x.id === actId);
+  const to = act.to || (act.to = []);
+  const i = to.indexOf(id);
+  if(i >= 0) to.splice(i, 1); else to.push(id);
+  auSave();
+}
+const auSetsOf = (blockId, actId) => {
+  const act = auBlockOf(blockId).actions.find(x => x.id === actId);
+  return act.sets || (act.sets = [blankSet()]);
+};
+function auAddSet(blockId, actId){ auSetsOf(blockId, actId).push(blankSet()); auSave(); }
+function auDropSet(blockId, actId, i){
+  const rows = auSetsOf(blockId, actId);
+  rows.splice(i, 1);
+  if(!rows.length) rows.push(blankSet());
+  auSave();
+}
+function auSetField(blockId, actId, i, v){
+  const r = auSetsOf(blockId, actId)[i];
+  r.field = v; r.value = ''; r.mode = 'VALUE';
+  auSave();
+}
+function auSetValue(blockId, actId, i, v){ auSetsOf(blockId, actId)[i].value = v; auSave(true); }
+function auSetMode(blockId, actId, i, v){
+  const r = auSetsOf(blockId, actId)[i];
+  r.mode = v; if(v === 'TODAY') r.value = '';
+  auSave();
+}
+
+/* The action catalogue, as the doc lists it: everything is here, and
+   what is not in release 1 says so rather than being left out. */
+let auPick0 = null;
+function auAddAction(blockId){ auPick0 = blockId; auPickRender(); }
+function auPickRender(){
+  const {o} = autoOf();
+  document.getElementById('dialog-host').innerHTML = `
+    <div class="sc-dialog-overlay" onclick="if(event.target===this){auPick0=null;closeDialog();}">
+      <div class="sc-dialog co-add" role="dialog" aria-modal="true">
+        <div class="co-pick-head">
+          <div class="sc-dialog-title">Add an action</div>
+          <button class="rl-drawer-close" onclick="auPick0=null;closeDialog()" aria-label="Close">${ICO.x}</button>
+        </div>
+        <div class="co-add-body">
+          <div class="co-au-pick">
+            ${AUTO_GROUPS.map(([g, title]) => `
+              <div class="co-au-pick-g">${title}</div>
+              ${Object.entries(AUTO_ACTIONS).filter(([, m]) => m.g === g).map(([k, m]) => `
+                <button class="co-au-pick-i" ${m.later || m.open ? 'disabled' : ''}
+                  title="${m.later ? 'Not in release 1' : m.open ? 'Still being decided' : ''}"
+                  onclick="auPick('${k}')">
+                  <span><span class="co-au-pick-n">${esc(m.label)}
+                    ${m.later ? tag('Later', '', 'sm') : m.open ? tag('Still to decide', '', 'sm') : ''}</span>
+                    <span class="co-au-pick-d">${esc(m.desc || '')}</span></span>
+                </button>`).join('')}
+            `).join('')}
+          </div>
+        </div>
+        <div class="co-pick-foot">
+          <span class="co-pick-sel"></span>
+          <button class="rl-btn v-outline sz-md" onclick="auPick0=null;closeDialog()"><span class="rl-btn-label">Cancel</span></button>
+        </div>
+      </div>
+    </div>`;
+}
+function auPick(type){
+  const b = auBlockOf(auPick0);
+  const act = {id:uid('act'), type};
+  if(['UPDATE_THIS','UPDATE_LINKED','UPDATE_PLACE','CREATE_RECORD'].includes(type)) act.sets = [blankSet()];
+  if(['NOTIFY','EMAIL'].includes(type)) act.to = [];
+  (b.actions || (b.actions = [])).push(act);
+  auPick0 = null; closeDialog();
+  auSave();
+}
+
 /* ── The layout ────────────────────────────────────────────────────
    Two panes, because a layout is two questions at once: what is not
    placed yet, and what the screen looks like.
@@ -4134,12 +4858,11 @@ function viewObject(){
     ['rules','Validation rules'],
     ['types','Record types'],
     ['layouts','Page layouts'],
+    ['automations','Automations'],
     ['access','Access'],
     ['details','Details'],
   ];
-  /* Page layouts is not a tab of its own: a layout belongs to its
-     record type, and the doc has no step that links the two. */
-  const later = ['Automations'];
+  const later = [];
 
   const head = `
     <div class="co-head">
@@ -4160,6 +4883,7 @@ function viewObject(){
              : route.tab === 'types'   ? viewTypes(o)
              : route.tab === 'details' ? tabDetails(o)
              : route.tab === 'rules'   ? tabRules(o)
+             : route.tab === 'automations' ? tabAutomations(o)
              : route.tab === 'access'  ? tabAccess(o)
              : tabFields(o);
   return head + `<div class="co-scroll">${body}</div>`;
