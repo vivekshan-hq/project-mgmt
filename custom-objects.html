@@ -1016,7 +1016,7 @@ function seed(){
          settings:{child:'li', childLookup:'li_so', fn:'SUM', aggField:'li_net',
            filterField:'li_status', filterOp:'neq', filterValue:'Cancelled'}},
         {id:'so_count', label:'Line Item Count', type:'ROLLUP',
-         description:'Used by the handoff rule — an order cannot be handed over with no lines.',
+         description:'Used by the handoff rule. An order cannot be handed over with no lines.',
          help:'', showInReports:true,
          settings:{child:'li', childLookup:'li_so', fn:'COUNT', aggField:'', filterField:'', filterOp:'eq', filterValue:''}},
       ],
@@ -1668,11 +1668,11 @@ const PLACE_FIELDS = {
    matters here is the parent, not the detail. */
 const PLACE_PARENT = {BUDGET:'PROJECT', TASK:'PROJECT', PHASE:'PROJECT'};
 const BUDGET_ROWS = PROJECT_ROWS.flatMap(x =>
-  ['Implementation', 'Change requests'].map(k => ({name:`${x.name} — ${k}`, project:x.name, kind:k})));
+  ['Implementation', 'Change requests'].map(k => ({name:`${k} (${x.name})`, project:x.name, kind:k})));
 const TASK_ROWS = PROJECT_ROWS.flatMap(x =>
   ['Kickoff workshop', 'Data migration', 'UAT sign-off'].map(k => ({name:`${k} (${x.name})`, project:x.name})));
 const PHASE_ROWS = PROJECT_ROWS.flatMap(x =>
-  ['Discovery', 'Build', 'Hypercare'].map(k => ({name:`${k} — ${x.name}`, project:x.name})));
+  ['Discovery', 'Build', 'Hypercare'].map(k => ({name:`${k} (${x.name})`, project:x.name})));
 
 const placeField = (target, label) => (PLACE_FIELDS[target] || []).find(f => f[0] === label);
 const placeSource = target => ({ACCOUNT:ACCOUNT_ROWS, PROJECT:PROJECT_ROWS,
@@ -2682,7 +2682,7 @@ function confirmDeleteRecord(objId, recId){
   if(plan.blocked.length){
     dialog({title:`${esc(rec.name)} cannot be deleted`,
       body:`${plan.blocked.map(bl =>
-        `${nameSome(bl.rows, 3)} &mdash; ${esc(plural(bl.obj, bl.rows.length))} &mdash; point at it through
+        `${esc(plural(bl.obj, bl.rows.length))} ${nameSome(bl.rows, 3)} point at it through
          <b>${esc(bl.field.label)}</b>, and that lookup blocks the delete.`).join('<br><br>')}
         <br><br>Remove them first, or change the lookup&rsquo;s delete behaviour.`,
       blocked:true});
@@ -3302,7 +3302,7 @@ function viewList(){
     return head + `<div class="co-scroll">
       <div class="co-empty">
         <div class="co-empty-t">No custom objects yet</div>
-        <div class="co-empty-d">For things Rocketlane has no place for — a sales order, a change request, a product catalogue.</div>
+        <div class="co-empty-d">For things Rocketlane has no place for: a sales order, a change request, a product catalogue.</div>
         <button class="rl-btn v-primary sz-md" onclick="openObjectDrawer()"><span class="rl-btn-label">New object</span>${ICO.plus}</button>
       </div>
     </div>`;
@@ -3483,7 +3483,7 @@ function viewAssign(o){
     <div class="co-card" style="margin-top:16px">
       <div class="co-band"><span class="co-band-t">Project permission sets</span></div>
       <div class="co-band-d">No layouts here. Someone can hold several project permission sets on one
-        record, and two screens cannot be combined &mdash; so a project set uses the layout of the
+        record, and two screens cannot be combined, so a project set uses the layout of the
         person's account permission set.</div>
       <table class="co-table"><tbody>
         ${projectSets.map(ps => `<tr>
@@ -3524,10 +3524,10 @@ function layoutMenu(ev, objId, layId){
      fn:() => { o.defaultLayoutId = layId; save(); render(); toast(`${L.name} is the default layout.`); }},
     '-',
     {label:(() => {
-       if(o.defaultLayoutId === layId) return 'Delete \u2014 this is the default layout';
+       if(o.defaultLayoutId === layId) return 'Delete (this is the default layout)';
        const n = assignCount(o, layId);
-       if(users.length) return `Delete \u2014 ${users.length} record type${users.length === 1 ? '' : 's'} use it`;
-       if(n) return `Delete \u2014 ${n} permission set${n === 1 ? '' : 's'} use it`;
+       if(users.length) return `Delete (${users.length} record type${users.length === 1 ? '' : 's'} use it)`;
+       if(n) return `Delete (${n} permission set${n === 1 ? '' : 's'} use it)`;
        return 'Delete layout';
      })(),
      danger:true,
@@ -3624,7 +3624,7 @@ function viewTypes(o){
     <div class="co-empty">
       <div class="co-empty-t">No record types yet</div>
       <div class="co-empty-d">${esc(o.plural)} are all one kind today. Add a record type when they come
-        in kinds that need different picklist values or a different screen &mdash; an enterprise order
+        in kinds that need different picklist values or a different screen: an enterprise order
         and an SMB order, say. Each one points at a
         <a onclick="go('object','${o.id}','layouts')" style="color:var(--co-blue);cursor:pointer">page layout</a>
         you have already made.</div>
@@ -3680,7 +3680,7 @@ function typeMenu(ev, objId, rtId){
      disabled:o.defaultRT === rtId,
      fn:() => { o.defaultRT = rtId; save(); render(); toast(`${rt.name} is the default record type.`); }},
     '-',
-    {label:n ? `Delete \u2014 ${n} record${n === 1 ? '' : 's'} use it` : 'Delete record type',
+    {label:n ? `Delete (${n} record${n === 1 ? '' : 's'} use it)` : 'Delete record type',
      danger:true, disabled:!!n,
      title:n ? 'Move those records to another type first.' : '',
      fn:() => { o.recordTypes = allTypes(o).filter(x => x.id !== rtId);
@@ -3736,7 +3736,7 @@ function rtRender(){
         (() => {
           const shared = shownTypes(o).filter(x => x.layoutId === d.layoutId && x.id !== rt.rtId);
           return `The screen this kind opens on, unless a permission set is given another.
-            ${shared.length ? `Shared with ${shared.map(x => esc(x.name)).join(' and ')} \u2014 editing it changes theirs too.` : ''}`;
+            ${shared.length ? `Shared with ${shared.map(x => esc(x.name)).join(' and ')}, so editing it changes theirs too.` : ''}`;
         })())}
 
 
@@ -3833,7 +3833,7 @@ function viewLayout(){
           <select class="co-input" onchange="layTarget = this.value; render()">
             ${L.sections.map(sec => `<option value="${sec.id}" ${layTarget === sec.id ? 'selected' : ''}>${esc(sec.title)}</option>`).join('')}
           </select>
-        </div>` : '<div class="co-pal-wait">Add a section first — fields live inside one.</div>'}
+        </div>` : '<div class="co-pal-wait">Add a section first. Fields live inside one.</div>'}
         ${spare.length > 6 ? `<div class="co-pick-search co-pal-q">${ICO.search}
           <input class="co-input" placeholder="Search fields" value="${esc(layQ)}"
             oninput="setLayQ(this.value)"></div>` : ''}
@@ -3883,7 +3883,7 @@ function viewLayout(){
               oninput="laySet('${o.id}','${L.id}','${sec.id}','title', this.value)">
             <div class="co-sec-tools" onclick="event.stopPropagation()">
               <button class="co-icon-btn" onclick="layDropSection('${o.id}','${L.id}','${sec.id}')"
-                title="Remove section — its fields go back to the palette">${ICO.trash}</button>
+                title="Remove section. Its fields go back to the palette">${ICO.trash}</button>
             </div>
           </div>
           ${sec.fields.length ? `
@@ -3902,7 +3902,7 @@ function viewLayout(){
                   </div>
                   <div class="co-tile-f">
                     ${f.required
-                      ? `<span class="co-pill is-fixed" title="Required on the field itself — applies on import and the API too">Always required</span>`
+                      ? `<span class="co-pill is-fixed" title="Required on the field itself, so it applies on import and the API too">Always required</span>`
                       : `<button class="co-pill${ref.required ? ' on' : ''}"
                           onclick="layFlag('${o.id}','${L.id}','${sec.id}','${ref.id}','required')"
                           title="Must have a value when saved from this screen">Required here</button>`}
@@ -4309,7 +4309,7 @@ function tabAccess(o){
   };
   const groupRow = (label, note) =>
     `<tr class="co-grouprow"><td colspan="5" style="padding-left:20px">${label}
-      <span style="font-weight:400;color:var(--muted-foreground)"> — ${note}</span></td></tr>`;
+      <span style="font-weight:400;color:var(--muted-foreground)"> (${note})</span></td></tr>`;
   const objectRows =
     groupRow('Account permission sets', 'apply across every project')
     + sets.filter(isAccount).map(setRow).join('')
@@ -4361,7 +4361,7 @@ function tabAccess(o){
 
     <div class="co-note">
       <span class="co-note-ico">${ICO.info}</span>
-      <div>Set in <a onclick="go('perms')" style="color:var(--co-blue);cursor:pointer">Permissions</a> — a row here opens
+      <div>Set in <a onclick="go('perms')" style="color:var(--co-blue);cursor:pointer">Permissions</a>. A row here opens
       the set that owns it. A person's access is their account set unioned with every project set that applies.</div>
     </div>`;
 }
@@ -5089,7 +5089,7 @@ function tabRules(o){
     </div>
     <div class="co-note">
       <span class="co-note-ico">${ICO.info}</span>
-      <div>Rules run on every path a record is written — the form, import, the API and sync.
+      <div>Rules run on every path a record is written: the form, import, the API and sync.
       A bulk import saves the rows that pass and reports the rest.</div>
     </div>`;
 }
@@ -5175,7 +5175,7 @@ function vrRender(){
           ${conditionBuilder(o, d.condition)}
           ${fErr('condition', vr.err)}
           <div class="rl-field-hint" style="margin-top:10px">The rule runs on save. When this is true the save is
-            stopped and your message is shown — so it describes the records you want to reject.
+            stopped and your message is shown, so it describes the records you want to reject.
             <button class="co-link" onclick="vrSetMode('FORMULA')">Write it as a formula instead</button></div>`}
       </div>
 
@@ -5364,7 +5364,7 @@ function odRender(){
           ${d.recordNameType === 'AUTONUMBER' ? odAutoSettings(d, editing) : ''}
         ` : `
           <div class="co-rtsel">
-            ${[['TEXT','Typed in','Someone names each record \u2014 \u201cAcme renewal\u201d. Up to 80 characters.'],
+            ${[['TEXT','Typed in','Someone names each record, such as \u201cAcme renewal\u201d. Up to 80 characters.'],
                ['AUTONUMBER','Numbered automatically','Rocketlane numbers each record as it is created.']
               ].map(([k, n, desc]) => {
               const on = d.recordNameType === k;
@@ -5542,7 +5542,7 @@ function fdLookupSettings(o, d){
           <option value="ACCOUNT" ${s.target==='ACCOUNT'?'selected':''}>Account</option>
           <option value="PROJECT" ${s.target==='PROJECT'?'selected':''}>Project</option>
         </optgroup>
-        <optgroup label="Still to decide — not in this release">
+        <optgroup label="Still to decide (not in this release)">
           <option disabled>Budget</option><option disabled>Task</option>
           <option disabled>Phase</option><option disabled>${esc(o.label)} (itself)</option>
         </optgroup>
@@ -6067,7 +6067,7 @@ function exprHelper(targetId, objId, opts){
     </div>
     <div class="co-tokhelp" id="${targetId}-help">
       <span style="color:var(--muted-foreground)">Type <span class="co-mono">{</span> for a field or start typing a
-      function — <span class="co-mono">Tab</span> takes the top match, and moves to the next
+      function. <span class="co-mono">Tab</span> takes the top match, and moves to the next
       <span class="co-mono">{}</span> in a pattern.</span>
     </div>
   </div>`;
@@ -6106,7 +6106,7 @@ function fdFormulaSettings(o, d){
         onChange: v => { fd.d.settings.expr = v; },
       })}
       <div class="rl-field-hint">Click to insert at the cursor. Fields are wrapped in braces, and a field on a
-        linked record is written as <span class="co-mono">{Lookup.Field}</span> — one hop.</div>
+        linked record is written as <span class="co-mono">{Lookup.Field}</span>, one hop.</div>
     </div></div>`;
 }
 
@@ -6160,7 +6160,7 @@ function tokenHelpHTML(text){
   const h = tokenHelp(text);
   if(!h) return '<span style="color:var(--muted-foreground)">Hover a token to see what it does.</span>';
   return `<span class="co-mono" style="color:var(--foreground)">${esc(h.sig)}</span>
-    <span style="color:var(--muted-foreground)"> — ${esc(h.desc)}</span>
+    <span style="color:var(--muted-foreground)">&nbsp;&nbsp;${esc(h.desc)}</span>
     ${h.eg ? `<div class="co-mono" style="margin-top:3px;color:var(--muted-foreground)">${esc(h.eg)}</div>` : ''}`;
 }
 function showTokenHelp(i){
@@ -6323,11 +6323,11 @@ function fdRollupSettings(o, d){
       <div class="co-f-row">
         ${field('Function', true, `<select class="co-input" onchange="fd.d.settings.fn = this.value; fdRender()">
           ${['COUNT','SUM','MIN','MAX'].map(fn => `<option value="${fn}" ${s.fn===fn?'selected':''}>${fn}</option>`).join('')}
-          <option disabled>AVERAGE — still to decide</option>
+          <option disabled>AVERAGE (still to decide)</option>
         </select>`)}
         ${field(s.fn === 'COUNT' ? 'Field' : 'Field to aggregate', s.fn !== 'COUNT',
           s.fn === 'COUNT'
-            ? `<input class="co-input" value="Not needed — COUNT counts records" disabled>`
+            ? `<input class="co-input" value="Not needed. COUNT counts records" disabled>`
             : `<select class="co-input" onchange="fd.d.settings.aggField = this.value">
                  <option value="">Select a field…</option>
                  ${aggCandidates.map(f => `<option value="${f.id}" ${s.aggField===f.id?'selected':''}>${esc(f.label)}</option>`).join('')}
@@ -6339,7 +6339,7 @@ function fdRollupSettings(o, d){
         <label class="rl-field-label">Condition <span style="font-weight:400;text-transform:none">(optional)</span></label>
         <div style="display:flex;gap:8px">
           <select class="co-input" style="flex:1.2" onchange="fd.d.settings.filterField = this.value; fd.d.settings.filterValue=''; fdRender()">
-            <option value="">No filter — include every child</option>
+            <option value="">No filter (include every child)</option>
             ${filterCandidates.map(f => `<option value="${f.id}" ${s.filterField===f.id?'selected':''}>${esc(f.label)}</option>`).join('')}
           </select>
           ${s.filterField ? `
@@ -6384,9 +6384,9 @@ const canBeDisplay = f => !['MULTILINE','MSLOOKUP','RICHTEXT','FILE'].includes(f
    object depends on a second mechanism. */
 const ANCHORS = {
   ACCOUNT:{label:'Account',
-    desc:'Sits between the account and its projects \u2014 a sales order, a contract.'},
+    desc:'Sits between the account and its projects. Sales orders, contracts.'},
   PROJECT:{label:'Project',
-    desc:'Sits inside one project \u2014 a change request, a risk.'},
+    desc:'Sits inside one project. Change requests, risks.'},
 };
 /* On an object that exists the anchor is read back off its fields, so
    the two can never disagree. */
@@ -6458,7 +6458,7 @@ function odSave(){
     if(!/\{0+\}/.test(d.autoFormat||'')) od.err.autoFormat = 'Include a number token, for example {000000}.';
     const o = od.id ? obj(od.id) : null;
     if(o && o.recordNameType === 'AUTONUMBER' && d.autoStart < o.autoStart)
-      od.err.autoStart = `Cannot go below ${o.autoStart} — numbers already issued would repeat.`;
+      od.err.autoStart = `Cannot go below ${o.autoStart}. Numbers already issued would repeat.`;
   }
   if(Object.keys(od.err).length){ odRender(); return; }
 
@@ -6495,7 +6495,7 @@ function odSave(){
     state.objects.push(o);
     seedObjectPermissions(o.id);
     save(); closeDrawer(); go('object', o.id, 'fields');
-    toast(`${label} created under ${targetLabel(anchor)}, with a required ${targetLabel(anchor)} lookup — add your own fields next.`);
+    toast(`${label} created under ${targetLabel(anchor)}, with a required ${targetLabel(anchor)} lookup. Add your own fields next.`);
   }
 }
 
@@ -7164,7 +7164,7 @@ function objectMenu(ev, id){
     {label:'Add field', fn:()=>{ go('object', id, 'fields'); openFieldDrawer(id); }},
     {label:'Edit object', fn:()=>openObjectDrawer(id)},
     '-',
-    {label: blockers.length ? `Delete — blocked by ${blockers.length} lookup${blockers.length>1?'s':''}` : 'Delete object',
+    {label: blockers.length ? `Delete (blocked by ${blockers.length} lookup${blockers.length>1?'s':''})` : 'Delete object',
      danger:true, disabled:!!blockers.length,
      title: blockers.length ? blockers.map(b => `${b.obj.label}.${b.field.label}`).join(', ') : '',
      fn:()=>confirmDeleteObject(id)},
