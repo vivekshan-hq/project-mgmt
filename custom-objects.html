@@ -5364,7 +5364,7 @@ function odRender(){
           ${d.recordNameType === 'AUTONUMBER' ? odAutoSettings(d, editing) : ''}
         ` : `
           <div class="co-rtsel">
-            ${[['TEXT','Text','Someone names each record, such as \u201cAcme renewal\u201d. Up to 80 characters.'],
+            ${[['TEXT','Text','Typed in when the record is created. Up to 80 characters.'],
                ['AUTONUMBER','Auto Number','Rocketlane numbers each record as it is created.']
               ].map(([k, n, desc]) => {
               const on = d.recordNameType === k;
