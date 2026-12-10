@@ -5293,7 +5293,7 @@ function openObjectDrawer(id){
         reports:o.reports !== false, fieldHistory:o.fieldHistory, search:o.search !== false,
       }))
       : {label:'', plural:'', description:'', recordNameLabel:'',
-         recordNameType:'TEXT', autoFormat:'', autoStart:1,
+         recordNameType:'TEXT', autoFormat:'', autoStart:1, anchor:'ACCOUNT',
          reports:true, fieldHistory:true, search:true},
   };
   odRender();
@@ -5312,6 +5312,33 @@ function odRender(){
       ${field('Label', true,
         `<input class="co-input" id="od-label" value="${esc(d.label)}" placeholder="Enter label" oninput="odSet('label', this.value)">`,
         'Must be unique across all objects.', fErr('label', od.err))}
+
+      ${(() => {
+        if(editing){
+          const af = anchorField(o);
+          return `<div class="co-f"><div class="rl-field">
+            <label class="rl-field-label">Anchored to</label>
+            <div class="co-prev"><span class="co-prev-val">${af ? esc(targetLabel(af.settings.target)) : 'Neither'}</span>
+              <span>${af
+                ? `Through the <b>${esc(af.label)}</b> lookup, on Fields.`
+                : 'No account or project lookup on this object.'}</span></div>
+          </div></div>`;
+        }
+        return `<div class="co-f"><div class="rl-field">
+          <label class="rl-field-label">Anchored to <span class="rl-field-required">*</span></label>
+          <div class="co-rtsel">
+            ${Object.entries(ANCHORS).map(([k, a]) => `
+              <button class="co-rtsel-i${d.anchor === k ? ' on' : ''}" type="button" onclick="odSetAnchor('${k}')">
+                <span class="co-radio${d.anchor === k ? ' on' : ''}"></span>
+                <span><span class="co-rtsel-n">${esc(a.label)}</span>
+                  <span class="co-rtsel-d">${a.desc}</span></span>
+              </button>`).join('')}
+          </div>
+          <div class="rl-field-hint">${d.anchor === 'NONE'
+            ? 'No parent lookup is made. Add relationships from Fields whenever you need them.'
+            : `Makes a required <b>${esc(ANCHORS[d.anchor].label)}</b> lookup on the object, which you can rename or retarget on Fields.`}</div>
+        </div></div>`;
+      })()}
 
       ${field('Description', false,
         `<textarea class="co-input" rows="2" placeholder="Enter description" oninput="odSet('description', this.value)">${esc(d.description)}</textarea>`)}
@@ -6350,6 +6377,28 @@ const DISPLAY_MAX = 3;
 const displayFields = o => (o.fields || []).filter(f => f.display).slice(0, DISPLAY_MAX);
 const canBeDisplay = f => !['MULTILINE','MSLOOKUP','RICHTEXT','FILE'].includes(f.type);
 
+/* An object sits under an account, under a project, or under neither.
+   The old "level" said this and then made a parent lookup the admin
+   could not see, which is why it came out. The anchor says the same
+   thing and makes the ordinary lookup field: it appears on Fields, it
+   can be renamed, retargeted or deleted there, and nothing about the
+   object depends on a second mechanism. */
+const ANCHORS = {
+  ACCOUNT:{label:'Account',
+    desc:'Outlives any one project \u2014 orders, contracts, assets.'},
+  PROJECT:{label:'Project',
+    desc:'Belongs to one project and ends with it \u2014 change requests, risks.'},
+  NONE:{label:'Neither',
+    desc:'A reference list the whole workspace shares, such as a product catalogue.'},
+};
+/* On an object that exists the anchor is read back off its fields, so
+   the two can never disagree. */
+function anchorField(o){
+  const ok = f => f.type === 'LOOKUP' && ['ACCOUNT','PROJECT'].includes(f.settings.target);
+  return (o.fields || []).find(f => ok(f) && f.required) || (o.fields || []).find(ok) || null;
+}
+function odSetAnchor(k){ od.d.anchor = k; odRender(); }
+
 function odSet(k, v){
   od.d[k] = v;
   delete od.err[k];
@@ -6413,10 +6462,20 @@ function odSave(){
       autoNext:d.autoStart, reports:d.reports, fieldHistory:d.fieldHistory, search:d.search,
       updated:'Just now', fields:[], rules:[],
     };
+    const anchor = d.anchor === 'PROJECT' || d.anchor === 'ACCOUNT' ? d.anchor : '';
+    if(anchor){
+      o.fields.push({id:uid('f'), label:targetLabel(anchor), type:'LOOKUP',
+        description:`The ${targetLabel(anchor).toLowerCase()} this ${label.toLowerCase()} belongs to.`,
+        help:'', required:true, showInReports:true, display:true,
+        settings:{target:anchor, relatedListLabel:relatedListName(anchor, o), onDelete:'BLOCK',
+          pickerFields:targetFieldLabels(anchor).slice(0, 2), mappings:[]}});
+    }
     state.objects.push(o);
     seedObjectPermissions(o.id);
     save(); closeDrawer(); go('object', o.id, 'fields');
-    toast(`${label} created. Record Name, parent and system fields are in place — add your own fields next.`);
+    toast(anchor
+      ? `${label} created under ${targetLabel(anchor)}, with a required ${targetLabel(anchor)} lookup — add your own fields next.`
+      : `${label} created. Record Name and the system fields are in place — add your own fields next.`);
   }
 }
 
