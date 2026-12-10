@@ -3284,6 +3284,12 @@ function go(view, id, tab){
 const inObjects = () => route.view === 'objects' || route.view === 'record';
 const inPlaces = () => ['accounts','account','projects','project'].includes(route.view);
 
+/* "Just now" in a Last updated column stops being true the moment the
+   reader looks away, and two objects changed days apart read the same.
+   The date is written instead, in the format the column already uses. */
+const today = () => new Date().toLocaleDateString('en-GB',
+  {day:'numeric', month:'short', year:'numeric'});
+
 const ICO_GRIP = '<span class="co-grip">⠿</span>';
 const ICO_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M9 18l6-6-6-6"/></svg>';
 
@@ -3617,9 +3623,9 @@ function layDrawerSave(){
     toast(made.sections.length
       ? `${name} created. Assign it, then point a record type at it.`
       : `${name} created. Add a section, then place fields in it.`);
-    o.updated = 'Just now'; save(); closeDrawer(); go('layout', o.id, made.id); return;
+    o.updated = today(); save(); closeDrawer(); go('layout', o.id, made.id); return;
   }
-  o.updated = 'Just now'; save(); closeDrawer(); render();
+  o.updated = today(); save(); closeDrawer(); render();
 }
 
 /* ── Record types ──────────────────────────────────────────────────
@@ -3783,7 +3789,7 @@ function rtSave(){
     const L = layoutById(o, made.layoutId);
     toast(`${name} created on ${L.name}.`);
   }
-  o.updated = 'Just now';
+  o.updated = today();
   save(); closeDrawer(); render();
 }
 
@@ -5227,7 +5233,7 @@ function vrSave(){
     (o.rules || (o.rules = [])).push(d);
     toast(d.active ? `${name} created and active.` : `${name} created, not yet active.`);
   }
-  o.updated = 'Just now';
+  o.updated = today();
   save(); closeDrawer(); render();
 }
 
@@ -6480,7 +6486,7 @@ function odSave(){
       recordNameLabel:d.recordNameLabel.trim(), recordNameType:d.recordNameType,
       autoFormat:d.autoFormat, autoStart:d.autoStart,
       reports:d.reports, fieldHistory:d.fieldHistory, search:d.search,
-      updated:'Just now',
+      updated:today(),
     });
     if(d.recordNameType === 'AUTONUMBER' && o.autoNext < d.autoStart) o.autoNext = d.autoStart;
     save(); closeDrawer(); render(); toast(`${label} updated.`);
@@ -6490,7 +6496,7 @@ function odSave(){
       description:d.description, recordNameLabel:d.recordNameLabel.trim(),
       recordNameType:d.recordNameType, autoFormat:d.autoFormat, autoStart:d.autoStart,
       autoNext:d.autoStart, reports:d.reports, fieldHistory:d.fieldHistory, search:d.search,
-      updated:'Just now', fields:[], rules:[],
+      updated:today(), fields:[], rules:[],
     };
     /* Every new object is anchored: a record belongs to a customer or
        to one of their projects, and the lookup that says so is made
@@ -6802,7 +6808,7 @@ function fdSave(){
       createLinkObject(o, d);
       route.tab = 'fields';
       toast(`${label} created, with “${esc(d.settings.linkLabel)}” holding the links.`);
-      o.updated = 'Just now'; save(); closeDrawer(); render(); return;
+      o.updated = today(); save(); closeDrawer(); render(); return;
     }
     if(d.type === 'LOOKUP'){
       /* The lookup is a field, so Fields is where it appears. Land there
@@ -6813,7 +6819,7 @@ function fdSave(){
       toast(`${label} created and available in records, reports, automations and the API.`);
     }
   }
-  o.updated = 'Just now';
+  o.updated = today();
   save(); closeDrawer(); render();
 }
 
@@ -6830,7 +6836,7 @@ function createLinkObject(o, f){
     linking:true,
     recordNameLabel:'Link', recordNameType:'TEXT',
     autoFormat:'', autoStart:1, autoNext:1,
-    reports:true, fieldHistory:true, search:false, updated:'Just now',
+    reports:true, fieldHistory:true, search:false, updated:today(),
     fields:[
       {id:uid('f'), label:o.label, type:'LOOKUP', description:'', help:'', required:true, showInReports:true,
        settings:{target:o.id, relatedListLabel:`${o.label} links`, onDelete:'CASCADE', pickerFields:[], mappings:[]}},
@@ -7246,7 +7252,7 @@ function confirmDeleteField(objId, fieldId){
     confirm:'Delete field', danger:true,
     onConfirm(){
       o.fields = o.fields.filter(x => x.id !== fieldId);
-      o.updated = 'Just now'; save(); render(); toast(`${f.label} deleted.`);
+      o.updated = today(); save(); render(); toast(`${f.label} deleted.`);
     },
   });
 }
