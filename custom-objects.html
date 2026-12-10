@@ -219,6 +219,7 @@ button.co-tag:hover{ filter:brightness(0.97); }
 
 /* The product's toggle is blue, where the kit's switch is near-black. */
 .sc-switch--on{ background:var(--co-blue); }
+.sc-switch:disabled{ cursor:default; opacity:.45; box-shadow:none; }
 
 .co-menu-btn{ width:28px; height:28px; border-radius:7px; display:inline-grid; place-items:center; color:#7B818C; }
 .co-menu-btn:hover{ background:var(--co-rail-hover); color:var(--foreground); }
@@ -3357,8 +3358,12 @@ function viewLayouts(o){
               <td style="color:var(--muted-foreground)">${users.length
                 ? users.map(t => esc(t.name)).join(', ')
                 : '<span style="opacity:.6">No record type yet</span>'}</td>
+              ${/* The default is what everything falls back to, so it is
+                    on and stays on -- said with the switch itself rather
+                    than a word in its place. */''}
               <td>${o.defaultLayoutId === L.id
-                ? '<span style="color:var(--muted-foreground);font-size:12.5px">Always</span>'
+                ? `<button class="sc-switch sc-switch--on" role="switch" aria-checked="true" disabled
+                    title="The default layout is what everything falls back to, so it cannot be turned off"><span class="sc-switch-thumb"></span></button>`
                 : `<button class="sc-switch${L.enabled !== false ? ' sc-switch--on' : ''}"
                     role="switch" aria-checked="${L.enabled !== false}"
                     onclick="event.stopPropagation();toggleLayout('${o.id}','${L.id}')"><span class="sc-switch-thumb"></span></button>`}</td>
