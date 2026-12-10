@@ -383,8 +383,21 @@ select.co-input{
 .co-hl-card{ border:1px solid var(--co-border); border-radius:10px; padding:12px 14px; background:var(--background); }
 .co-hl-l{ font-size:11.5px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--muted-foreground); }
 .co-hl-v{ font-size:15px; margin-top:5px; }
-.co-recgrid{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:18px; align-items:start; }
-@media (max-width:1180px){ .co-recgrid{ grid-template-columns:1fr; } }
+/* The field sheet: two columns of label and value, hairlines between,
+   and no trailing line under the last row. */
+.co-dgrid{ display:grid; grid-template-columns:1fr 1fr; }
+.co-dr{ display:flex; gap:14px; min-width:0; padding:11px 20px; font-size:13.5px;
+  border-bottom:1px solid var(--co-border-soft); }
+.co-dr:nth-child(odd){ border-right:1px solid var(--co-border-soft); }
+.co-dgrid > .co-dr:nth-last-child(-n+2){ border-bottom:0; }
+.co-dr-l{ width:46%; flex-shrink:0; color:var(--muted-foreground); }
+.co-dr-v{ flex:1; min-width:0; overflow-wrap:anywhere; }
+.co-recrel{ margin-top:18px; }
+@media (max-width:980px){
+  .co-dgrid{ grid-template-columns:1fr; }
+  .co-dr:nth-child(odd){ border-right:0; }
+  .co-dgrid > .co-dr:nth-last-child(2){ border-bottom:1px solid var(--co-border-soft); }
+}
 
 .co-readonly{ display:flex; align-items:center; gap:8px; background:var(--co-band); color:var(--muted-foreground); }
 .co-ro-tag{ margin-left:auto; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; }
@@ -2467,7 +2480,7 @@ function viewRecord(){
     const names = msNames(o, f, rec);
     const t = obj(f.settings.target);
     const sub = n => t ? (t.rows || []).find(x => x.name === n) : null;
-    return `<div class="co-card" style="margin-top:16px">
+    return `<div class="co-card" style="margin:0 0 16px">
       <div class="co-band"><span class="co-band-t">${esc(f.label)}</span>
         <span class="co-band-n">(${names.length})</span></div>
       <table class="co-table">
@@ -2511,27 +2524,31 @@ function viewRecord(){
           </div>`).join('')}
       </div>
 
-      <div class="co-recgrid">
-        <div class="co-card" style="margin:0">
-          <div class="co-band"><span class="co-band-t">Details</span></div>
-          <table class="co-table"><tbody>
-            ${detail.map(f => `
-              <tr>
-                <td style="padding-left:20px;width:46%;color:var(--muted-foreground)">
-                  <span class="co-type">${typeIcon(f.type)}${esc(f.label)}</span></td>
-                <td>${esc(cellText(o, f, rec)) || '<span style="color:var(--muted-foreground)">—</span>'}</td>
-              </tr>`).join('')}
-            <tr><td style="padding-left:20px;color:var(--muted-foreground)">Created</td>
-                <td>${esc(rec.createdAt)} by ${esc(rec.createdBy)}</td></tr>
-          </tbody></table>
+      ${/* The fields are a spec sheet, so they run in two columns and
+           stop. Everything that links to the record -- related lists,
+           multi-select lookups -- is its own full-width card below,
+           where a table has room to be read. */''}
+      <div class="co-card" style="margin:0">
+        <div class="co-band"><span class="co-band-t">Details</span></div>
+        <div class="co-dgrid">
+          ${detail.map(f => `
+            <div class="co-dr">
+              <div class="co-dr-l"><span class="co-type">${typeIcon(f.type)}${esc(f.label)}</span></div>
+              <div class="co-dr-v">${esc(cellText(o, f, rec)) || '<span style="color:var(--muted-foreground)">—</span>'}</div>
+            </div>`).join('')}
+          <div class="co-dr">
+            <div class="co-dr-l">Created</div>
+            <div class="co-dr-v">${esc(rec.createdAt)} by ${esc(rec.createdBy)}</div>
+          </div>
         </div>
+      </div>
 
-        <div>
+      <div class="co-recrel">
           ${related.length ? related.map(({obj:child, field:lk}) => {
             const rows = (child.rows || []).filter(c => c.values[lk.id] === rec.name);
             const cols = child.fields.filter(f => f.id !== lk.id && f.type !== 'MULTILINE').slice(0, 3);
             return `
-            <div class="co-card">
+            <div class="co-card" style="margin:0 0 16px">
               <div class="co-band"><span class="co-band-t">${esc(lk.settings.relatedListLabel)}</span>
                 <span class="co-band-n">(${rows.length})</span>
                 <button class="rl-btn v-ghost sz-sm" style="margin-left:10px"
@@ -2553,10 +2570,9 @@ function viewRecord(){
               </table>
             </div>`;
           }).join('')
-          : (msLists ? '' : `<div class="co-card"><div style="padding:22px 20px;color:var(--muted-foreground)">
+          : (msLists ? '' : `<div class="co-card" style="margin:0"><div style="padding:22px 20px;color:var(--muted-foreground)">
               Nothing links to ${esc(o.label.toLowerCase())} records yet.</div></div>`)}
           ${msLists}
-        </div>
       </div>
     </div>`;
 }
@@ -5527,6 +5543,17 @@ function fdMsSettings(o, d){
       ${fd.fieldId ? '<div class="rl-field-hint">Cannot change after save.</div>' : ''}
     </div></div>
 
+    ${(() => {
+      const t = obj(s.target);
+      const back = t ? t.fields.filter(f => f.type === 'LOOKUP' && f.settings.target === o.id) : [];
+      return back.length ? `<div class="co-note">
+        <span class="co-note-ico">${ICO.info}</span>
+        <div>${esc(t.label)} already points at ${esc(o.label)} through
+          <b>${back.map(f => esc(f.label)).join('</b> and <b>')}</b>. This makes a second, separate
+          relationship, so a ${esc(o.label.toLowerCase())} record will show both lists.</div>
+      </div>` : '';
+    })()}
+
     ${s.target ? `
       ${field(`Field label on ${esc(targetLabel(s.target))}`, true,
         `<input class="co-input" value="${esc(s.relatedLabel)}" placeholder="${esc(o.plural)}"
@@ -6603,6 +6630,12 @@ function fdSave(){
     if(!d.settings.target) fd.err.target = 'Choose what this links to.';
     else if(!fd.fieldId && msCount(o) >= MS_LIMIT)
       fd.err.target = `${o.label} already has ${MS_LIMIT} multi-select lookups.`;
+    /* A multi-select lookup is a card on the record, named after the
+       field. A related list is a card too, named after the lookup that
+       makes it. Two cards with one name read as the same list twice. */
+    if(!fd.err.label && incoming(o.id).some(x =>
+        (x.field.settings.relatedListLabel || '').toLowerCase() === label.toLowerCase()))
+      fd.err.label = `${o.plural} already show a list called \u201c${label}\u201d.`;
   }
   if(d.type === 'ROLLUP'){
     if(!d.settings.child) fd.err.child = 'Choose the object to aggregate.';
