@@ -1804,6 +1804,30 @@ function ensureRecordTypes(){
     (o.rows || []).forEach(r => { if(!r.rt) r.rt = def.id; });
   });
 }
+/* Two cards on a record, one name. A multi-select lookup's card is
+   named after the field; a related list's card after the lookup that
+   makes it; and nothing used to stop the two matching, so a sales order
+   showed "Sales Order Line Items" twice -- once with its line items,
+   once empty. Saving such a name is refused now, but state made before
+   that still carries it, so the name is made distinct on load. The
+   relationship is untouched: only what it shows under changes. */
+function dedupeListNames(){
+  state.objects.forEach(o => {
+    const taken = incoming(o.id).map(x => (x.field.settings.relatedListLabel || '').toLowerCase());
+    o.fields.filter(f => f.type === 'MSLOOKUP').forEach(f => {
+      const lc = (f.label || '').toLowerCase();
+      if(!taken.includes(lc)){ taken.push(lc); return; }
+      const base = `Linked ${targetPlural(f.settings.target)}`;
+      let name = base, n = 2;
+      while(taken.includes(name.toLowerCase())
+            || o.fields.some(x => x !== f && x.label.toLowerCase() === name.toLowerCase()))
+        name = `${base} ${n++}`;
+      f.label = name;
+      taken.push(name.toLowerCase());
+    });
+  });
+}
+
 /* A new field lands at the end of every layout, and a new lookup's
    related list with it. The admin can take either out again. */
 function addFieldToLayouts(o, fieldId){
@@ -2482,7 +2506,12 @@ function viewRecord(){
     const sub = n => t ? (t.rows || []).find(x => x.name === n) : null;
     return `<div class="co-card" style="margin:0 0 16px">
       <div class="co-band"><span class="co-band-t">${esc(f.label)}</span>
-        <span class="co-band-n">(${names.length})</span></div>
+        <span class="co-band-n">(${names.length})</span>
+        ${/* Links are made from either end, so the record page offers the
+             same picker the form does. */''}
+        <button class="rl-btn v-ghost sz-sm" style="margin-left:10px"
+          onclick="openLinkPicker('${o.id}','${f.id}','${esc(rec.name).replace(/'/g, "\\'")}')">
+          ${ICO.plus}<span class="rl-btn-label">Link ${esc(targetPlural(f.settings.target).toLowerCase())}</span></button></div>
       <table class="co-table">
         <tbody>
           ${names.length ? names.map(n => {
@@ -2951,8 +2980,16 @@ function pickRows(target){
 let pk = null;   // {fieldId, q, sel}
 function openPicker(fieldId, multi){
   const o = obj(rd.objId), f = o.fields.find(x => x.id === fieldId);
-  pk = {fieldId, target:f.settings.target, q:'', multi:!!multi,
+  pk = {objId:rd.objId, fieldId, target:f.settings.target, q:'', multi:!!multi,
         sel:multi ? (rd.msDraft[fieldId] || []).slice() : (rd.d.values[fieldId] || '')};
+  pickRender();
+}
+/* The same picker, opened from a record rather than from a form: there
+   is no draft to hold the answer, so it is written straight through. */
+function openLinkPicker(objId, fieldId, recName){
+  const o = obj(objId), f = o.fields.find(x => x.id === fieldId);
+  pk = {objId, fieldId, target:f.settings.target, q:'', multi:true,
+        rec:recName, sel:msNames(o, f, {name:recName})};
   pickRender();
 }
 function closePicker(){ pk = null; closeDialog(); }
@@ -2964,14 +3001,27 @@ function pickSet(name){
 const pickHas = name => pk.multi ? pk.sel.includes(name) : pk.sel === name;
 function pickQ(q){ pk.q = q; pickRender(); }
 function pickApply(){
-  const id = pk.fieldId, v = pk.sel, multi = pk.multi;
+  const id = pk.fieldId, v = pk.sel, multi = pk.multi, rec = pk.rec, objId = pk.objId;
   closePicker();
+  if(rec){
+    const o = obj(objId), f = o.fields.find(x => x.id === id);
+    const before = msNames(o, f, {name:rec}).length;
+    msSetNames(o, f, rec, v);
+    save(); render();
+    const d = v.length - before;
+    const say = n => `${n} ${esc(n === 1 ? targetLabel(f.settings.target).toLowerCase()
+                                 : targetPlural(f.settings.target).toLowerCase())}`;
+    toast(d > 0 ? `${say(d)} linked.`
+      : d < 0 ? `${say(-d)} unlinked. Both records are untouched.`
+      : 'Nothing changed.');
+    return;
+  }
   if(multi){ rd.msDraft[id] = v; rdRender(); }
   else rdSet(id, v);
 }
 
 function pickRender(){
-  const o = obj(rd.objId), f = o.fields.find(x => x.id === pk.fieldId);
+  const o = obj(pk.objId), f = o.fields.find(x => x.id === pk.fieldId);
   const name = targetLabel(pk.target);
   const known = targetFieldLabels(pk.target);
   const cols = (f.settings.pickerFields || []).filter(c => known.includes(c)).slice(0, 3);
@@ -2981,7 +3031,7 @@ function pickRender(){
     || cols.some(c => String(r.cells[c] || '').toLowerCase().includes(q))) : all;
   /* Only custom objects can be created from here -- this prototype has
      no flow for making an account or a project. */
-  const canAdd = !['ACCOUNT','PROJECT'].includes(pk.target);
+  const canAdd = !pk.rec && !['ACCOUNT','PROJECT'].includes(pk.target);
 
   document.getElementById('dialog-host').innerHTML = `
     <div class="sc-dialog-overlay" onclick="if(event.target===this) closePicker()">
@@ -7144,6 +7194,7 @@ if(/[?&]reset\b/.test(location.search)) resetData();
    const, so calling it earlier lands in their temporal dead zone. */
 seedRecords(state);
 ensureRecordTypes();
+dedupeListNames();
 render();
 </script>
 </body>
