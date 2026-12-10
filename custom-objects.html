@@ -1702,7 +1702,11 @@ function newRecordType(o, name, hidden, layoutId){
 const allTypes = o => (o.recordTypes || []);
 const liveTypes = o => allTypes(o).filter(rt => rt.active);
 const hasTypes = o => allTypes(o).some(rt => !rt.hidden);
-const shownTypes = o => hasTypes(o) ? allTypes(o) : [];
+/* The type every record carries before the admin has made any. It is
+   real -- a record cannot be typeless, and reports group by it -- but
+   it is never shown, named or offered: an object with no record types
+   simply opens on the default layout. */
+const shownTypes = o => allTypes(o).filter(rt => !rt.hidden);
 const defaultType = o => allTypes(o).find(rt => rt.id === o.defaultRT) || allTypes(o)[0];
 const recType = (o, rec) => allTypes(o).find(rt => rt.id === (rec || {}).rt) || defaultType(o);
 const typeLayout = (o, rec) => userLayout(o, rec);
@@ -1749,14 +1753,7 @@ function userLayout(o, rec){
   const picked = ps && t ? assignedLayout(o, ps.id, t.id) : '';
   return layoutById(o, picked || (t || {}).layoutId) || allLayouts(o)[0];
 }
-const creatableTypes = o => liveTypes(o).filter(rt => canCreateType(o.id, rt.id));
-
-/* A person can pin the type they always make, and stop being asked. */
-const myDefaultType = objId => (state.myTypes || {})[objId] || '';
-function setMyDefaultType(objId, rtId){
-  (state.myTypes || (state.myTypes = {}))[objId] = rtId || '';
-  save();
-}
+const creatableTypes = o => shownTypes(o).filter(rt => rt.active && canCreateType(o.id, rt.id));
 
 /* Every object carries the machinery, however old its data. */
 function ensureRecordTypes(){
@@ -2703,15 +2700,13 @@ function openRecordDrawer(objId, recId, presetField, presetValue, forceType){
   const rec = recId ? (o.rows || []).find(r => r.id === recId) : null;
   if(!rec && !forceType){
     const choices = creatableTypes(o);
-    const mine = myDefaultType(objId);
-    const pinned = choices.find(t => t.id === mine);
-    if(choices.length > 1 && !pinned){
-      pickType0 = {objId, presetField, presetValue, sel:(defaultType(o) || {}).id, pin:false};
+    if(choices.length > 1){
+      pickType0 = {objId, presetField, presetValue, sel:(defaultType(o) || {}).id};
       if(!choices.some(t => t.id === pickType0.sel)) pickType0.sel = choices[0].id;
       typePickRender();
       return;
     }
-    forceType = (pinned || choices[0] || defaultType(o) || {}).id;
+    forceType = (choices[0] || defaultType(o) || {}).id;
   }
   rd = {objId, recId: recId || null, err:{}, ruleErrors:[], msDraft:{},
     d: rec ? JSON.parse(JSON.stringify(rec))
@@ -2875,14 +2870,12 @@ function applyMappings(o, lookupField, d){
   });
 }
 
-/* The selection screen of §7. Description under each name, and the
-   checkbox that stops it appearing again. */
+/* The selection screen of §7: which kind of record this is, and
+   nothing else. */
 let pickType0 = null;
 function typePickSet(id){ pickType0.sel = id; typePickRender(); }
-function typePickPin(){ pickType0.pin = !pickType0.pin; typePickRender(); }
 function typePickGo(){
-  const {objId, presetField, presetValue, sel, pin} = pickType0;
-  if(pin) setMyDefaultType(objId, sel);
+  const {objId, presetField, presetValue, sel} = pickType0;
   pickType0 = null; closeDialog();
   openRecordDrawer(objId, null, presetField, presetValue, sel);
 }
@@ -2906,11 +2899,6 @@ function typePickRender(){
                   ${t.description ? `<span class="co-rtsel-d">${esc(t.description)}</span>` : ''}
                 </span>
               </button>`).join('')}
-          </div>
-          <div class="co-check" style="margin-top:14px" onclick="typePickPin()">
-            <span class="sc-check${pickType0.pin ? ' sc-check--on' : ''}">${pickType0.pin ? ICO.check : ''}</span>
-            <div><div class="co-ctl-t">Always use this record type</div>
-              <div class="co-ctl-d">Skips this step next time. Change it in your settings.</div></div>
           </div>
         </div>
         <div class="co-pick-foot">
@@ -3342,7 +3330,7 @@ function viewLayouts(o){
           <th style="width:84px">Enabled</th><th class="col-menu"></th></tr></thead>
         <tbody>
           ${allLayouts(o).map(L => {
-            const users = allTypes(o).filter(t => t.layoutId === L.id);
+            const users = shownTypes(o).filter(t => t.layoutId === L.id);
             const fields = L.sections.reduce((a, sec) => a + sec.fields.length, 0);
             return `<tr class="is-clickable" onclick="go('layout','${o.id}','${L.id}')">
               <td style="padding-left:20px"><div class="co-fname">${esc(L.name)}</div>
@@ -3385,7 +3373,7 @@ const assignCount = (o, layId) => Object.values(assignMap(o))
    record type's own layout, which is said rather than implied. */
 function viewAssign(o){
   const sets = state.permSets.filter(ps => ps.scope === 'ACCOUNT');
-  const types = hasTypes(o) ? allTypes(o) : [defaultType(o)];
+  const types = hasTypes(o) ? shownTypes(o) : [defaultType(o)];
   const projectSets = state.permSets.filter(ps => ps.scope === 'PROJECT');
 
   return `
@@ -3449,7 +3437,7 @@ const pickableLayouts = o => allLayouts(o).filter(L => L.enabled !== false);
 
 function layoutMenu(ev, objId, layId){
   const o = obj(objId), L = layoutById(o, layId);
-  const users = allTypes(o).filter(t => t.layoutId === layId);
+  const users = shownTypes(o).filter(t => t.layoutId === layId);
   showMenu(ev, [
     {label:'Edit layout', fn:() => go('layout', objId, layId)},
     {label:'Rename', fn:() => openLayoutDrawer(objId, layId)},
@@ -3621,9 +3609,8 @@ function typeMenu(ev, objId, rtId){
      fn:() => { o.defaultRT = rtId; save(); render(); toast(`${rt.name} is the default record type.`); }},
     '-',
     {label:n ? `Delete \u2014 ${n} record${n === 1 ? '' : 's'} use it` : 'Delete record type',
-     danger:true, disabled:!!n || allTypes(o).length < 2,
-     title:n ? 'Move those records to another type first.'
-       : allTypes(o).length < 2 ? 'An object keeps at least one record type.' : '',
+     danger:true, disabled:!!n,
+     title:n ? 'Move those records to another type first.' : '',
      fn:() => { o.recordTypes = allTypes(o).filter(x => x.id !== rtId);
        if(o.defaultRT === rtId) o.defaultRT = allTypes(o)[0].id;
        save(); render(); toast(`${rt.name} deleted.`); }},
@@ -3675,7 +3662,7 @@ function rtRender(){
             .map(L => `<option value="${L.id}" ${d.layoutId === L.id ? 'selected' : ''}>${esc(L.name)}${L.enabled === false ? ' (disabled)' : ''}</option>`).join('')}
         </select>`,
         (() => {
-          const shared = allTypes(o).filter(x => x.layoutId === d.layoutId && x.id !== rt.rtId);
+          const shared = shownTypes(o).filter(x => x.layoutId === d.layoutId && x.id !== rt.rtId);
           return `The screen this kind opens on, unless a permission set is given another.
             ${shared.length ? `Shared with ${shared.map(x => esc(x.name)).join(' and ')} \u2014 editing it changes theirs too.` : ''}`;
         })())}
@@ -3710,16 +3697,11 @@ function rtSave(){
     o.recordTypes[i] = Object.assign({}, o.recordTypes[i], d);
     toast(`${name} saved.`);
   }else{
-    /* The first real type reveals the default that was always there. */
-    const first = !hasTypes(o);
     const made = Object.assign(newRecordType(o, name), d, {id:uid('rt')});
     if(!made.layoutId) made.layoutId = o.defaultLayoutId;
     o.recordTypes.push(made);
-    if(first) allTypes(o).forEach(x => { x.hidden = false; });
     const L = layoutById(o, made.layoutId);
-    toast(first
-      ? `${name} created on ${L.name}. The existing kind became a record type too \u2014 rename it to suit.`
-      : `${name} created on ${L.name}.`);
+    toast(`${name} created on ${L.name}.`);
   }
   o.updated = 'Just now';
   save(); closeDrawer(); render();
@@ -3747,7 +3729,7 @@ function viewLayout(){
   if(!o){ route.view = 'list'; return viewList(); }
   const L = layoutById(o, route.tab);
   if(!L){ route.view = 'object'; route.tab = 'layouts'; return viewObject(); }
-  const users = allTypes(o).filter(x => x.layoutId === L.id);
+  const users = shownTypes(o).filter(x => x.layoutId === L.id);
   const placed = new Set(L.sections.flatMap(sec => sec.fields.map(x => x.id)));
   const spare = o.fields.filter(f => !placed.has(f.id));
   if(!L.sections.some(sec => sec.id === layTarget)) layTarget = (L.sections[0] || {}).id || '';
