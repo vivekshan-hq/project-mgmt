@@ -5312,9 +5312,12 @@ function openObjectDrawer(id){
         autoFormat:o.autoFormat, autoStart:o.autoStart,
         reports:o.reports !== false, fieldHistory:o.fieldHistory, search:o.search !== false,
       }))
+      /* Off to begin with: an object is made before anyone knows
+         whether it belongs in reports, in the audit logs or in search,
+         and each is one switch away on this same screen. */
       : {label:'', plural:'', description:'', recordNameLabel:'',
          recordNameType:'TEXT', autoFormat:'', autoStart:1, anchor:'ACCOUNT',
-         reports:true, fieldHistory:true, search:true},
+         reports:false, fieldHistory:false, search:false},
   };
   odRender();
 }
