@@ -5359,13 +5359,13 @@ function odRender(){
         <label class="rl-field-label">Record Name type <span class="rl-field-required">*</span>
           ${hasRecords ? tag((o.rows||[]).length.toLocaleString() + ' records exist', 'gray', 's-sm') : ''}</label>
         ${hasRecords ? `
-          <div class="co-prev"><span class="co-prev-val">${d.recordNameType === 'AUTONUMBER' ? 'Numbered automatically' : 'Typed in'}</span>
+          <div class="co-prev"><span class="co-prev-val">${esc(typeMeta(d.recordNameType === 'AUTONUMBER' ? 'AUTONUMBER' : 'TEXT').label)}</span>
             <span>Fixed once records exist.</span></div>
           ${d.recordNameType === 'AUTONUMBER' ? odAutoSettings(d, editing) : ''}
         ` : `
           <div class="co-rtsel">
-            ${[['TEXT','Typed in','Someone names each record, such as \u201cAcme renewal\u201d. Up to 80 characters.'],
-               ['AUTONUMBER','Numbered automatically','Rocketlane numbers each record as it is created.']
+            ${[['TEXT','Text','Someone names each record, such as \u201cAcme renewal\u201d. Up to 80 characters.'],
+               ['AUTONUMBER','Auto Number','Rocketlane numbers each record as it is created.']
               ].map(([k, n, desc]) => {
               const on = d.recordNameType === k;
               return `<div class="co-rtsel-i${on ? ' on' : ''}" role="radio" aria-checked="${on}" tabindex="0"
