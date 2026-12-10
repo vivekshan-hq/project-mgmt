@@ -5318,10 +5318,10 @@ function odRender(){
           const af = anchorField(o);
           return `<div class="co-f"><div class="rl-field">
             <label class="rl-field-label">Anchored to</label>
-            <div class="co-prev"><span class="co-prev-val">${af ? esc(targetLabel(af.settings.target)) : 'Neither'}</span>
+            <div class="co-prev"><span class="co-prev-val">${af ? esc(targetLabel(af.settings.target)) : 'Not anchored'}</span>
               <span>${af
                 ? `Through the <b>${esc(af.label)}</b> lookup, on Fields.`
-                : 'No account or project lookup on this object.'}</span></div>
+                : 'No account or project lookup on this object. Add one from Fields.'}</span></div>
           </div></div>`;
         }
         return `<div class="co-f"><div class="rl-field">
@@ -5334,9 +5334,8 @@ function odRender(){
                   <span class="co-rtsel-d">${a.desc}</span></span>
               </button>`).join('')}
           </div>
-          <div class="rl-field-hint">${d.anchor === 'NONE'
-            ? 'No parent lookup is made. Add relationships from Fields whenever you need them.'
-            : `Makes a required <b>${esc(ANCHORS[d.anchor].label)}</b> lookup on the object, which you can rename or retarget on Fields.`}</div>
+          <div class="rl-field-hint">Makes a required <b>${esc(ANCHORS[d.anchor].label)}</b> lookup
+            on the object, which you can rename or retarget on Fields.</div>
         </div></div>`;
       })()}
 
@@ -6388,8 +6387,6 @@ const ANCHORS = {
     desc:'Outlives any one project \u2014 orders, contracts, assets.'},
   PROJECT:{label:'Project',
     desc:'Belongs to one project and ends with it \u2014 change requests, risks.'},
-  NONE:{label:'Neither',
-    desc:'A reference list the whole workspace shares, such as a product catalogue.'},
 };
 /* On an object that exists the anchor is read back off its fields, so
    the two can never disagree. */
@@ -6462,8 +6459,11 @@ function odSave(){
       autoNext:d.autoStart, reports:d.reports, fieldHistory:d.fieldHistory, search:d.search,
       updated:'Just now', fields:[], rules:[],
     };
-    const anchor = d.anchor === 'PROJECT' || d.anchor === 'ACCOUNT' ? d.anchor : '';
-    if(anchor){
+    /* Every new object is anchored: a record belongs to a customer or
+       to one of their projects, and the lookup that says so is made
+       here rather than left for the admin to remember. */
+    const anchor = d.anchor === 'PROJECT' ? 'PROJECT' : 'ACCOUNT';
+    {
       o.fields.push({id:uid('f'), label:targetLabel(anchor), type:'LOOKUP',
         description:`The ${targetLabel(anchor).toLowerCase()} this ${label.toLowerCase()} belongs to.`,
         help:'', required:true, showInReports:true, display:true,
@@ -6473,9 +6473,7 @@ function odSave(){
     state.objects.push(o);
     seedObjectPermissions(o.id);
     save(); closeDrawer(); go('object', o.id, 'fields');
-    toast(anchor
-      ? `${label} created under ${targetLabel(anchor)}, with a required ${targetLabel(anchor)} lookup — add your own fields next.`
-      : `${label} created. Record Name and the system fields are in place — add your own fields next.`);
+    toast(`${label} created under ${targetLabel(anchor)}, with a required ${targetLabel(anchor)} lookup — add your own fields next.`);
   }
 }
 
