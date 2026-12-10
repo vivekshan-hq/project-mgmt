@@ -589,8 +589,14 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 .co-rtsel-i:hover{ border-color:color-mix(in oklab, var(--co-blue) 35%, var(--border)); }
 .co-rtsel-i.on{ border-color:var(--co-blue); background:color-mix(in oklab, var(--co-blue) 6%, transparent); }
 .co-rtsel-i .co-radio{ margin-left:0; margin-top:2px; flex-shrink:0; }
+.co-rtsel-i > span:last-child{ flex:1; min-width:0; }
 .co-rtsel-n{ display:block; font-size:14.5px; font-weight:600; }
 .co-rtsel-d{ display:block; font-size:13px; color:var(--muted-foreground); margin-top:2px; line-height:1.5; }
+.co-autoset{ display:block; margin-top:11px; padding-top:11px; border-top:1px solid var(--co-border-soft); cursor:default; }
+.co-autoset-row{ display:flex; gap:10px; align-items:flex-start; }
+.co-autoset-l{ display:block; font-size:12px; color:var(--muted-foreground); margin-bottom:4px; }
+.co-autoset .co-input{ height:32px; font-size:13px; }
+.co-autoset-p{ font-size:12.5px; color:var(--muted-foreground); margin-top:9px; line-height:1.55; }
 
 
 /* ══ Layout editor ═══════════════════════════════════════════════════
@@ -5345,40 +5351,34 @@ function odRender(){
         `<input class="co-input" id="od-recname" value="${esc(d.recordNameLabel)}" placeholder="${esc(recNamePlaceholder)}" oninput="odSet('recordNameLabel', this.value); od.touchedRecName = true">`,
         'How people recognise a record. Always present.', fErr('recordNameLabel', od.err))}
 
+      ${/* Two ways a record gets its name, each said as what happens
+           rather than as a type. The numbering settings live inside the
+           option that makes them, so picking it does not push a pair of
+           unexplained inputs onto the form below. */''}
       <div class="co-f"><div class="rl-field">
         <label class="rl-field-label">Record Name type <span class="rl-field-required">*</span>
           ${hasRecords ? tag((o.rows||[]).length.toLocaleString() + ' records exist', 'gray', 's-sm') : ''}</label>
         ${hasRecords ? `
-          <div class="co-prev"><span class="co-prev-val">${esc(typeMeta(d.recordNameType==='AUTONUMBER'?'AUTONUMBER':'TEXT').label)}</span>
+          <div class="co-prev"><span class="co-prev-val">${d.recordNameType === 'AUTONUMBER' ? 'Numbered automatically' : 'Typed in'}</span>
             <span>Fixed once records exist.</span></div>
+          ${d.recordNameType === 'AUTONUMBER' ? odAutoSettings(d, editing) : ''}
         ` : `
-          <div class="co-seg">
-            <button class="${d.recordNameType==='TEXT'?'active':''}" onclick="odNameType('TEXT')" type="button">Text</button>
-            <button class="${d.recordNameType==='AUTONUMBER'?'active':''}" onclick="odNameType('AUTONUMBER')" type="button">Auto Number</button>
+          <div class="co-rtsel">
+            ${[['TEXT','Typed in','Someone names each record \u2014 \u201cAcme renewal\u201d. Up to 80 characters.'],
+               ['AUTONUMBER','Numbered automatically','Rocketlane numbers each record as it is created.']
+              ].map(([k, n, desc]) => {
+              const on = d.recordNameType === k;
+              return `<div class="co-rtsel-i${on ? ' on' : ''}" role="radio" aria-checked="${on}" tabindex="0"
+                onclick="odNameType('${k}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();odNameType('${k}')}">
+                <span class="co-radio${on ? ' on' : ''}"></span>
+                <span><span class="co-rtsel-n">${n}</span>
+                  <span class="co-rtsel-d">${desc}</span>
+                  ${on && k === 'AUTONUMBER' ? odAutoSettings(d, editing) : ''}</span>
+              </div>`;
+            }).join('')}
           </div>
-          <div class="rl-field-hint">${d.recordNameType === 'TEXT'
-            ? 'Typed by the user. Up to 80 characters.'
-            : 'Numbered by Rocketlane.'}</div>
         `}
       </div></div>
-
-      ${d.recordNameType === 'AUTONUMBER' ? `
-        <div class="co-f-row">
-          ${field('Format', true,
-            `<input class="co-input co-mono" value="${esc(d.autoFormat)}" placeholder="SO-{0000000}" oninput="odSet('autoFormat', this.value); odPreview()">`,
-            'Zeros set the minimum width.', fErr('autoFormat', od.err))}
-          <div class="co-f" style="max-width:150px"><div class="rl-field">
-            <label class="rl-field-label">Starting number</label>
-            <input class="co-input co-mono" type="number" min="1" value="${esc(d.autoStart)}"
-                   oninput="odSet('autoStart', parseInt(this.value||'1',10)); odPreview()">
-            <div class="rl-field-hint">${editing ? 'Can only move up.' : ''}</div>
-            ${fErr('autoStart', od.err)}
-          </div></div>
-        </div>
-        <div class="co-prev" style="margin-bottom:16px">
-          <span>First record</span><span class="co-prev-val" id="od-preview">${esc(autoPreview(d.autoFormat, d.autoStart) || '—')}</span>
-        </div>
-      ` : ''}
       ${[['reports','Reports','Available in the custom report builder.'],
          ['fieldHistory','Field history','Field changes will be available in the audit logs.'],
          ['search','Search','Can be searched by Record Name.']].map(([k,t,note]) => `
@@ -6384,9 +6384,9 @@ const canBeDisplay = f => !['MULTILINE','MSLOOKUP','RICHTEXT','FILE'].includes(f
    object depends on a second mechanism. */
 const ANCHORS = {
   ACCOUNT:{label:'Account',
-    desc:'Outlives any one project \u2014 orders, contracts, assets.'},
+    desc:'Sits between the account and its projects \u2014 a sales order, a contract.'},
   PROJECT:{label:'Project',
-    desc:'Belongs to one project and ends with it \u2014 change requests, risks.'},
+    desc:'Sits inside one project \u2014 a change request, a risk.'},
 };
 /* On an object that exists the anchor is read back off its fields, so
    the two can never disagree. */
@@ -6409,6 +6409,28 @@ function odSet(k, v){
   }
 }
 
+/* The format, the first number and what they produce, kept together so
+   the pattern can be read against its result. */
+function odAutoSettings(d, editing){
+  return `<div class="co-autoset" onclick="event.stopPropagation()">
+    <div class="co-autoset-row">
+      <div style="flex:1;min-width:150px">
+        <label class="co-autoset-l">Format</label>
+        <input class="co-input co-mono" value="${esc(d.autoFormat)}" placeholder="SO-{0000000}"
+          oninput="odSet('autoFormat', this.value); odPreview()">
+        ${fErr('autoFormat', od.err)}
+      </div>
+      <div style="width:130px">
+        <label class="co-autoset-l">Starts at</label>
+        <input class="co-input co-mono" type="number" min="1" value="${esc(d.autoStart)}"
+          oninput="odSet('autoStart', parseInt(this.value||'1',10)); odPreview()">
+        ${fErr('autoStart', od.err)}
+      </div>
+    </div>
+    <div class="co-autoset-p">Zeros set the width${editing ? '; the first number can only move up' : ''}.
+      First record: <b class="co-mono" id="od-preview">${esc(autoPreview(d.autoFormat, d.autoStart) || '\u2014')}</b></div>
+  </div>`;
+}
 function odNameType(t){
   od.d.recordNameType = t;
   if(t === 'AUTONUMBER' && !od.d.autoFormat){
