@@ -5372,7 +5372,10 @@ function odRender(){
           ${d.recordNameType === 'AUTONUMBER' ? odAutoSettings(d, editing) : ''}
         ` : `
           <div class="co-rtsel">
-            ${[['TEXT','Text','Typed in when the record is created. Up to 80 characters.'],
+            ${/* Text needs no explaining: the person creating the record
+                 types the name. Only the half that does something on its
+                 own carries a line. */''}
+            ${[['TEXT','Text',''],
                ['AUTONUMBER','Auto Number','Rocketlane numbers each record as it is created.']
               ].map(([k, n, desc]) => {
               const on = d.recordNameType === k;
@@ -5380,7 +5383,7 @@ function odRender(){
                 onclick="odNameType('${k}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();odNameType('${k}')}">
                 <span class="co-radio${on ? ' on' : ''}"></span>
                 <span><span class="co-rtsel-n">${n}</span>
-                  <span class="co-rtsel-d">${desc}</span>
+                  ${desc ? `<span class="co-rtsel-d">${desc}</span>` : ''}
                   ${on && k === 'AUTONUMBER' ? odAutoSettings(d, editing) : ''}</span>
               </div>`;
             }).join('')}
