@@ -1713,7 +1713,7 @@ const allLayouts = o => (o.layouts || []);
 const layoutById = (o, id) => allLayouts(o).find(l => l.id === id) || allLayouts(o)[0];
 const defaultLayoutOf = o => layoutById(o, o.defaultLayoutId);
 function newRecordType(o, name, hidden, layoutId){
-  return {id:uid('rt'), name, description:'', active:true, hidden:!!hidden,
+  return {id:uid('rt'), name, description:'', active:true, hidden:!!hidden, system:!!hidden,
           picklists:{}, defaults:{}, layoutId: layoutId || (defaultLayoutOf(o) || {}).id};
 }
 /* The object always has at least one; the admin sees them only once
@@ -1786,6 +1786,14 @@ function ensureRecordTypes(){
       o.recordTypes = [newRecordType(o, 'Default', true)];
       o.defaultRT = o.recordTypes[0].id;
     }
+    /* The type every record falls back to is made here and shown
+       nowhere. An older build revealed it the moment a real type was
+       created, so state from then carries a record type called Default
+       that nobody made -- in the list, in the layouts table and in the
+       picker a new record opens on. It is always the first entry,
+       because this is the only place that makes one. */
+    const sys = o.recordTypes[0];
+    if(sys && (sys.system || sys.name === 'Default')){ sys.system = true; sys.hidden = true; }
     /* A type from an older shape carried its own layout. */
     o.recordTypes.forEach(t => {
       if(t.layout && !t.layoutId){
