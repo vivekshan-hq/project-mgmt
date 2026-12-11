@@ -1937,6 +1937,8 @@ function ensureRecordTypes(){
     Object.values(assignMap(o)).forEach(row =>
       Object.keys(row).forEach(k => { if(!live.has(row[k])) delete row[k]; }));
     if(!o.automations) o.automations = seedAutomations(o.id);
+    /* "A field is updated" was folded into the update trigger. */
+    allAutos(o).forEach(a => { if(a.trigger && a.trigger.type === 'FIELD') a.trigger.type = 'UPDATED'; });
     const def = defaultType(o);
     (o.rows || []).forEach(r => { if(!r.rt) r.rt = def.id; });
   });
@@ -3926,17 +3928,17 @@ function seedAutomations(objId){
     createdBy:'Vivek S', updated:'24 Nov 2026'});
   if(objId === 'so') return [
     mk('Stamp the signed date', 'Fills Signed Date in when the order is signed.',
-       {type:'FIELD', field:'so_status', to:'Signed', from:''},
+       {type:'UPDATED', field:'so_status', to:'Signed', from:''},
        [{type:'UPDATE_THIS', sets:[{field:'so_signed', value:'', mode:'TODAY'}]}]),
     mk('Tell delivery about the handoff', 'The delivery owner hears it in the app and by email.',
-       {type:'FIELD', field:'so_status', to:'Handed to Delivery', from:''},
+       {type:'UPDATED', field:'so_status', to:'Handed to Delivery', from:''},
        [{type:'NOTIFY', to:['f:so_owner'], body:'{Order Number} was handed to delivery.'},
         {type:'EMAIL',  to:['f:so_owner'], subject:'{Order Number} is ready for delivery',
          body:'{Account} signed {Order Number} for {Total Contract Value}. Delivery starts now.'}]),
   ];
   if(objId === 'li') return [
     mk('Flag the order when a line is cancelled', 'The order is marked for review, and the owner hears about it.',
-       {type:'FIELD', field:'li_status', to:'Cancelled', from:'Active'},
+       {type:'UPDATED', field:'li_status', to:'Cancelled', from:'Active'},
        [{type:'UPDATE_LINKED', via:'li_so', sets:[{field:'so_exc', value:'Yes', mode:'VALUE'}]},
         {type:'NOTIFY', to:['team:Finance team'], body:'A line on {Sales Order} was cancelled.'}]),
   ];
@@ -3956,8 +3958,10 @@ function seedAutomations(objId){
 
 const AUTO_TRIGGERS = {
   CREATED: {label:'Record is created'},
-  UPDATED: {label:'Record is updated', note:'Any field.'},
-  FIELD:   {label:'A field is updated', note:'Narrow it to a value, or to a change between two values.'},
+  /* One update trigger, not two. "A field is updated" was the same
+     event with a filter on it, so the filter lives inside this one:
+     leave the field blank and it runs on any change. */
+  UPDATED: {label:'Record is updated', cfg:true},
   DELETED: {label:'Record is deleted'},
   DATE:    {label:'A date on the record is reached', later:true,
             note:'Rocketlane schedules automations today; relative to a record’s own date field is new.'},
@@ -4045,9 +4049,8 @@ function triggerText(o, a){
   switch(t.type){
     case 'CREATED': return `A ${name} is created`;
     case 'DELETED': return `A ${name} is deleted`;
-    case 'UPDATED': return `Any field on a ${name} is updated`;
-    case 'FIELD':
-      if(!f) return 'A field is updated';
+    case 'UPDATED':
+      if(!f) return `Any field on a ${name} is updated`;
       if(t.from && t.to) return `${f.label} changes from ${t.from} to ${t.to}`;
       if(t.to) return `${f.label} changes to ${t.to}`;
       return `${f.label} is updated`;
@@ -4245,8 +4248,8 @@ function viewAutomation(){
         <div class="au-lab">Trigger</div>
         ${t.type
           ? `<button class="au-trig" onclick="auPanel({kind:'trigList'})">${ICO.bolt}
-              <span>When <b>${esc((AUTO_TRIGGERS[t.type] || {}).label || '')}</b>${
-                t.type === 'FIELD' ? ` : <span class="v">${esc(auFieldSummary(o, t))}</span>` : ''}</span></button>`
+              <span>When <b>${esc(((AUTO_TRIGGERS[t.type] || {}).label || '').replace('Record', o.label))}</b>${
+                t.type === 'UPDATED' && t.field ? ` : <span class="v">${esc(auFieldSummary(o, t))}</span>` : ''}</span></button>`
           : `<button class="au-dash" onclick="auPanel({kind:'trigList'})">Choose a trigger…</button>`}
       </div>
 
@@ -4382,7 +4385,7 @@ function auPanTrigList(o){
 function auPickTrigger(k){
   const t = AU.d.trigger;
   if(t.type !== k){ t.type = k; t.field = ''; t.from = ''; t.to = ''; }
-  AU.panel = k === 'FIELD' ? {kind:'trigCfg'} : null;
+  AU.panel = (AUTO_TRIGGERS[k] || {}).cfg ? {kind:'trigCfg'} : null;
   render();
 }
 
@@ -4398,13 +4401,14 @@ function auPanTrigCfg(o){
     : `<input class="co-input" value="${esc(t[k] || '')}" placeholder="${ph}" oninput="auTrig('${k}', this.value, true)">`;
   return `<aside class="au-panel">
     ${auPanHead('trig', `<button onclick="auPanel({kind:'trigList'})">Back</button>`,
-      esc(AUTO_TRIGGERS.FIELD.label), ICO.bolt)}
+      `${esc(o.label)} is updated`, ICO.bolt)}
     <div class="au-pan-b au-pan-s">
-      ${field('Select the field that’s updated', true,
+      ${field('Which field', false,
         `<select class="co-input" onchange="auTrig('field', this.value)">
-          <option value="">Select…</option>
+          <option value="">Any field</option>
           ${o.fields.map(x => `<option value="${x.id}" ${t.field === x.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
-        </select>`)}
+        </select>`,
+        'Leave it on any field to run on every change to a ' + esc(o.label.toLowerCase()) + '.')}
       ${t.field ? field('Changes to', false, box('to', 'Any value'),
         'Leave it on any value to run on every change.') : ''}
       ${/* Q2: only a trigger may read the value a field is leaving. */''}
@@ -4413,8 +4417,7 @@ function auPanTrigCfg(o){
     </div>
     <div class="au-pan-f">
       <button class="rl-btn v-outline sz-md" onclick="auClosePanel()"><span class="rl-btn-label">Cancel</span></button>
-      <button class="rl-btn v-primary sz-md" ${t.field ? '' : 'disabled'}
-        onclick="auClosePanel()"><span class="rl-btn-label">Done</span></button>
+      <button class="rl-btn v-primary sz-md" onclick="auClosePanel()"><span class="rl-btn-label">Done</span></button>
     </div>
   </aside>`;
 }
