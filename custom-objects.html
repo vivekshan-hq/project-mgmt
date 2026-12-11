@@ -4273,7 +4273,7 @@ function viewAutomation(){
             ${(b.actions || []).map(act => `
               <button class="au-act" onclick="auPanel({kind:'actCfg', block:'${b.id}', act:'${act.id}'})">
                 ${auTile(act.type)}
-                <span class="au-act-n"><span>${esc(actionMeta(act.type).label)}</span>
+                <span class="au-act-n"><span>${esc(actionTitle(o, act))}</span>
                   <span class="au-act-d">${esc(actionText(o, act))}</span></span>
                 <span class="co-icon-btn" onclick="event.stopPropagation();auDropAction('${b.id}','${act.id}')"
                   title="Remove">${ICO.x}</span>
@@ -4430,23 +4430,55 @@ function auTrig(k, v, quiet){
 }
 
 let auQ = '';
+
+/* The catalogue is grouped by the record an action touches, and named
+   for it: Sales Order actions, Account actions, Project actions. The
+   product does it that way for projects and accounts, and it is what
+   makes "Update account fields" land in the right place without a
+   lookup picker standing in front of it -- the group already said
+   which record, so the action arrives pointed at it. */
+function auActionGroups(o){
+  const g = [{key:'self', title:`${o.label} actions`, items:[
+    {type:'UPDATE_THIS'}, {type:'LINK_RECORDS'},
+    {type:'UPDATE_CHILDREN'}, {type:'DELETE_RECORDS'}]}];
+
+  const byTarget = new Map();
+  o.fields.filter(f => ['LOOKUP','MSLOOKUP'].includes(f.type))
+    .forEach(f => {
+      const t = f.settings.target;
+      if(!byTarget.has(t)) byTarget.set(t, []);
+      byTarget.get(t).push(f);
+    });
+  byTarget.forEach((fields, t) => {
+    const place = !!PLACE_FIELDS[t];
+    const items = fields.map(f => ({
+      type: place ? 'UPDATE_PLACE' : 'UPDATE_LINKED', via:f.id,
+      label:`Update ${targetLabel(t).toLowerCase()} fields${fields.length > 1 ? ` (${f.label})` : ''}`}));
+    if(t === 'PROJECT') items.push({type:'CREATE_BUDGET'}, {type:'CREATE_BILLING'});
+    g.push({key:'t_' + t, title:`${targetLabel(t)} actions`, items});
+  });
+  return g;
+}
+/* What is not about one record in particular stays at the top level,
+   the way Notify someone and Send an email do today. */
+const AU_FLAT = ['CREATE_RECORD','NOTIFY','EMAIL','SLACK','WEBHOOK','CRM','AI','WAIT','FOREACH'];
+const auItemLabel = it => it.label || actionMeta(it.type).label;
+/* Picked from Account actions, it stays "Update account fields" on the
+   block and in its own panel. The generic name only shows when there
+   is no record in front of it. */
+function actionTitle(o, act){
+  if(act.via && ['UPDATE_LINKED','UPDATE_PLACE'].includes(act.type)){
+    const f = o.fields.find(x => x.id === act.via);
+    if(f) return `Update ${targetLabel(f.settings.target).toLowerCase()} fields`;
+  }
+  return actionMeta(act.type).label;
+}
+
 function auPanActList(o){
   const q = auQ.trim().toLowerCase();
-  const hit = m => !q || m.label.toLowerCase().includes(q);
+  const hit = it => !q || auItemLabel(it).toLowerCase().includes(q);
   const open = AU.panel.group;
-  const groupRow = (g, title) => {
-    const items = Object.entries(AUTO_ACTIONS).filter(([, m]) => m.g === g && hit(m));
-    if(!items.length) return '';
-    const isOpen = open === g || !!q;
-    return `
-      <button class="au-row" onclick="auPanel({kind:'actList', block:'${AU.panel.block}', group:'${isOpen && !q ? '' : g}'})">
-        <span class="au-tile" style="background:#EEF1F5;color:#475569">${ICO.cube}</span>
-        <span class="au-row-n">${title}</span>
-        <span class="chev${isOpen ? ' open' : ''}">${ICO.chevRight}</span>
-      </button>
-      ${isOpen ? `<div class="au-sub">${items.map(([k, m]) => auActRow(k, m)).join('')}</div>` : ''}`;
-  };
-  const flat = Object.entries(AUTO_ACTIONS).filter(([, m]) => ['comms','other','logic'].includes(m.g) && hit(m));
+  const groups = auActionGroups(o);
   return `<aside class="au-panel">
     ${auPanHead('act', `Action block ${(AU.d.blocks || []).findIndex(b => b.id === AU.panel.block) + 1}`,
       'Actions', ICO.play)}
@@ -4455,19 +4487,29 @@ function auPanActList(o){
         <div class="co-pick-search">${ICO.search}
           <input class="co-input" placeholder="Search" value="${esc(auQ)}" oninput="auSetQ(this.value)"></div>
       </div>
-      ${groupRow('record', 'Custom object actions')}
-      ${groupRow('standard', 'Rocketlane actions')}
-      ${flat.map(([k, m]) => auActRow(k, m)).join('')}
+      ${groups.map(g => {
+        const items = g.items.filter(hit);
+        if(!items.length) return '';
+        const isOpen = open === g.key || !!q;
+        return `
+          <button class="au-row" onclick="auPanel({kind:'actList', block:'${AU.panel.block}', group:'${isOpen && !q ? '' : g.key}'})">
+            <span class="au-tile" style="background:#EEF1F5;color:#475569">${g.key === 'self' ? ICON_CUBE : ICO.link}</span>
+            <span class="au-row-n">${esc(g.title)}</span>
+            <span class="chev${isOpen ? ' open' : ''}">${ICO.chevRight}</span>
+          </button>
+          ${isOpen ? `<div class="au-sub">${items.map(auActRow).join('')}</div>` : ''}`;
+      }).join('')}
+      ${AU_FLAT.map(t => ({type:t})).filter(hit).map(auActRow).join('')}
     </div>
   </aside>`;
 }
-function auActRow(k, m){
-  const off = m.later || m.open;
+function auActRow(it){
+  const m = actionMeta(it.type), off = m.later || m.open;
   return `<button class="au-row" ${off ? 'disabled' : ''}
     title="${m.later ? 'Not in release 1' : m.open ? 'Still being decided' : esc(m.desc || '')}"
-    onclick="auPickAction('${k}')">
-    ${auTile(k)}
-    <span class="au-row-n">${esc(m.label)}
+    onclick="auPickAction('${it.type}','${it.via || ''}')">
+    ${auTile(it.type)}
+    <span class="au-row-n">${esc(auItemLabel(it))}
       ${m.later ? tag('Later', '', 'sm') : m.open ? tag('Still to decide', '', 'sm') : ''}</span>
   </button>`;
 }
@@ -4479,9 +4521,10 @@ function auSetQ(v){
   const el2 = document.querySelector('.au-panel .co-pick-search .co-input');
   if(el2){ el2.focus(); if(pos != null) el2.setSelectionRange(pos, pos); }
 }
-function auPickAction(type){
+function auPickAction(type, via){
   const b = auBlockOf(AU.panel.block);
   const act = {id:uid('act'), type};
+  if(via) act.via = via;
   if(['UPDATE_THIS','UPDATE_LINKED','UPDATE_PLACE','CREATE_RECORD'].includes(type)) act.sets = [blankSet()];
   if(['NOTIFY','EMAIL'].includes(type)) act.to = [];
   (b.actions || (b.actions = [])).push(act);
@@ -4497,7 +4540,7 @@ function auPanActCfg(o){
   const m = actionMeta(act.type);
   return `<aside class="au-panel">
     ${auPanHead('act', `Action block ${(AU.d.blocks || []).findIndex(b => b.id === block) + 1}`,
-      `Then ${esc(m.label.toLowerCase())}`, auTile(act.type))}
+      `Then ${esc(actionTitle(o, act).toLowerCase())}`, auTile(act.type))}
     <div class="au-pan-b au-pan-s">${auActionBody(o, {id:block}, act)}</div>
     <div class="au-pan-f">
       <button class="rl-btn v-outline sz-md" onclick="auDropAction('${block}','${aid}')">
