@@ -600,49 +600,96 @@ a.pd-acct, .pd-table a{ color:var(--tag-fg-blue); cursor:pointer; }
 
 
 /* ══ Automations ═════════════════════════════════════════════════════
-   One column, read top to bottom: when it runs, then what it does. The
-   blocks are the engine's own shape, so the screen is the rule. */
-.co-au{ max-width:860px; display:flex; flex-direction:column; gap:14px; }
-.co-au-step{ border:1px solid var(--co-border); border-radius:10px; background:var(--card); }
-.co-au-h{ display:flex; align-items:center; gap:10px; padding:11px 16px;
-  border-bottom:1px solid var(--co-border-soft); }
-.co-au-k{ font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
-  color:var(--co-blue); min-width:42px; }
-.co-au-t{ font-size:14px; font-weight:500; flex:1; min-width:0; }
-.co-au-b{ padding:14px 16px; }
-.co-au-b .co-f{ margin-bottom:12px; }
-.co-au-b .co-f:last-child{ margin-bottom:0; }
-.co-au-act{ border:1px solid var(--co-border-soft); border-radius:9px; background:var(--background);
-  margin-bottom:10px; }
-.co-au-act-h{ display:flex; align-items:center; gap:9px; padding:10px 12px; }
-.co-au-act-n{ flex:1; min-width:0; font-size:13.5px; font-weight:500; }
-.co-au-act-b{ padding:0 12px 12px; }
-.co-au-set{ display:flex; gap:8px; align-items:center; margin-bottom:7px; }
-.co-au-set .co-input{ height:34px; font-size:13px; }
-.co-au-set-f{ flex:1; min-width:0; }
-.co-au-set-v{ flex:1.2; min-width:0; }
-.co-au-add{ display:flex; align-items:center; justify-content:center; gap:7px; width:100%;
-  padding:10px; border:1px dashed var(--border); border-radius:9px; font-size:13px;
-  color:var(--muted-foreground); }
-.co-au-add:hover{ border-color:var(--co-blue); color:var(--co-blue); }
-.co-au-add svg{ width:14px; height:14px; }
+   The shipping builder, part for part: a bar with the name and Save, a
+   grey canvas holding one narrow column, and a right-hand panel that
+   does the choosing. Nothing is configured in the column itself, which
+   is why the column stays readable as the rule. ─────────────────── */
+.au-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:20px;
+  padding:14px 26px 16px; background:var(--background); border-bottom:1px solid var(--co-border); }
+.au-crumb{ color:var(--co-blue); font-size:13.5px; cursor:pointer; }
+.au-crumb:hover{ text-decoration:underline; text-underline-offset:3px; }
+.au-title{ display:block; font-size:24px; font-weight:600; border:0; padding:0; margin-top:2px;
+  background:transparent; width:100%; max-width:520px; color:var(--foreground); }
+.au-title:focus{ outline:none; box-shadow:0 2px 0 var(--co-blue); }
+.au-body{ flex:1; min-height:0; display:flex; }
+.au-canvas{ background:#F0F1F3; flex:1; min-width:0; overflow:auto; padding:30px 26px 60px; }
+.au-col{ max-width:600px; display:flex; flex-direction:column; gap:22px; }
+.au-lab{ font-size:13px; color:var(--muted-foreground); margin-bottom:8px; }
+.au-box{ background:var(--background); border-radius:12px; padding:0 16px; height:56px;
+  display:flex; align-items:center; gap:10px; box-shadow:0 1px 2px rgba(16,24,40,.07); }
+.au-box svg{ width:18px; height:18px; color:var(--muted-foreground); flex-shrink:0; }
+.au-box select{ border:0; background:transparent; font-size:15px; color:var(--co-blue);
+  font-weight:500; flex:1; }
+.au-box .co-au-when{ font-size:15px; }
+.au-trig{ background:var(--background); border-radius:12px; padding:18px 16px; font-size:15px;
+  display:flex; align-items:center; gap:9px; box-shadow:0 1px 2px rgba(16,24,40,.07); cursor:pointer; }
+.au-trig b{ font-weight:600; }
+.au-trig .v{ color:var(--co-blue); }
+.au-trig svg{ width:17px; height:17px; color:#E8833A; flex-shrink:0; }
+.au-dash{ width:100%; border:1px dashed color-mix(in oklab, var(--co-blue) 55%, transparent);
+  border-radius:10px; padding:17px; color:var(--co-blue); font-size:15px;
+  display:flex; align-items:center; justify-content:center; gap:9px; background:transparent; }
+.au-dash:hover{ background:color-mix(in oklab, var(--co-blue) 5%, transparent); }
+.au-dash svg{ width:17px; height:17px; }
+.au-blk{ background:var(--background); border-radius:12px; padding:14px 16px 16px;
+  box-shadow:0 1px 2px rgba(16,24,40,.07); display:flex; flex-direction:column; gap:14px; }
+.au-blk-h{ display:flex; align-items:center; gap:10px; }
+.au-link{ color:var(--co-blue); font-size:14.5px; display:inline-flex; align-items:center; gap:9px; }
+.au-link svg{ width:16px; height:16px; }
+.au-rule{ height:1px; background:var(--co-border-soft); }
+.au-addblk{ color:var(--muted-foreground); font-size:14.5px; display:inline-flex; align-items:center;
+  gap:9px; align-self:flex-start; }
+.au-addblk:hover{ color:var(--co-blue); }
+.au-addblk svg{ width:15px; height:15px; }
+.au-act{ display:flex; align-items:center; gap:12px; padding:11px 12px; border-radius:9px;
+  border:1px solid var(--co-border-soft); background:var(--background); width:100%; text-align:left; }
+.au-act:hover{ border-color:color-mix(in oklab, var(--co-blue) 35%, var(--border)); }
+.au-act-n{ flex:1; min-width:0; font-size:14px; }
+.au-act-d{ font-size:12.5px; color:var(--muted-foreground); }
+
+.au-panel{ width:430px; flex-shrink:0; background:var(--background);
+  box-shadow:-10px 0 30px rgba(16,24,40,.10); display:flex; flex-direction:column; min-height:0; }
+.au-pan-h{ padding:15px 20px 17px; }
+.au-pan-h.trig{ background:#FCEFE7; }
+.au-pan-h.act{ background:#E4F5E8; }
+.au-pan-k{ font-size:13.5px; color:var(--foreground); display:flex; align-items:center; gap:8px; }
+.au-pan-k button{ color:var(--co-blue); }
+.au-pan-t{ font-size:21px; font-weight:600; display:flex; align-items:center; gap:10px; margin-top:7px; }
+.au-pan-t svg{ width:19px; height:19px; }
+.au-pan-x{ margin-left:auto; display:grid; place-items:center; color:var(--muted-foreground); }
+.au-pan-x svg{ width:17px; height:17px; }
+.au-pan-b{ flex:1; overflow:auto; }
+.au-pan-s{ padding:14px 18px; }
+.au-pan-f{ display:flex; justify-content:flex-end; gap:10px; padding:13px 20px;
+  border-top:1px solid var(--co-border); }
+.au-row{ display:flex; align-items:center; gap:14px; padding:14px 20px; width:100%; text-align:left;
+  border-bottom:1px solid var(--co-border-soft); font-size:15px; }
+.au-row:hover:not(:disabled){ background:var(--co-rail-hover); }
+.au-row:disabled{ opacity:.5; cursor:not-allowed; }
+.au-row-n{ flex:1; min-width:0; }
+.au-row-t{ font-size:11px; }
+.au-row .chev{ width:16px; height:16px; color:var(--muted-foreground); transition:transform 140ms; }
+.au-row .chev.open{ transform:rotate(90deg); }
+.au-tile{ width:34px; height:34px; border-radius:9px; display:grid; place-items:center; flex-shrink:0; }
+.au-tile svg{ width:18px; height:18px; }
+.au-sub .au-row{ padding-left:44px; }
+.au-pan-sec{ padding:12px 20px 4px; font-size:11px; font-weight:600; letter-spacing:.07em;
+  text-transform:uppercase; color:var(--muted-foreground); }
+.co-au-when{ font-size:13.5px; color:var(--muted-foreground); }
+.co-au-set{ margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--co-border-soft); }
+.co-au-set:last-of-type{ border-bottom:0; padding-bottom:2px; }
+.co-au-set .co-input{ height:34px; font-size:13px; width:100%; }
+.co-au-set-top{ display:flex; gap:8px; align-items:center; }
+.co-au-set-top .co-input{ flex:1; min-width:0; }
+.co-au-set-to{ font-size:12px; color:var(--muted-foreground); margin:7px 0 4px; }
+.co-au-set-val{ display:flex; flex-direction:column; gap:6px; }
+.co-au-chips{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:9px; }
 .co-au-chip{ display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 7px 0 11px;
   border-radius:999px; font-size:12.5px; background:color-mix(in oklab, var(--co-blue) 10%, transparent);
   color:#11325E; }
 .co-au-chip button{ display:grid; place-items:center; color:inherit; opacity:.6; }
 .co-au-chip button:hover{ opacity:1; }
 .co-au-chip svg{ width:12px; height:12px; }
-.co-au-chips{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:9px; }
-.co-au-pick{ display:flex; flex-direction:column; gap:7px; }
-.co-au-pick-g{ font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
-  color:var(--muted-foreground); margin:10px 0 2px; }
-.co-au-pick-i{ display:flex; align-items:flex-start; gap:10px; padding:11px 13px; text-align:left;
-  border:1px solid var(--border); border-radius:var(--radius-md); background:var(--card); }
-.co-au-pick-i:hover:not(:disabled){ border-color:color-mix(in oklab, var(--co-blue) 35%, var(--border)); }
-.co-au-pick-i:disabled{ opacity:.55; cursor:not-allowed; }
-.co-au-pick-n{ display:block; font-size:14px; font-weight:600; }
-.co-au-pick-d{ display:block; font-size:12.5px; color:var(--muted-foreground); margin-top:2px; line-height:1.5; }
-.co-au-when{ font-size:13.5px; color:var(--muted-foreground); }
 
 /* ══ Layout editor ═══════════════════════════════════════════════════
    Palette left, the record right. */
@@ -1381,6 +1428,12 @@ function systemFields(o){
 }
 const ICO = {
   bolt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12z"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16M8 5l10 7-10 7z"/></svg>',
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 5v6h-6"/></svg>',
+  mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+  chevRight:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
   plus:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
   back:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>',
   x:'<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>',
@@ -4018,7 +4071,7 @@ function tabAutomations(o){
   const on = list.filter(a => a.active).length;
 
   const rows = list.length ? list.map(a => `
-    <tr class="is-clickable" onclick="go('automation','${o.id}','${a.id}')">
+    <tr class="is-clickable" onclick="openAuto('${o.id}','${a.id}')">
       <td style="padding-left:20px">
         <div class="co-fname">${esc(a.name)}</div>
         ${a.description ? `<div style="font-size:12.5px;color:var(--muted-foreground)">${esc(a.description)}</div>` : ''}
@@ -4068,7 +4121,7 @@ function toggleAuto(objId, autoId){
 function autoMenu(ev, objId, autoId){
   const o = obj(objId), a = allAutos(o).find(x => x.id === autoId);
   showMenu(ev, [
-    {label:'Edit', fn:() => go('automation', objId, autoId)},
+    {label:'Edit', fn:() => openAuto(objId, autoId)},
     {label:'Duplicate', fn:() => {
       const copy = JSON.parse(JSON.stringify(a));
       copy.id = uid('au'); copy.name = a.name + ' copy'; copy.active = false; copy.updated = today();
@@ -4083,196 +4136,378 @@ function autoMenu(ev, objId, autoId){
     }},
   ]);
 }
-function newAuto(objId){
-  const o = obj(objId);
-  const a = {id:uid('au'), name:`New automation`, description:'', active:false,
-             trigger:{type:'CREATED', field:'', from:'', to:''},
-             blocks:[blankBlock()], createdBy:'Vivek S', updated:today()};
-  allAutos(o).push(a);
-  o.updated = today(); save();
-  go('automation', objId, a.id);
-}
+/* Nothing is written until Save, so a new automation is a draft the
+   object has not heard of yet. */
+function newAuto(objId){ openAuto(objId, null); }
 
 /* ── The automation builder ───────────────────────────────────────
-   A page rather than a drawer: a trigger, its conditions and several
-   action blocks do not fit beside a form, and the thing being built
-   reads top to bottom. ──────────────────────────────────────────── */
-function autoOf(){
-  const o = obj(route.id);
-  if(!o) return {};
-  return {o, a:allAutos(o).find(x => x.id === route.tab)};
+   Built to the shipping screen: a bar carrying the name and Save, a
+   grey canvas holding one narrow column, and a right-hand panel that
+   does every choice. The column is only ever the rule in words, which
+   is what makes it readable at a glance; the panel is where the detail
+   lives, exactly as the product does it.
+
+   Save is explicit here, so the draft is held apart from the object
+   until it is pressed. ─────────────────────────────────────────── */
+let AU = null;          // {objId, autoId, d, panel}
+
+function openAuto(objId, autoId){
+  const o = obj(objId);
+  const a = autoId ? allAutos(o).find(x => x.id === autoId) : null;
+  AU = {objId, autoId: autoId || null, panel:null,
+    d: a ? JSON.parse(JSON.stringify(a))
+         : {id:uid('au'), name:'', description:'', active:true,
+            trigger:{type:'', field:'', from:'', to:''},
+            blocks:[blankBlock()], createdBy:'Vivek S', updated:today()}};
+  route = {view:'automation', id:objId, tab:'automations', recordId:null, open:null};
+  render();
 }
+function auCancel(){ AU = null; go('object', route.id, 'automations'); }
+function auSaveAll(){
+  const o = obj(AU.objId), d = AU.d;
+  d.name = (d.name || '').trim() || 'Untitled';
+  d.updated = today();
+  const i = allAutos(o).findIndex(x => x.id === d.id);
+  if(i >= 0) o.automations[i] = d; else o.automations.push(d);
+  o.updated = today();
+  const name = d.name;
+  AU = null; save(); go('object', o.id, 'automations');
+  toast(`${name} saved.`);
+}
+const auReady = () => AU && AU.d.trigger.type && autoActions(AU.d).length;
+
 function viewAutomation(){
-  const {o, a} = autoOf();
-  if(!o){ route.view = 'list'; return viewList(); }
-  if(!a){ route.view = 'object'; route.tab = 'automations'; return viewObject(); }
-  const t = a.trigger;
+  if(!AU){ route.view = 'object'; return viewObject(); }
+  const o = obj(AU.objId), d = AU.d, t = d.trigger;
 
-  const head = `
-    <div class="co-head">
-      <div class="co-crumb"><a onclick="go('list')">Custom objects</a><span>›</span>
-        <a onclick="go('object','${o.id}','automations')">${esc(o.label)}</a><span>›</span>
-        <span>${esc(a.name)}</span></div>
-      <div style="display:flex;align-items:flex-start;gap:14px">
-        <div style="flex:1;min-width:0">
-          <div class="co-title">${ICO.bolt} ${esc(a.name)}</div>
-          <div class="co-desc">${esc(triggerText(o, a))}${actionSummary(o, a) ? ', then ' + esc(actionSummary(o, a).toLowerCase()) : ''}.</div>
-        </div>
-        <div class="co-sw" style="margin:0;border:0;padding:0">
-          <button class="sc-switch${a.active ? ' sc-switch--on' : ''}" role="switch" aria-checked="${!!a.active}"
-            onclick="toggleAuto('${o.id}','${a.id}')"><span class="sc-switch-thumb"></span></button>
-          <div style="font-size:13px;color:var(--muted-foreground)">${a.active ? 'Enabled' : 'Disabled'}</div>
-        </div>
+  return `
+    <div class="au-top">
+      <div style="flex:1;min-width:0">
+        <div class="au-crumb" onclick="auCancel()">Automations</div>
+        <input class="au-title" value="${esc(d.name)}" placeholder="Untitled"
+          oninput="AU.d.name = this.value">
       </div>
-    </div>`;
-
-  return head + `<div class="co-scroll"><div class="co-au">
-    <div class="co-au-step">
-      <div class="co-au-h"><span class="co-au-k">Name</span></div>
-      <div class="co-au-b">
-        <div class="co-f-row">
-          ${field('Automation name', true,
-            `<input class="co-input" value="${esc(a.name)}" placeholder="eg. Stamp the signed date"
-              oninput="auSet('name', this.value)">`)}
-          ${field('Description', false,
-            `<input class="co-input" value="${esc(a.description)}" placeholder="A note for admins"
-              oninput="auSet('description', this.value)">`)}
-        </div>
+      <div style="display:flex;gap:10px">
+        <button class="rl-btn v-outline sz-md" onclick="auCancel()"><span class="rl-btn-label">Cancel</span></button>
+        <button class="rl-btn v-primary sz-md" ${auReady() ? '' : 'disabled'}
+          title="${auReady() ? '' : 'A trigger and at least one action first'}"
+          onclick="auSaveAll()"><span class="rl-btn-label">Save</span></button>
       </div>
     </div>
 
-    <div class="co-au-step">
-      <div class="co-au-h"><span class="co-au-k">When</span>
-        <span class="co-au-t">${esc(triggerText(o, a))}</span></div>
-      <div class="co-au-b">
-        <div class="co-f"><div class="rl-field">
-          <select class="co-input" onchange="auTrig('type', this.value)">
-            ${Object.entries(AUTO_TRIGGERS).map(([k, m]) => `
-              <option value="${k}" ${t.type === k ? 'selected' : ''} ${m.later ? 'disabled' : ''}>
-                ${esc(m.label)}${m.later ? ' (later)' : ''}</option>`).join('')}
-          </select>
-          ${AUTO_TRIGGERS[t.type] && AUTO_TRIGGERS[t.type].note
-            ? `<div class="rl-field-hint">${AUTO_TRIGGERS[t.type].note}</div>` : ''}
-        </div></div>
+    <div class="au-body"><div class="au-canvas"><div class="au-col">
+      <div>
+        <div class="au-lab">Trigger this rule on</div>
+        <div class="au-box">${ICON_CUBE}
+          <span class="co-au-when" style="color:var(--co-blue);font-weight:500">All ${esc(o.plural)}</span>
+          <span style="margin-left:auto;font-size:12.5px;color:var(--muted-foreground)">Set by the object you are on</span>
+        </div>
+      </div>
 
-        ${t.type === 'FIELD' ? `
-          <div class="co-f-row">
-            ${field('Which field', true,
-              `<select class="co-input" onchange="auTrig('field', this.value)">
-                <option value="">Choose a field…</option>
-                ${o.fields.map(f => `<option value="${f.id}" ${t.field === f.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
-              </select>`)}
-            ${(() => {
-              const f = o.fields.find(x => x.id === t.field);
-              const vals = f && f.type === 'SELECT' ? (f.settings.options || []).map(x => x.label) : null;
-              const box = (k, ph) => vals
-                ? `<select class="co-input" onchange="auTrig('${k}', this.value)">
-                     <option value="">${ph}</option>
-                     ${vals.map(v => `<option ${t[k] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-                   </select>`
-                : `<input class="co-input" value="${esc(t[k] || '')}" placeholder="${ph}" oninput="auTrig('${k}', this.value)">`;
-              return field('Changes to', false, box('to', 'Any value'),
-                'Leave it on any value to run on every change.');
-            })()}
+      <div>
+        <div class="au-lab">Trigger</div>
+        ${t.type
+          ? `<button class="au-trig" onclick="auPanel({kind:'trigList'})">${ICO.bolt}
+              <span>When <b>${esc((AUTO_TRIGGERS[t.type] || {}).label || '')}</b>${
+                t.type === 'FIELD' ? ` : <span class="v">${esc(auFieldSummary(o, t))}</span>` : ''}</span></button>`
+          : `<button class="au-dash" onclick="auPanel({kind:'trigList'})">Choose a trigger…</button>`}
+      </div>
+
+      ${(d.blocks || []).map((b, i) => `
+        <div>
+          <div class="au-lab" style="display:flex;align-items:center;gap:10px">
+            <span>Action block ${i + 1}</span>
+            ${d.blocks.length > 1 ? `<button class="co-icon-btn" title="Remove this block"
+              onclick="auDropBlock('${b.id}')">${ICO.trash}</button>` : ''}
           </div>
-          ${/* Q2: a trigger may read the value a field is leaving, which
-                a validation rule cannot. It is optional, and off by
-                default, because most automations do not need it. */''}
-          ${t.to ? field('Changing from', false, (() => {
-              const f = o.fields.find(x => x.id === t.field);
-              const vals = f && f.type === 'SELECT' ? (f.settings.options || []).map(x => x.label) : null;
-              return vals
-                ? `<select class="co-input" style="max-width:300px" onchange="auTrig('from', this.value)">
-                     <option value="">Any value</option>
-                     ${vals.map(v => `<option ${t.from === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-                   </select>`
-                : `<input class="co-input" style="max-width:300px" value="${esc(t.from || '')}" placeholder="Any value"
-                     oninput="auTrig('from', this.value)">`;
-            })(), 'Only a trigger can read the value a field is leaving. A validation rule cannot.') : ''}
-        ` : ''}
-      </div>
-    </div>
+          <div class="au-blk">
+            ${b.condition ? `
+              <div onmousedown="auCB('${b.id}')" onfocusin="auCB('${b.id}')">
+                ${conditionBuilder(o, b.condition, 'Run this block when')}
+                <button class="au-link" style="margin-top:8px" onclick="auBlockCond('${b.id}', false)">
+                  ${ICO.x}<span>Remove conditions</span></button>
+              </div>`
+            : `<button class="au-link" onclick="auBlockCond('${b.id}', true)">
+                ${ICO.filter}<span>Add conditions</span></button>`}
+            <div class="au-rule"></div>
+            ${(b.actions || []).map(act => `
+              <button class="au-act" onclick="auPanel({kind:'actCfg', block:'${b.id}', act:'${act.id}'})">
+                ${auTile(act.type)}
+                <span class="au-act-n"><span>${esc(actionMeta(act.type).label)}</span>
+                  <span class="au-act-d">${esc(actionText(o, act))}</span></span>
+                <span class="co-icon-btn" onclick="event.stopPropagation();auDropAction('${b.id}','${act.id}')"
+                  title="Remove">${ICO.x}</span>
+              </button>`).join('')}
+            <button class="au-dash" onclick="auPanel({kind:'actList', block:'${b.id}'})">
+              ${ICO.play}<span>Add an action</span></button>
+          </div>
+        </div>`).join('')}
 
-    ${(a.blocks || []).map((b, i) => auBlock(o, a, b, i)).join('')}
-
-    <button class="co-au-add" onclick="auAddBlock()">${ICO.plus} Add another block</button>
-
-    <div class="co-note">
-      <span class="co-note-ico">${ICO.info}</span>
-      <div>Blocks run in order, and a block with conditions is skipped when they do not hold.
-        An update made here can set another automation off; that chain stops at a fixed depth.</div>
-    </div>
-  </div></div>`;
-}
-
-function auBlock(o, a, b, i){
-  const many = (a.blocks || []).length > 1;
-  return `
-    <div class="co-au-step">
-      <div class="co-au-h"><span class="co-au-k">Then</span>
-        <span class="co-au-t">${(() => {
-          const txt = b.condition ? truncate(conditionText(o, b.condition), 60) : '';
-          const cond = b.condition ? (txt ? `only when ${esc(txt)}` : 'only when its conditions hold') : '';
-          return [many ? `Block ${i + 1}` : '', cond].filter(Boolean).join(' · ');
-        })()}</span>
-        ${b.condition
-          ? `<button class="co-icon-btn" title="Run this block every time" onclick="auBlockCond('${b.id}', false)">${ICO.filter}</button>`
-          : `<button class="rl-btn v-ghost sz-sm" onclick="auBlockCond('${b.id}', true)">
-               ${ICO.filter}<span class="rl-btn-label">Add conditions</span></button>`}
-        ${many ? `<button class="co-icon-btn" title="Remove this block" onclick="auDropBlock('${b.id}')">${ICO.trash}</button>` : ''}
-      </div>
-      <div class="co-au-b">
-        ${b.condition ? `
-          ${/* The condition builder talks to whichever root CB points at,
-               and a page can hold several. Pointing it at this block the
-               moment the pointer or the caret lands inside keeps one
-               builder serving them all. */''}
-          <div style="margin-bottom:14px" onmousedown="auCB('${b.id}')" onfocusin="auCB('${b.id}')">
-            ${conditionBuilder(o, b.condition, 'Run this block when')}
-          </div>` : ''}
-
-        ${(b.actions || []).map(act => auAction(o, b, act)).join('')}
-
-        <button class="co-au-add" onclick="auAddAction('${b.id}')">${ICO.plus} Add action</button>
-      </div>
+      <button class="au-addblk" onclick="auAddBlock()">${ICO.plus}<span>Add action block</span></button>
+    </div></div>
+    ${AU.panel ? auPanelHtml(o) : ''}
     </div>`;
 }
 
-function auAction(o, b, act){
+const auFieldSummary = (o, t) => {
+  const f = o.fields.find(x => x.id === t.field);
+  if(!f) return 'Choose a field';
+  if(t.from && t.to) return `${f.label}: ${t.from} to ${t.to}`;
+  if(t.to) return `${f.label}: ${t.to}`;
+  return f.label;
+};
+
+/* The icon tiles the catalogue uses, tinted by what the action touches
+   rather than decorated one by one. */
+const AU_TINT = {record:['#E4F5E8','#2E7D4F'], standard:['#E8F0FE','#2563EB'],
+                 comms:['#F3E8FF','#7C3AED'], other:['#E2E8F0','#475569'], logic:['#FEF3C7','#B45309']};
+const AU_GLYPH = {CREATE_RECORD:'cube', LINK_RECORDS:'link', DELETE_RECORDS:'trash',
+  CREATE_BUDGET:'cube', CREATE_BILLING:'cube', NOTIFY:'bell', EMAIL:'mail', SLACK:'bell',
+  WEBHOOK:'link', CRM:'link', AI:'bolt', WAIT:'clock', FOREACH:'clock'};
+function auTile(type){
+  const m = actionMeta(type), c = AU_TINT[m.g] || AU_TINT.other;
+  return `<span class="au-tile" style="background:${c[0]};color:${c[1]}">${ICO[AU_GLYPH[type] || 'refresh']}</span>`;
+}
+
+/* ── The panel ────────────────────────────────────────────────────
+   Four states, one frame: pick a trigger, configure it, pick an action,
+   configure it. Each one is a step the product shows the same way. */
+function auPanel(p){ AU.panel = p; render(); }
+function auClosePanel(){ AU.panel = null; render(); }
+const auBlockOf = id => (AU.d.blocks || []).find(x => x.id === id);
+const auActOf = (bid, aid) => (auBlockOf(bid).actions || []).find(x => x.id === aid);
+
+function auPanelHtml(o){
+  const p = AU.panel;
+  if(p.kind === 'trigList')  return auPanTrigList(o);
+  if(p.kind === 'trigCfg')   return auPanTrigCfg(o);
+  if(p.kind === 'actList')   return auPanActList(o);
+  if(p.kind === 'actCfg')    return auPanActCfg(o);
+  return '';
+}
+const auPanHead = (tint, kicker, title, icon) => `
+  <div class="au-pan-h ${tint}">
+    <div class="au-pan-k">${kicker}
+      <button class="au-pan-x" onclick="auClosePanel()" aria-label="Close">${ICO.x}</button></div>
+    <div class="au-pan-t">${icon}<span>${title}</span></div>
+  </div>`;
+
+function auPanTrigList(o){
+  return `<aside class="au-panel">
+    ${auPanHead('trig', 'Choose', `${esc(o.label)} triggers`, ICO.bolt)}
+    <div class="au-pan-b">
+      ${Object.entries(AUTO_TRIGGERS).map(([k, m]) => `
+        <button class="au-row" ${m.later ? 'disabled' : ''} onclick="auPickTrigger('${k}')">
+          <span class="au-tile" style="background:${m.later ? '#E2E8F0' : '#FDEDE4'};color:${m.later ? '#64748B' : '#C2693A'}">${ICO.bolt}</span>
+          <span class="au-row-n">${esc(m.label.replace('Record', o.label))}
+            ${m.later ? tag('Later', '', 'sm') : ''}</span>
+        </button>`).join('')}
+    </div>
+  </aside>`;
+}
+function auPickTrigger(k){
+  const t = AU.d.trigger;
+  if(t.type !== k){ t.type = k; t.field = ''; t.from = ''; t.to = ''; }
+  AU.panel = k === 'FIELD' ? {kind:'trigCfg'} : null;
+  render();
+}
+
+function auPanTrigCfg(o){
+  const t = AU.d.trigger;
+  const f = o.fields.find(x => x.id === t.field);
+  const vals = f && f.type === 'SELECT' ? (f.settings.options || []).map(x => x.label) : null;
+  const box = (k, ph) => vals
+    ? `<select class="co-input" onchange="auTrig('${k}', this.value)">
+         <option value="">${ph}</option>
+         ${vals.map(v => `<option ${t[k] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+       </select>`
+    : `<input class="co-input" value="${esc(t[k] || '')}" placeholder="${ph}" oninput="auTrig('${k}', this.value, true)">`;
+  return `<aside class="au-panel">
+    ${auPanHead('trig', `<button onclick="auPanel({kind:'trigList'})">Back</button>`,
+      esc(AUTO_TRIGGERS.FIELD.label), ICO.bolt)}
+    <div class="au-pan-b au-pan-s">
+      ${field('Select the field that’s updated', true,
+        `<select class="co-input" onchange="auTrig('field', this.value)">
+          <option value="">Select…</option>
+          ${o.fields.map(x => `<option value="${x.id}" ${t.field === x.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
+        </select>`)}
+      ${t.field ? field('Changes to', false, box('to', 'Any value'),
+        'Leave it on any value to run on every change.') : ''}
+      ${/* Q2: only a trigger may read the value a field is leaving. */''}
+      ${t.to ? field('Changing from', false, box('from', 'Any value'),
+        'Only a trigger can read the value a field is leaving. A validation rule cannot.') : ''}
+    </div>
+    <div class="au-pan-f">
+      <button class="rl-btn v-outline sz-md" onclick="auClosePanel()"><span class="rl-btn-label">Cancel</span></button>
+      <button class="rl-btn v-primary sz-md" ${t.field ? '' : 'disabled'}
+        onclick="auClosePanel()"><span class="rl-btn-label">Done</span></button>
+    </div>
+  </aside>`;
+}
+function auTrig(k, v, quiet){
+  const t = AU.d.trigger;
+  t[k] = v;
+  if(k === 'field'){ t.to = ''; t.from = ''; }
+  if(k === 'to' && !v) t.from = '';
+  if(!quiet) render();
+}
+
+let auQ = '';
+function auPanActList(o){
+  const q = auQ.trim().toLowerCase();
+  const hit = m => !q || m.label.toLowerCase().includes(q);
+  const open = AU.panel.group;
+  const groupRow = (g, title) => {
+    const items = Object.entries(AUTO_ACTIONS).filter(([, m]) => m.g === g && hit(m));
+    if(!items.length) return '';
+    const isOpen = open === g || !!q;
+    return `
+      <button class="au-row" onclick="auPanel({kind:'actList', block:'${AU.panel.block}', group:'${isOpen && !q ? '' : g}'})">
+        <span class="au-tile" style="background:#EEF1F5;color:#475569">${ICO.cube}</span>
+        <span class="au-row-n">${title}</span>
+        <span class="chev${isOpen ? ' open' : ''}">${ICO.chevRight}</span>
+      </button>
+      ${isOpen ? `<div class="au-sub">${items.map(([k, m]) => auActRow(k, m)).join('')}</div>` : ''}`;
+  };
+  const flat = Object.entries(AUTO_ACTIONS).filter(([, m]) => ['comms','other','logic'].includes(m.g) && hit(m));
+  return `<aside class="au-panel">
+    ${auPanHead('act', `Action block ${(AU.d.blocks || []).findIndex(b => b.id === AU.panel.block) + 1}`,
+      'Actions', ICO.play)}
+    <div class="au-pan-b">
+      <div class="au-pan-s" style="padding-bottom:4px">
+        <div class="co-pick-search">${ICO.search}
+          <input class="co-input" placeholder="Search" value="${esc(auQ)}" oninput="auSetQ(this.value)"></div>
+      </div>
+      ${groupRow('record', 'Custom object actions')}
+      ${groupRow('standard', 'Rocketlane actions')}
+      ${flat.map(([k, m]) => auActRow(k, m)).join('')}
+    </div>
+  </aside>`;
+}
+function auActRow(k, m){
+  const off = m.later || m.open;
+  return `<button class="au-row" ${off ? 'disabled' : ''}
+    title="${m.later ? 'Not in release 1' : m.open ? 'Still being decided' : esc(m.desc || '')}"
+    onclick="auPickAction('${k}')">
+    ${auTile(k)}
+    <span class="au-row-n">${esc(m.label)}
+      ${m.later ? tag('Later', '', 'sm') : m.open ? tag('Still to decide', '', 'sm') : ''}</span>
+  </button>`;
+}
+function auSetQ(v){
+  auQ = v;
+  const el = document.querySelector('.au-panel .co-pick-search .co-input');
+  const pos = el ? el.selectionStart : null;
+  render();
+  const el2 = document.querySelector('.au-panel .co-pick-search .co-input');
+  if(el2){ el2.focus(); if(pos != null) el2.setSelectionRange(pos, pos); }
+}
+function auPickAction(type){
+  const b = auBlockOf(AU.panel.block);
+  const act = {id:uid('act'), type};
+  if(['UPDATE_THIS','UPDATE_LINKED','UPDATE_PLACE','CREATE_RECORD'].includes(type)) act.sets = [blankSet()];
+  if(['NOTIFY','EMAIL'].includes(type)) act.to = [];
+  (b.actions || (b.actions = [])).push(act);
+  auQ = '';
+  AU.panel = {kind:'actCfg', block:b.id, act:act.id};
+  render();
+}
+
+function auPanActCfg(o){
+  const {block, act:aid} = AU.panel;
+  const act = auActOf(block, aid);
+  if(!act){ AU.panel = null; return ''; }
   const m = actionMeta(act.type);
-  return `
-    <div class="co-au-act">
-      <div class="co-au-act-h">
-        <span class="co-au-act-n">${esc(m.label)}</span>
-        <button class="co-icon-btn" title="Remove" onclick="auDropAction('${b.id}','${act.id}')">${ICO.x}</button>
-      </div>
-      <div class="co-au-act-b">${auActionBody(o, b, act)}</div>
-    </div>`;
+  return `<aside class="au-panel">
+    ${auPanHead('act', `Action block ${(AU.d.blocks || []).findIndex(b => b.id === block) + 1}`,
+      `Then ${esc(m.label.toLowerCase())}`, auTile(act.type))}
+    <div class="au-pan-b au-pan-s">${auActionBody(o, {id:block}, act)}</div>
+    <div class="au-pan-f">
+      <button class="rl-btn v-outline sz-md" onclick="auDropAction('${block}','${aid}')">
+        <span class="rl-btn-label">Remove</span></button>
+      <button class="rl-btn v-primary sz-md" onclick="auClosePanel()"><span class="rl-btn-label">Done</span></button>
+    </div>
+  </aside>`;
 }
 
+/* ── Editing the draft ───────────────────────────────────────────── */
+function auAddBlock(){ (AU.d.blocks || (AU.d.blocks = [])).push(blankBlock()); render(); }
+function auDropBlock(id){ AU.d.blocks = AU.d.blocks.filter(x => x.id !== id); AU.panel = null; render(); }
+function auBlockCond(id, on){
+  const b = auBlockOf(id);
+  b.condition = on ? {mode:'BUILDER', match:'ALL', rows:[blankRow()], formula:''} : null;
+  render();
+}
+/* Several condition builders, one CB: whichever block the pointer or
+   the caret is in owns it. */
+function auCB(id){ CB = {root:() => auBlockOf(id).condition, render:() => render()}; }
+function auDropAction(blockId, actId){
+  const b = auBlockOf(blockId);
+  b.actions = (b.actions || []).filter(x => x.id !== actId);
+  AU.panel = null; render();
+}
+function auActSet(blockId, actId, k, v, quiet){
+  const act = auActOf(blockId, actId);
+  act[k] = v;
+  if(k === 'via' || k === 'object') act.sets = [blankSet()];
+  if(!quiet) render();
+}
+function auTo(blockId, actId, id){
+  if(!id) return;
+  const act = auActOf(blockId, actId);
+  const to = act.to || (act.to = []);
+  const i = to.indexOf(id);
+  if(i >= 0) to.splice(i, 1); else to.push(id);
+  render();
+}
+const auSetsOf = (blockId, actId) => {
+  const act = auActOf(blockId, actId);
+  return act.sets || (act.sets = [blankSet()]);
+};
+function auAddSet(blockId, actId){ auSetsOf(blockId, actId).push(blankSet()); render(); }
+function auDropSet(blockId, actId, i){
+  const rows = auSetsOf(blockId, actId);
+  rows.splice(i, 1);
+  if(!rows.length) rows.push(blankSet());
+  render();
+}
+function auSetField(blockId, actId, i, v){
+  const r = auSetsOf(blockId, actId)[i];
+  r.field = v; r.value = ''; r.mode = 'VALUE';
+  render();
+}
+function auSetValue(blockId, actId, i, v){ auSetsOf(blockId, actId)[i].value = v; }
+function auSetMode(blockId, actId, i, v){
+  const r = auSetsOf(blockId, actId)[i];
+  r.mode = v; if(v === 'TODAY') r.value = '';
+  render();
+}
+
+/* The body of one action, shown in the panel. Every action that writes
+   uses the same two columns, so they are built once. */
 function auActionBody(o, b, act){
   const P = `'${b.id}','${act.id}'`;
   switch(act.type){
     case 'UPDATE_THIS':
-      return auSets(o, b, act, o.id);
+      return `<div class="co-au-when" style="margin-bottom:12px">Perform this action on
+        <div style="font-weight:600;color:var(--foreground);margin-top:3px">The ${esc(o.label.toLowerCase())} that set this off</div></div>
+        ${auSets(o, b, act, o.id)}`;
 
     case 'UPDATE_LINKED':
     case 'UPDATE_PLACE': {
       const kind = act.type === 'UPDATE_PLACE' ? 'PLACE' : 'OBJECT';
       const opts = lookupsTo(o, kind);
-      if(!opts.length) return `<div class="co-rel-empty" style="padding:4px 0">
-        ${esc(o.label)} has no lookup to ${kind === 'PLACE' ? 'an account, project, budget, phase or task' : 'another custom object'} yet.
-        Add one on <button class="co-link" onclick="go('object','${o.id}','fields')">Fields</button>.</div>`;
+      if(!opts.length) return `<div class="co-rel-empty">${esc(o.label)} has no lookup to
+        ${kind === 'PLACE' ? 'an account, project, budget, phase or task' : 'another custom object'} yet.
+        Add one on <button class="co-link" onclick="auCancel();go('object','${o.id}','fields')">Fields</button>.</div>`;
       const via = o.fields.find(f => f.id === act.via);
       return `
-        <div class="co-f" style="margin-bottom:10px"><div class="rl-field">
-          <label class="rl-field-label">Which record</label>
-          <select class="co-input" onchange="auActSet(${P},'via', this.value)">
+        ${field('Perform this action on', true,
+          `<select class="co-input" onchange="auActSet(${P},'via', this.value)">
             <option value="">Choose a lookup…</option>
             ${opts.map(f => `<option value="${f.id}" ${act.via === f.id ? 'selected' : ''}>
               ${esc(f.label)} (${esc(targetLabel(f.settings.target))})</option>`).join('')}
-          </select>
-        </div></div>
+          </select>`)}
         ${via ? auSets(o, b, act, via.settings.target) : ''}`;
     }
 
@@ -4280,41 +4515,34 @@ function auActionBody(o, b, act){
       const targets = state.objects.filter(x => !isLinking(x));
       const t = obj(act.object);
       return `
-        <div class="co-f" style="margin-bottom:10px"><div class="rl-field">
-          <label class="rl-field-label">Which object</label>
-          <select class="co-input" onchange="auActSet(${P},'object', this.value)">
+        ${field('Which object', true,
+          `<select class="co-input" onchange="auActSet(${P},'object', this.value)">
             <option value="">Choose an object…</option>
             ${targets.map(x => `<option value="${x.id}" ${act.object === x.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
-          </select>
-          <div class="rl-field-hint">Records on Rocketlane’s own objects are not created here. Projects come from the CRM integration.</div>
-        </div></div>
+          </select>`,
+          'Rocketlane’s own records are not created here. Projects come from the CRM integration.')}
         ${t ? auSets(o, b, act, t.id) : ''}`;
     }
 
     case 'LINK_RECORDS': {
       const ms = o.fields.filter(f => f.type === 'MSLOOKUP');
-      if(!ms.length) return `<div class="co-rel-empty" style="padding:4px 0">
-        ${esc(o.label)} has no multi-select lookup yet.</div>`;
+      if(!ms.length) return `<div class="co-rel-empty">${esc(o.label)} has no multi-select lookup yet.</div>`;
       const via = o.fields.find(f => f.id === act.via);
       const from = via ? o.fields.filter(f => f.type === 'LOOKUP' && f.settings.target === via.settings.target) : [];
       return `
-        <div class="co-f" style="margin-bottom:10px"><div class="rl-field">
-          <label class="rl-field-label">Which link</label>
-          <select class="co-input" onchange="auActSet(${P},'via', this.value)">
+        ${field('Which link', true,
+          `<select class="co-input" onchange="auActSet(${P},'via', this.value)">
             <option value="">Choose a multi-select lookup…</option>
             ${ms.map(f => `<option value="${f.id}" ${act.via === f.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
-          </select>
-        </div></div>
-        ${via ? (from.length ? `
-          <div class="co-f"><div class="rl-field">
-            <label class="rl-field-label">Link the ${esc(targetLabel(via.settings.target).toLowerCase())} found through</label>
-            <select class="co-input" onchange="auActSet(${P},'from', this.value)">
+          </select>`)}
+        ${via ? (from.length
+          ? field(`Link the ${esc(targetLabel(via.settings.target).toLowerCase())} found through`, true,
+            `<select class="co-input" onchange="auActSet(${P},'from', this.value)">
               <option value="">Choose a lookup…</option>
               ${from.map(f => `<option value="${f.id}" ${act.from === f.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
-            </select>
-          </div></div>`
-        : `<div class="co-rel-empty" style="padding:4px 0">Nothing on ${esc(o.label)} points at a single
-            ${esc(targetLabel(via.settings.target).toLowerCase())}, so there is no record to link yet.</div>`) : ''}`;
+            </select>`)
+          : `<div class="co-rel-empty">Nothing on ${esc(o.label)} points at a single
+              ${esc(targetLabel(via.settings.target).toLowerCase())}, so there is no record to link yet.</div>`) : ''}`;
     }
 
     case 'NOTIFY':
@@ -4322,199 +4550,80 @@ function auActionBody(o, b, act){
       const opts = recipientOptions(o);
       const to = act.to || [];
       return `
-        <div class="co-f" style="margin-bottom:10px"><div class="rl-field">
-          <label class="rl-field-label">Who</label>
+        <div class="co-f"><div class="rl-field">
+          <label class="rl-field-label">Who <span class="rl-field-required">*</span></label>
           ${to.length ? `<div class="co-au-chips">${to.map(id => `
             <span class="co-au-chip">${esc(recipientLabel(o, id))}
               <button onclick="auTo(${P},'${id}')" aria-label="Remove">${ICO.x}</button></span>`).join('')}</div>` : ''}
-          <select class="co-input" style="max-width:320px" onchange="auTo(${P}, this.value)">
+          <select class="co-input" onchange="auTo(${P}, this.value)">
             <option value="">Add someone…</option>
             ${opts.filter(x => !to.includes(x.id)).map(x => `<option value="${x.id}">${esc(x.label)}</option>`).join('')}
           </select>
         </div></div>
-        ${act.type === 'EMAIL' ? `
-          ${field('Subject', false,
-            `<input class="co-input" value="${esc(act.subject || '')}" placeholder="eg. {Order Number} is ready for delivery"
-              oninput="auActSet(${P},'subject', this.value, true)">`)}
-          ${field('Message', false,
-            `<textarea class="co-input" rows="3" placeholder="Field values can be used, written as {Field}."
-              oninput="auActSet(${P},'body', this.value, true)">${esc(act.body || '')}</textarea>`)}
-        ` : field('Message', false,
-            `<input class="co-input" value="${esc(act.body || '')}" placeholder="eg. {Order Number} was handed to delivery"
-              oninput="auActSet(${P},'body', this.value, true)">`)}`;
+        ${act.type === 'EMAIL' ? field('Subject', false,
+          `<input class="co-input" value="${esc(act.subject || '')}" placeholder="eg. {Order Number} is ready for delivery"
+            oninput="auActSet(${P},'subject', this.value, true)">`) : ''}
+        ${field('Message', false,
+          `<textarea class="co-input" rows="3" placeholder="Field values can be used, written as {Field}."
+            oninput="auActSet(${P},'body', this.value, true)">${esc(act.body || '')}</textarea>`)}`;
     }
 
     default:
-      return `<div class="co-rel-empty" style="padding:4px 0">${esc(actionMeta(act.type).desc)}</div>`;
+      return `<div class="co-rel-empty">${esc(actionMeta(act.type).desc)}</div>`;
   }
 }
 
-/* Field and value, over and over: every action that writes uses the
-   same two columns, so they are built once. */
 function auSets(o, b, act, target){
   const fields = target === o.id ? settableFields(o) : fieldsOfTarget(target);
   const rows = act.sets || (act.sets = [blankSet()]);
   return `
     <div class="rl-field">
-      <label class="rl-field-label">Set</label>
+      <label class="rl-field-label">Which fields do you want to update?</label>
       ${rows.map((r, i) => {
         const f = fields.find(x => x.id === r.field);
         return `<div class="co-au-set">
-          <select class="co-input co-au-set-f" onchange="auSetField('${b.id}','${act.id}',${i}, this.value)">
-            <option value="">Choose a field…</option>
-            ${fields.map(x => `<option value="${x.id}" ${r.field === x.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
-          </select>
-          <span style="color:var(--muted-foreground);font-size:13px">to</span>
-          ${auValue(o, b, act, i, r, f)}
-          <button class="co-icon-btn" title="Remove" onclick="auDropSet('${b.id}','${act.id}',${i})">${ICO.x}</button>
+          <div class="co-au-set-top">
+            <select class="co-input" onchange="auSetField('${b.id}','${act.id}',${i}, this.value)">
+              <option value="">Choose a field…</option>
+              ${fields.map(x => `<option value="${x.id}" ${r.field === x.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
+            </select>
+            <button class="co-icon-btn" title="Remove" onclick="auDropSet('${b.id}','${act.id}',${i})">${ICO.x}</button>
+          </div>
+          <div class="co-au-set-to">to</div>
+          <div class="co-au-set-val">${auValue(o, b, act, i, r, f)}</div>
         </div>`;
       }).join('')}
-      <button class="rl-btn v-ghost sz-sm" onclick="auAddSet('${b.id}','${act.id}')">
-        ${ICO.plus}<span class="rl-btn-label">Set another field</span></button>
-      <div class="rl-field-hint" style="margin-top:7px">A value from the record that set this off is written as <span class="co-mono">{Field}</span>.</div>
+      <button class="au-link" style="margin-top:4px" onclick="auAddSet('${b.id}','${act.id}')">
+        <span>Add another field</span>${ICO.plus}</button>
+      <div class="rl-field-hint" style="margin-top:8px">A value from the record that set this off is written as <span class="co-mono">{Field}</span>.</div>
     </div>`;
 }
 function auValue(o, b, act, i, r, f){
   const P = `'${b.id}','${act.id}',${i}`;
-  if(!f) return `<input class="co-input co-au-set-v" disabled placeholder="Choose a field first">`;
+  if(!f) return `<input class="co-input" disabled placeholder="Choose a field first">`;
   if(['DATE','DATETIME'].includes(f.type))
-    return `<select class="co-input co-au-set-v" onchange="auSetMode(${P}, this.value)">
+    return `<select class="co-input" onchange="auSetMode(${P}, this.value)">
       <option value="TODAY" ${r.mode === 'TODAY' ? 'selected' : ''}>Today</option>
       <option value="VALUE" ${r.mode !== 'TODAY' ? 'selected' : ''}>A date you pick</option>
-    </select>${r.mode !== 'TODAY' ? `<input class="co-input co-au-set-v" type="date" value="${esc(r.value)}"
+    </select>${r.mode !== 'TODAY' ? `<input class="co-input" type="date" value="${esc(r.value)}"
       oninput="auSetValue(${P}, this.value)">` : ''}`;
   if(f.type === 'CHECKBOX')
-    return `<select class="co-input co-au-set-v" onchange="auSetValue(${P}, this.value)">
+    return `<select class="co-input" onchange="auSetValue(${P}, this.value)">
       <option value="Yes" ${r.value === 'Yes' ? 'selected' : ''}>Ticked</option>
       <option value="No" ${r.value !== 'Yes' ? 'selected' : ''}>Not ticked</option>
     </select>`;
   if(f.type === 'SELECT' && f.settings && f.settings.options)
-    return `<select class="co-input co-au-set-v" onchange="auSetValue(${P}, this.value)">
+    return `<select class="co-input" onchange="auSetValue(${P}, this.value)">
       <option value="">Choose a value…</option>
       ${f.settings.options.map(x => `<option ${r.value === x.label ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
     </select>`;
   if(f.type === 'USER')
-    return `<select class="co-input co-au-set-v" onchange="auSetValue(${P}, this.value)">
+    return `<select class="co-input" onchange="auSetValue(${P}, this.value)">
       <option value="">Choose a user…</option>
       ${PEOPLE.map(x => `<option ${r.value === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
     </select>`;
-  return `<input class="co-input co-au-set-v" value="${esc(r.value)}" placeholder="A value, or {Field}"
+  return `<input class="co-input" value="${esc(r.value)}" placeholder="A value, or {Field}"
     oninput="auSetValue(${P}, this.value)">`;
-}
-
-/* ── Editing ──────────────────────────────────────────────────────
-   Typing saves without redrawing, so the caret stays where it is;
-   anything that changes the shape of the page redraws. */
-function auStamp(){ const {o, a} = autoOf(); a.updated = today(); o.updated = today(); }
-function auSave(quiet){ auStamp(); save(); if(!quiet) render(); }
-function auSet(k, v){ autoOf().a[k] = v; auSave(true); }
-function auTrig(k, v){
-  const {a} = autoOf();
-  a.trigger[k] = v;
-  if(k === 'type' && v !== 'FIELD'){ a.trigger.field = ''; a.trigger.to = ''; a.trigger.from = ''; }
-  if(k === 'field'){ a.trigger.to = ''; a.trigger.from = ''; }
-  if(k === 'to' && !v) a.trigger.from = '';
-  auSave();
-}
-function auBlocks(){ const {a} = autoOf(); return a.blocks || (a.blocks = []); }
-const auBlockOf = id => auBlocks().find(x => x.id === id);
-function auAddBlock(){ auBlocks().push(blankBlock()); auSave(); }
-function auDropBlock(id){ const {a} = autoOf(); a.blocks = auBlocks().filter(x => x.id !== id); auSave(); }
-function auBlockCond(id, on){
-  const b = auBlockOf(id);
-  b.condition = on ? {mode:'BUILDER', match:'ALL', rows:[blankRow()], formula:''} : null;
-  auSave();
-}
-/* Several condition builders, one CB: whichever block the pointer or
-   the caret is in owns it. */
-function auCB(id){
-  CB = {root:() => auBlockOf(id).condition, render:() => auSave()};
-}
-function auDropAction(blockId, actId){
-  const b = auBlockOf(blockId);
-  b.actions = (b.actions || []).filter(x => x.id !== actId);
-  auSave();
-}
-function auActSet(blockId, actId, k, v, quiet){
-  const act = auBlockOf(blockId).actions.find(x => x.id === actId);
-  act[k] = v;
-  if(k === 'via' || k === 'object') act.sets = [blankSet()];
-  auSave(quiet);
-}
-function auTo(blockId, actId, id){
-  if(!id) return;
-  const act = auBlockOf(blockId).actions.find(x => x.id === actId);
-  const to = act.to || (act.to = []);
-  const i = to.indexOf(id);
-  if(i >= 0) to.splice(i, 1); else to.push(id);
-  auSave();
-}
-const auSetsOf = (blockId, actId) => {
-  const act = auBlockOf(blockId).actions.find(x => x.id === actId);
-  return act.sets || (act.sets = [blankSet()]);
-};
-function auAddSet(blockId, actId){ auSetsOf(blockId, actId).push(blankSet()); auSave(); }
-function auDropSet(blockId, actId, i){
-  const rows = auSetsOf(blockId, actId);
-  rows.splice(i, 1);
-  if(!rows.length) rows.push(blankSet());
-  auSave();
-}
-function auSetField(blockId, actId, i, v){
-  const r = auSetsOf(blockId, actId)[i];
-  r.field = v; r.value = ''; r.mode = 'VALUE';
-  auSave();
-}
-function auSetValue(blockId, actId, i, v){ auSetsOf(blockId, actId)[i].value = v; auSave(true); }
-function auSetMode(blockId, actId, i, v){
-  const r = auSetsOf(blockId, actId)[i];
-  r.mode = v; if(v === 'TODAY') r.value = '';
-  auSave();
-}
-
-/* The action catalogue, as the doc lists it: everything is here, and
-   what is not in release 1 says so rather than being left out. */
-let auPick0 = null;
-function auAddAction(blockId){ auPick0 = blockId; auPickRender(); }
-function auPickRender(){
-  const {o} = autoOf();
-  document.getElementById('dialog-host').innerHTML = `
-    <div class="sc-dialog-overlay" onclick="if(event.target===this){auPick0=null;closeDialog();}">
-      <div class="sc-dialog co-add" role="dialog" aria-modal="true">
-        <div class="co-pick-head">
-          <div class="sc-dialog-title">Add an action</div>
-          <button class="rl-drawer-close" onclick="auPick0=null;closeDialog()" aria-label="Close">${ICO.x}</button>
-        </div>
-        <div class="co-add-body">
-          <div class="co-au-pick">
-            ${AUTO_GROUPS.map(([g, title]) => `
-              <div class="co-au-pick-g">${title}</div>
-              ${Object.entries(AUTO_ACTIONS).filter(([, m]) => m.g === g).map(([k, m]) => `
-                <button class="co-au-pick-i" ${m.later || m.open ? 'disabled' : ''}
-                  title="${m.later ? 'Not in release 1' : m.open ? 'Still being decided' : ''}"
-                  onclick="auPick('${k}')">
-                  <span><span class="co-au-pick-n">${esc(m.label)}
-                    ${m.later ? tag('Later', '', 'sm') : m.open ? tag('Still to decide', '', 'sm') : ''}</span>
-                    <span class="co-au-pick-d">${esc(m.desc || '')}</span></span>
-                </button>`).join('')}
-            `).join('')}
-          </div>
-        </div>
-        <div class="co-pick-foot">
-          <span class="co-pick-sel"></span>
-          <button class="rl-btn v-outline sz-md" onclick="auPick0=null;closeDialog()"><span class="rl-btn-label">Cancel</span></button>
-        </div>
-      </div>
-    </div>`;
-}
-function auPick(type){
-  const b = auBlockOf(auPick0);
-  const act = {id:uid('act'), type};
-  if(['UPDATE_THIS','UPDATE_LINKED','UPDATE_PLACE','CREATE_RECORD'].includes(type)) act.sets = [blankSet()];
-  if(['NOTIFY','EMAIL'].includes(type)) act.to = [];
-  (b.actions || (b.actions = [])).push(act);
-  auPick0 = null; closeDialog();
-  auSave();
 }
 
 /* ── The layout ────────────────────────────────────────────────────
