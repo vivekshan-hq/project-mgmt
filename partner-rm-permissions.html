@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Permissions · Partner resource management</title>
+
+<!-- The design system, in the order the kit requires: tokens and the shadcn
+     primitives first, then the Rocketlane product layer on top of them. -->
+<link rel="stylesheet" href="ds/styles.css">
+<link rel="stylesheet" href="ds/rocketlane.css">
+
+<style>
+/* ──────────────────────────────────────────────────────────────
+   Partner RM permissions — Settings › Permissions › Partner
+
+   Source of truth: "Partner RM Permissions: Permission and Scope
+   Reference" (Notion, decisions of 16 Dec 2026).
+
+   The shape of the screen is NOT new. partner-rbac.html already
+   established that a partner permission set is a list of module
+   sections, that a scope renders as a pill beside the permission,
+   and that clicking the pill opens a dialog titled "Permissions"
+   holding the scope options. This prototype keeps all of that and
+   changes only what the reference changed:
+
+     • "Global" and "Projects they own" are gone from the account
+       level. Account-level sets never reach outside the partner's
+       own company, so owner powers now come from a project-level
+       set instead.
+     • A project-level set has no project scope (the project is
+       already fixed), so its only dimensions are team members and
+       field access.
+     • Capacity Planning lost its scope entirely. It is on or off.
+
+   Shell is copied from automation-alerts.html, which was matched
+   to the real Settings screen: 56px rail, ~300px settings
+   sidebar, plain white content. Page-local names are --pr-* /
+   .pr-* so they can never shadow a design system token.
+   ────────────────────────────────────────────────────────────── */
+:root{
+  /* The one deliberate literal. The kit's accent is --primary (near-black);
+     the product uses this blue for toggles, active nav, tabs and links. */
+  --pr-blue:#0F62FE;
+  --pr-nav-active:color-mix(in oklab, var(--pr-blue) 8%, var(--background));
+  --pr-hover:var(--muted);
+  --pr-border:var(--border);
+  --pr-border-soft:color-mix(in oklab, var(--border) 55%, var(--background));
+  --pr-band:color-mix(in oklab, var(--muted) 50%, var(--background));
+}
+html, body{
+  margin:0; height:100%; overflow:hidden;
+  background:var(--background); color:var(--foreground);
+  font-family:var(--font-sans); font-size:14px;
+}
+*,*::before,*::after{ box-sizing:border-box; }
+button{ font-family:inherit; border:none; background:transparent; color:inherit; cursor:pointer; padding:0; }
+a{ color:inherit; text-decoration:none; }
+.hidden{ display:none !important; }
+
+/* The kit paints active tabs and selected controls with --primary (black).
+   The shipping product paints them blue. Re-point the accent here, once,
+   rather than forking the components. */
+.rl-tab.active{ color:var(--pr-blue); }
+.rl-tab.active::after{ background:var(--pr-blue); }
+.sc-check--on{ background:var(--pr-blue); border-color:var(--pr-blue); }
+.sc-switch--on{ background:var(--pr-blue); }
+.sc-radio--on{ border-color:var(--pr-blue); }
+.sc-radio--on::after{ background:var(--pr-blue); }
+
+/* ══ Shell ══ */
+.pr-shell{ display:flex; height:100vh; overflow:hidden; }
+
+.pr-rail{
+  width:56px; flex-shrink:0; background:var(--background);
+  border-right:1px solid var(--pr-border);
+  display:flex; flex-direction:column; align-items:center; gap:2px; padding:10px 0 12px;
+}
+.pr-rail-logo{
+  width:30px; height:30px; border-radius:8px; background:var(--pr-blue); color:#fff;
+  display:grid; place-items:center; font-weight:700; font-size:14px; margin-bottom:8px;
+}
+.pr-rail-i{
+  width:34px; height:34px; border-radius:8px; display:grid; place-items:center;
+  color:var(--muted-foreground); position:relative;
+}
+.pr-rail-i:hover{ background:var(--pr-hover); }
+.pr-rail-i.on{ background:var(--pr-hover); color:var(--foreground); }
+.pr-rail-i svg{ width:19px; height:19px; }
+.pr-rail-sp{ flex:1; }
+.pr-rail-av{
+  width:28px; height:28px; border-radius:50%; background:var(--muted);
+  display:grid; place-items:center; font-size:11px; font-weight:600; margin-top:8px;
+}
+
+.pr-side{
+  width:300px; flex-shrink:0; background:var(--background);
+  border-right:1px solid var(--pr-border);
+  display:flex; flex-direction:column; overflow-y:auto;
+}
+.pr-side-title{ padding:20px 20px 14px; font-size:22px; font-weight:600; letter-spacing:-0.015em; }
+.pr-side-search{ padding:0 20px 12px; }
+.pr-input{
+  width:100%; height:38px; border-radius:8px; border:1px solid var(--pr-border);
+  background:var(--background); color:var(--foreground); padding:0 11px; font-size:14px;
+  font-family:inherit; outline:none;
+}
+.pr-input:focus{ border-color:var(--pr-blue); box-shadow:0 0 0 3px color-mix(in oklab, var(--pr-blue) 14%, transparent); }
+.pr-nav{ display:flex; flex-direction:column; padding:0 12px; }
+.pr-nav-label{
+  padding:10px 20px 6px; font-size:11px; font-weight:600; letter-spacing:.06em;
+  text-transform:uppercase; color:var(--muted-foreground);
+}
+.pr-nav-i{
+  display:flex; align-items:center; gap:10px; padding:8px; border-radius:8px;
+  font-size:13.5px; color:var(--foreground); text-align:left; width:100%;
+}
+.pr-nav-i:hover{ background:var(--pr-hover); }
+.pr-nav-i.on{ background:var(--pr-nav-active); color:var(--pr-blue); font-weight:500; }
+.pr-nav-ico{
+  width:24px; height:24px; border-radius:6px; display:grid; place-items:center; flex-shrink:0;
+}
+.pr-nav-ico svg{ width:14px; height:14px; }
+.pr-side-div{ height:1px; background:var(--pr-border-soft); margin:12px 20px; }
+
+.pr-main{ flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden; background:var(--background); }
+
+/* ══ Page header ══ */
+.pr-head{ padding:22px 28px 0; border-bottom:1px solid var(--pr-border); flex-shrink:0; }
+.pr-crumbs{ display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--muted-foreground); margin-bottom:10px; }
+.pr-crumbs a{ cursor:pointer; }
+.pr-crumbs a:hover{ color:var(--pr-blue); }
+.pr-title{ display:flex; align-items:center; gap:10px; font-size:21px; font-weight:600; letter-spacing:-0.015em; }
+.pr-title svg{ width:19px; height:19px; color:var(--muted-foreground); }
+.pr-desc{ margin-top:5px; font-size:13.5px; color:var(--muted-foreground); max-width:760px; line-height:1.55; }
+.pr-head-row{ display:flex; align-items:flex-start; justify-content:space-between; gap:20px; }
+.pr-head-actions{ display:flex; align-items:center; gap:10px; flex-shrink:0; padding-top:4px; }
+
+.pr-body{ flex:1; overflow-y:auto; padding:22px 28px 60px; }
+.pr-body-inner{ max-width:900px; }
+
+/* ══ Switch with a label ══ */
+.pr-switchrow{ display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--muted-foreground); }
+
+/* ══ Permission-set list ══ */
+.pr-listhead{
+  padding:9px 16px; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--muted-foreground); border-bottom:1px solid var(--pr-border-soft); background:var(--pr-band);
+}
+.pr-list{ border:1px solid var(--pr-border); border-radius:10px; overflow:hidden; }
+.pr-set{
+  display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+  padding:13px 16px; border-bottom:1px solid var(--pr-border-soft); font-size:14px;
+}
+.pr-set:last-child{ border-bottom:0; }
+.pr-set:hover{ background:var(--pr-hover); }
+.pr-set-name{ font-weight:500; }
+.pr-set-meta{ margin-left:auto; display:flex; align-items:center; gap:10px; color:var(--muted-foreground); font-size:12.5px; }
+.pr-set-chev{ width:15px; height:15px; color:var(--muted-foreground); }
+
+/* ══ Callout ══ */
+.pr-note{
+  display:flex; gap:11px; padding:13px 15px; border-radius:10px; font-size:13px; line-height:1.6;
+  background:color-mix(in oklab, var(--pr-blue) 5%, var(--background));
+  border:1px solid color-mix(in oklab, var(--pr-blue) 20%, var(--background));
+  color:var(--foreground); margin-bottom:20px;
+}
+.pr-note svg{ width:16px; height:16px; flex-shrink:0; margin-top:1px; color:var(--pr-blue); }
+.pr-note.v-open{
+  background:color-mix(in oklab, var(--tag-fg-orange) 6%, var(--background));
+  border-color:color-mix(in oklab, var(--tag-fg-orange) 25%, var(--background));
+}
+.pr-note.v-open svg{ color:var(--tag-fg-orange); }
+.pr-note b{ font-weight:600; }
+
+/* ══ Section card ══ */
+.pr-card{ border:1px solid var(--pr-border); border-radius:10px; overflow:hidden; }
+.pr-card-head{
+  display:flex; align-items:center; gap:10px; padding:13px 16px;
+  border-bottom:1px solid var(--pr-border); background:var(--pr-band);
+}
+.pr-card-title{ font-size:14px; font-weight:600; }
+.pr-card-count{ margin-left:auto; font-size:12.5px; color:var(--muted-foreground); }
+
+/* ══ Permission row ══ */
+.pr-perm{ padding:13px 16px; border-bottom:1px solid var(--pr-border-soft); }
+.pr-perm:last-child{ border-bottom:0; }
+.pr-perm.is-na{ opacity:.52; }
+.pr-perm-top{ display:flex; align-items:flex-start; gap:10px; }
+.pr-perm-check{ margin-top:1px; flex-shrink:0; }
+.pr-perm-main{ flex:1; min-width:0; }
+.pr-perm-name{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px; line-height:1.4; }
+.pr-perm-desc{ margin-top:4px; font-size:12.5px; color:var(--muted-foreground); line-height:1.55; max-width:620px; }
+.pr-perm-n{
+  width:20px; flex-shrink:0; font-size:11.5px; color:var(--muted-foreground);
+  font-variant-numeric:tabular-nums; text-align:right; margin-top:2px;
+}
+.pr-gong{
+  flex-shrink:0; font-family:var(--font-mono); font-size:10.5px; color:var(--muted-foreground);
+  background:var(--muted); border-radius:5px; padding:2px 7px; white-space:nowrap; margin-top:1px;
+}
+
+/* ══ Scope pill ══ */
+.pr-pill{
+  display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 9px;
+  border-radius:999px; font-size:12px; font-weight:500; white-space:nowrap;
+  background:color-mix(in oklab, var(--pr-blue) 9%, var(--background));
+  color:var(--pr-blue);
+  border:1px solid color-mix(in oklab, var(--pr-blue) 22%, var(--background));
+}
+.pr-pill svg{ width:11px; height:11px; }
+.pr-pill:not(.is-static):hover{ background:color-mix(in oklab, var(--pr-blue) 16%, var(--background)); }
+.pr-pill.is-static{ cursor:default; }
+.pr-pill.is-off{
+  background:var(--muted); color:var(--muted-foreground); border-color:var(--pr-border);
+}
+.pr-tag-na{
+  display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:5px;
+  font-size:10.5px; font-weight:600; background:var(--muted); color:var(--muted-foreground);
+}
+
+/* Multi-scope: one row per scope, each with its dimension label. */
+.pr-scopes{ margin-top:9px; display:flex; flex-direction:column; gap:7px; }
+.pr-scope{ display:flex; align-items:center; gap:10px; }
+.pr-scope-dim{
+  width:132px; flex-shrink:0; font-size:12.5px; color:var(--muted-foreground);
+}
+
+/* ══ Dialog ══ */
+.pr-opt{
+  display:flex; gap:10px; padding:11px 12px; border-radius:9px; cursor:pointer;
+  border:1px solid transparent; text-align:left; width:100%;
+}
+.pr-opt:hover{ background:var(--pr-hover); }
+.pr-opt.on{
+  background:color-mix(in oklab, var(--pr-blue) 6%, var(--background));
+  border-color:color-mix(in oklab, var(--pr-blue) 28%, var(--background));
+}
+.pr-opt-radio{ margin-top:2px; flex-shrink:0; }
+.pr-opt-name{ font-size:13.5px; font-weight:500; }
+.pr-opt-desc{ margin-top:3px; font-size:12.5px; color:var(--muted-foreground); line-height:1.5; }
+.pr-opt-flag{
+  margin-top:6px; font-size:11.5px; line-height:1.5; color:var(--tag-fg-orange);
+  display:flex; gap:6px;
+}
+.pr-dialog-note{
+  font-size:12.5px; line-height:1.55; color:var(--muted-foreground);
+  background:var(--muted); border-radius:8px; padding:10px 12px;
+}
+
+/* ══ Preview drawer ══ */
+.pr-dr{ position:fixed; inset:0; z-index:60; display:flex; justify-content:flex-end; }
+.pr-dr-scrim{ position:absolute; inset:0; background:rgb(0 0 0 / .4); animation:sc-fade-in 160ms ease; }
+.pr-dr-panel{
+  position:relative; width:520px; max-width:92vw; background:var(--card); height:100%;
+  display:flex; flex-direction:column; box-shadow:var(--shadow-2xl);
+  animation:pr-slide 200ms cubic-bezier(.22,.8,.3,1);
+}
+@keyframes pr-slide{ from{ transform:translateX(26px); opacity:0 } to{ transform:none; opacity:1 } }
+.pr-dr-head{
+  padding:18px 20px; border-bottom:1px solid var(--pr-border);
+  display:flex; align-items:flex-start; gap:12px;
+}
+.pr-dr-title{ font-size:16px; font-weight:600; }
+.pr-dr-sub{ margin-top:4px; font-size:12.5px; color:var(--muted-foreground); line-height:1.55; }
+.pr-dr-close{ margin-left:auto; width:28px; height:28px; border-radius:7px; display:grid; place-items:center; color:var(--muted-foreground); }
+.pr-dr-close:hover{ background:var(--pr-hover); }
+.pr-dr-body{ flex:1; overflow-y:auto; padding:18px 20px 40px; }
+.pr-pv-sec{ margin-bottom:22px; }
+.pr-pv-sec:last-child{ margin-bottom:0; }
+.pr-pv-h{
+  font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--muted-foreground); margin-bottom:9px;
+}
+.pr-pv-card{ border:1px solid var(--pr-border); border-radius:10px; overflow:hidden; }
+.pr-pv-person{ display:flex; align-items:center; gap:11px; padding:13px 14px; border-bottom:1px solid var(--pr-border-soft); }
+.pr-pv-av{ width:32px; height:32px; border-radius:50%; background:var(--muted); display:grid; place-items:center; font-size:11.5px; font-weight:600; }
+.pr-pv-name{ font-size:13.5px; font-weight:500; }
+.pr-pv-role{ font-size:12px; color:var(--muted-foreground); margin-top:1px; }
+.pr-pv-util{ margin-left:auto; text-align:right; }
+.pr-pv-util-n{ font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
+.pr-pv-util-l{ font-size:11.5px; color:var(--muted-foreground); }
+.pr-pv-row{ display:flex; align-items:center; gap:10px; padding:10px 14px 10px 24px; border-bottom:1px solid var(--pr-border-soft); font-size:13px; }
+.pr-pv-row:last-child{ border-bottom:0; }
+.pr-pv-row.is-other{ color:var(--muted-foreground); font-style:italic; background:var(--pr-band); }
+.pr-pv-who{ font-weight:500; }
+.pr-pv-proj{ color:var(--muted-foreground); font-size:12.5px; }
+.pr-pv-h2{ margin-left:auto; font-variant-numeric:tabular-nums; font-size:12.5px; }
+.pr-pv-note{ margin-top:8px; font-size:12px; color:var(--muted-foreground); line-height:1.55; }
+.pr-pv-t{ width:100%; border-collapse:collapse; font-size:12.5px; }
+.pr-pv-t th{
+  text-align:left; padding:9px 12px; background:var(--pr-band); color:var(--muted-foreground);
+  font-weight:600; font-size:11px; letter-spacing:.05em; text-transform:uppercase;
+  border-bottom:1px solid var(--pr-border-soft);
+}
+.pr-pv-t td{ padding:10px 12px; border-bottom:1px solid var(--pr-border-soft); vertical-align:top; line-height:1.5; }
+.pr-pv-t tr:last-child td{ border-bottom:0; }
+.pr-bar{ height:6px; border-radius:3px; background:var(--muted); overflow:hidden; }
+.pr-bar-f{ height:100%; background:var(--pr-blue); }
+.pr-bar-f.is-over{ background:var(--tag-fg-orange); }
+.pr-cap-row{ padding:11px 14px; border-bottom:1px solid var(--pr-border-soft); }
+.pr-cap-row:last-child{ border-bottom:0; }
+.pr-cap-top{ display:flex; align-items:baseline; gap:10px; margin-bottom:7px; font-size:13px; }
+.pr-cap-n{ margin-left:auto; font-size:12.5px; color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
+
+.pr-foot-note{ margin-top:18px; font-size:12.5px; color:var(--muted-foreground); line-height:1.6; }
+</style>
+</head>
+<body>
+
+<div class="pr-shell">
+
+  <!-- ══ App rail ══ -->
+  <aside class="pr-rail">
+    <div class="pr-rail-logo">A</div>
+    <button class="pr-rail-i" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
+    <button class="pr-rail-i" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg></button>
+    <button class="pr-rail-i" title="Projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
+    <button class="pr-rail-i" title="Resources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></button>
+    <button class="pr-rail-i" title="Reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></button>
+    <div class="pr-rail-sp"></div>
+    <button class="pr-rail-i on" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 8a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 3.6 1.65 1.65 0 0010 2.09V2a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 8c.14.37.43.67.79.85.3.15.63.23.96.24H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></button>
+    <div class="pr-rail-av">VS</div>
+  </aside>
+
+  <!-- ══ Settings sidebar ══ -->
+  <nav class="pr-side">
+    <div class="pr-side-title">Settings</div>
+    <div class="pr-side-search"><input class="pr-input" type="text" placeholder="Search"></div>
+
+    <div class="pr-nav-label">Users and access</div>
+    <div class="pr-nav">
+      <button class="pr-nav-i" onclick="toast('Team members is a real page in the product. Out of scope for this prototype.')"><span class="pr-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9.5" cy="7" r="4"/></svg></span><span>Team members</span></button>
+      <button class="pr-nav-i" onclick="toast('Partners is a real page in the product. Out of scope for this prototype.')"><span class="pr-nav-ico" style="background:#CCFBF1;color:#0D9488"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg></span><span>Partners</span></button>
+      <button class="pr-nav-i on" id="nav-perm"><span class="pr-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><span>Permissions</span></button>
+    </div>
+
+    <div class="pr-side-div"></div>
+    <div class="pr-nav-label">Resource management</div>
+    <div class="pr-nav">
+      <button class="pr-nav-i" onclick="toast('Roles is a real page in the product. Out of scope for this prototype.')"><span class="pr-nav-ico" style="background:#FEF3C7;color:#D97706"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg></span><span>Roles</span></button>
+      <button class="pr-nav-i" onclick="toast('Skills is a real page in the product. Out of scope for this prototype.')"><span class="pr-nav-ico" style="background:#CCFBF1;color:#0D9488"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5.3 5.6.6-4.2 3.9 1.2 5.7L12 15.8 7 18.5l1.2-5.7L4 8.9l5.6-.6z"/></svg></span><span>Skills</span></button>
+      <button class="pr-nav-i" onclick="toast('Allocation fields is a real page in the product. Out of scope for this prototype.')"><span class="pr-nav-ico" style="background:#FCE7F3;color:#DB2777"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></span><span>Allocation fields</span></button>
+    </div>
+
+    <div class="pr-side-div"></div>
+    <div class="pr-nav-label">Advanced</div>
+    <div class="pr-nav" style="padding-bottom:18px">
+      <button class="pr-nav-i" onclick="toast('Audit logs is a real page in the product. Out of scope for this prototype.')"><span class="pr-nav-ico" style="background:#EDE9FE;color:#7C3AED"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Audit logs</span></button>
+      <button class="pr-nav-i" onclick="toast('API is a real page in the product. Out of scope for this prototype.')"><span class="pr-nav-ico" style="background:#DBEAFE;color:#2563EB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l2 2M14 9l2 2"/></svg></span><span>API</span></button>
+    </div>
+  </nav>
+
+  <main class="pr-main" id="main"></main>
+</div>
+
+<div id="dialog-host"></div>
+<div id="drawer-host"></div>
+<div class="sc-toaster sc-toaster--bottom-center" id="toaster"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   DATA — transcribed from the Notion reference. Nothing here is
+   invented except the sample set names and their seeded scope
+   values, which are marked where they appear.
+   ══════════════════════════════════════════════════════════════ */
+
+/* Scope dimensions. Options are listed from the largest to the
+   smallest, which is the order the reference requires on screen. */
+const SCOPES = {
+  /* ── Account level ── */
+  'a.projects': { dim:'For projects', options:[
+    {v:'company',     name:'Company Restricted', desc:'Projects the partner company is part of.'},
+    {v:'participant', name:'Participant',        desc:'Only projects where the partner team member is a participant.'}
+  ]},
+  'a.members': { dim:'For team members', options:[
+    {v:'company', name:'Company Restricted', desc:'All partner team members in their partner company.'},
+    {v:'me',      name:'Only me',            desc:'Only the partner team member themselves.'}
+  ], note:'Account-level sets never reach internal team members. A partner sees internal people only through a project-level set.' },
+  'a.field': { dim:'For field access', options:[
+    {v:'company', name:'Company Restricted',     desc:'Only allocations added against partner team members from their company.'},
+    {v:'own',     name:'Only their allocations', desc:'Only allocations added against the partner team member in a project.'}
+  ]},
+  'a.members.req': { dim:'For team members', options:[
+    {v:'company', name:'Company Restricted', desc:'All partner team members in their partner company.'}
+  ], note:'At account level a partner raises requests only for their own partner team members. Raising a request for an internal team member or for a role needs a project-level set scoped to Project team, such as Partner Project Owner.' },
+
+  /* ── Project level. The project is already fixed, so there is no
+        project scope here. ── */
+  'p.members': { dim:'For team members', options:[
+    {v:'team',    name:'Project team',       desc:'Internal team members, and partner team members from their company, on this project.', open:true},
+    {v:'company', name:'Company Restricted', desc:'Partner team members from their company, on this project.'},
+    {v:'me',      name:'Only me',            desc:'Only the partner team member themselves.'}
+  ]},
+  'p.members.req': { dim:'For team members', options:[
+    {v:'team',    name:'Project team',       desc:'Internal team members, partner team members from their company, and roles, on this project.'},
+    {v:'company', name:'Company Restricted', desc:'Partner team members from their company, on this project.'}
+  ], note:'Only internal approvers approve requests raised for an internal team member or for a role.' },
+  'p.field': { dim:'For field access', options:[
+    {v:'all',     name:'All allocations',        desc:'All allocations on this project.', open:true},
+    {v:'company', name:'Company Restricted',     desc:'Only allocations added against partner team members from their company, on this project.'},
+    {v:'own',     name:'Only their allocations', desc:'Only allocations added against the partner team member in a project.'}
+  ]},
+
+  /* Shared by both levels. */
+  'skills': { dim:'For skills', options:[
+    {v:'all', name:'All skills', desc:'Any skill in the account can be named on a request.'}
+  ]}
+};
+
+/* The open decision carried by the reference: can a Partner Project
+   Owner see the allocations of OTHER partner companies on their
+   project? Product says yes, the Gong brief says no. Until it is
+   settled, All allocations includes them and Project team does not. */
+const OPEN_NOTE = 'Open decision. Product says a Partner Project Owner may see other partner companies on their project, the Gong brief says they may not. Until that is settled, All allocations includes other partner companies and Project team excludes them.';
+
+/* Account-level permission set: 15 rows, in reference order. */
+const ACCOUNT_PERMS = [
+  {n:1,  name:'Can access Resource Management', state:'on', scopes:[], gong:'Base access'},
+  {n:2,  name:'Can access People and Project views', state:'on', scopes:[], gong:'Base access'},
+  {n:3,  name:'Can view allocations', state:'on', scopes:['a.projects','a.members'], gong:'RM-01, RM-06'},
+  {n:4,  name:'Can manage allocations', state:'on', scopes:['a.projects','a.members'], gong:'RM-02'},
+  {n:5,  name:'Can access Capacity Planning', state:'on', scopes:[], gong:'RM-04',
+          desc:'Shows total capacity and demand by role for their partner company only. It never shows individual team members or allocations, so a user scoped to Only me can also have it.'},
+  {n:6,  name:'Can access Resource AI', state:'na', gong:'Not in brief'},
+  {n:7,  name:'Can view revenue, cost, profit and margins for projects', state:'na', gong:'FIN-03, FIN-07'},
+  {n:8,  name:'Can raise resource request', state:'on', scopes:['a.projects','a.members.req','skills'], gong:'RM-03'},
+  {n:9,  name:'Can approve resource requests', state:'on', scopes:[], gong:'RM-03, RM-04',
+          desc:'Only requests where they are the assigned approver, and only for partner team members. Also grants Find Team Member for their own partner team members.'},
+  {n:10, name:'Can view custom allocation field values', state:'on', scopes:['a.field'], gong:'RM-01'},
+  {n:11, name:'Can edit custom allocation field values', state:'on', scopes:['a.field'], gong:'Not in brief'},
+  {n:12, name:'Can view allocation totals for projects', state:'on', scopes:['a.projects'], gong:'Financials RBAC (FIN-01)',
+          desc:'Totals are summary numbers. They carry no names and no allocation detail, so they show real figures whatever the allocation scope is.'},
+  {n:13, name:'Can turn auto-allocations on or off for a project', state:'na', gong:'Not in brief'},
+  {n:14, name:'Can manage level of effort planning', state:'na', gong:'Not in brief'},
+  {n:15, name:'Allocation field settings (5 permissions)', state:'na', gong:'Section 4.3, out of scope'}
+];
+
+/* Project-level permission set: 6 rows. */
+const PROJECT_PERMS = [
+  {n:1, name:'Can view allocations', state:'on', scopes:['p.members'], gong:'RM-01'},
+  {n:2, name:'Can manage allocations', state:'on', scopes:['p.members'], gong:'RM-02'},
+  {n:3, name:'Can raise resource request', state:'on', scopes:['p.members.req','skills'], gong:'RM-03',
+         desc:'This is the only way a partner can raise a request for an internal team member or for a role.'},
+  {n:4, name:'Can view allocation totals for this project', state:'on', scopes:[], gong:'FIN-01'},
+  {n:5, name:'Can view custom allocation field values', state:'on', scopes:['p.field'], gong:'RM-01'},
+  {n:6, name:'Can edit custom allocation field values', state:'on', scopes:['p.field'], gong:'Not in brief'}
+];
+
+/* Permission sets. The six account-level names come from the partner
+   RBAC migration already in flight; "Partner Project Owner" is named
+   by the reference. The two custom sets and every seeded scope value
+   below are SAMPLE CONFIGURATION, there to make the screen
+   exercisable. Default sets are read-only in the product. */
+const SETS = {
+  partner: [
+    {id:'pa', name:'Permissive Admin',        def:true,  users:4},
+    {id:'pc', name:'Permissive Collaborator', def:true,  users:11},
+    {id:'ma', name:'Moderate Admin',          def:true,  users:3},
+    {id:'mc', name:'Moderate Collaborator',   def:true,  users:17},
+    {id:'ra', name:'Restricted Admin',        def:true,  users:2},
+    {id:'rc', name:'Restricted Collaborator', def:true,  users:9},
+    {id:'cx', name:'Partner resourcing lead', def:false, users:5}
+  ],
+  'partner-project': [
+    {id:'ppo', name:'Partner Project Owner',       def:true,  users:6},
+    {id:'ppc', name:'Partner project contributor', def:false, users:14}
+  ]
+};
+
+const SEED = {
+  /* account level: projects / team members / field access, and whether
+     the set is an admin (manage, approve and edit are on) */
+  pa:{proj:'company',     mem:'company', field:'company', admin:true},
+  pc:{proj:'company',     mem:'company', field:'company', admin:false},
+  ma:{proj:'company',     mem:'me',      field:'own',     admin:true},
+  mc:{proj:'company',     mem:'me',      field:'own',     admin:false},
+  ra:{proj:'participant', mem:'me',      field:'own',     admin:true},
+  rc:{proj:'participant', mem:'me',      field:'own',     admin:false},
+  cx:{proj:'company',     mem:'company', field:'own',     admin:true},
+  /* project level: the reference says Partner Project Owner has every
+     permission on, at the largest scope */
+  ppo:{mem:'team',    memReq:'team',    field:'all',     admin:true},
+  ppc:{mem:'company', memReq:'company', field:'company', admin:false}
+};
+
+/* ══════════════════════════════════════════════════════════════
+   STATE
+   ══════════════════════════════════════════════════════════════ */
+const STORE_KEY = 'rl-partner-rm-perms-v1';
+let state = load();
+let route = {tab:'partner', set:null};
+let dlg = null;
+
+function blank(){
+  const s = {scopes:{}, enabled:{}, gong:false};
+  Object.keys(SETS).forEach(tab => SETS[tab].forEach(set => {
+    const seed = SEED[set.id];
+    const perms = tab === 'partner' ? ACCOUNT_PERMS : PROJECT_PERMS;
+    s.scopes[set.id] = {};
+    s.enabled[set.id] = {};
+    perms.forEach(p => {
+      /* A permission that is not available for partners is off and stays off. */
+      s.enabled[set.id][p.n] = p.state === 'na' ? false : enabledSeed(tab, p.n, seed);
+      (p.scopes || []).forEach(key => {
+        s.scopes[set.id][p.n + '|' + key] = seedScope(key, seed);
+      });
+    });
+  }));
+  return s;
+}
+
+/* Collaborator sets get the viewing half of the module, not the
+   managing half. Sample configuration. */
+function enabledSeed(tab, n, seed){
+  if (seed.admin) return true;
+  if (tab === 'partner') return ![4, 9, 11].includes(n);
+  return ![2, 6].includes(n);
+}
+
+function seedScope(key, seed){
+  if (key === 'skills') return 'all';
+  if (key === 'a.projects') return seed.proj;
+  if (key === 'a.members') return seed.mem;
+  if (key === 'a.members.req') return 'company';
+  if (key === 'a.field') return seed.field;
+  if (key === 'p.members') return seed.mem;
+  if (key === 'p.members.req') return seed.memReq;
+  if (key === 'p.field') return seed.field;
+  return SCOPES[key].options[0].v;
+}
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return JSON.parse(raw);
+  }catch(e){}
+  return blank();
+}
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
+function resetData(){ state = blank(); save(); render(); toast('Reset to the reference defaults.'); }
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+let toastT = null;
+function toast(msg){
+  const host = document.getElementById('toaster');
+  host.innerHTML = '<div class="sc-toast sc-toast--default" style="border-radius:10px;box-shadow:var(--shadow-lg);background:var(--card);border:1px solid var(--border);padding:14px 16px"><div class="sc-toast-main"><div class="sc-toast-body"><div class="sc-toast-text"><div class="sc-toast-title">' + esc(msg) + '</div></div></div></div></div>';
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { host.innerHTML = ''; }, 3200);
+}
+
+const ICO = {
+  shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
+  caret:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+  tick:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>',
+  warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12S5 5.5 12 5.5 22.5 12 22.5 12 19 18.5 12 18.5 1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>'
+};
+
+/* ══════════════════════════════════════════════════════════════
+   HELPERS
+   ══════════════════════════════════════════════════════════════ */
+function permsFor(tab){ return tab === 'partner' ? ACCOUNT_PERMS : PROJECT_PERMS; }
+function setById(tab, id){ return SETS[tab].find(s => s.id === id); }
+function scopeOf(setId, n, key){ return state.scopes[setId] && state.scopes[setId][n + '|' + key]; }
+function optOf(key, v){ return SCOPES[key].options.find(o => o.v === v) || SCOPES[key].options[0]; }
+function isOn(setId, n){ return !!(state.enabled[setId] && state.enabled[setId][n]); }
+
+/* ══════════════════════════════════════════════════════════════
+   RENDER
+   ══════════════════════════════════════════════════════════════ */
+function render(){
+  document.getElementById('main').innerHTML = route.set ? viewDetail() : viewList();
+}
+
+function goTab(t){ route = {tab:t, set:null}; render(); }
+function openSet(id){ route.set = id; render(); window.scrollTo(0,0); }
+function backToList(){ route.set = null; render(); }
+
+function tabsHtml(){
+  const t = [
+    ['account','Account'], ['project','Project'], ['customer','Customer'],
+    ['partner','Partner'], ['partner-project','Partner project']
+  ];
+  return '<div class="rl-tabs" style="margin-top:14px">' + t.map(([id,label]) => {
+    const live = id === 'partner' || id === 'partner-project';
+    const on = id === route.tab ? ' active' : '';
+    const click = live
+      ? 'goTab(\'' + id + '\')'
+      : 'toast(\'' + label + ' permissions are unchanged by this reference.\')';
+    return '<button class="rl-tab' + on + '" onclick="' + click + '">' + label + '</button>';
+  }).join('') + '</div>';
+}
+
+/* ── Screen 1 and 2: the permission set list, per tab ───────── */
+function viewList(){
+  const tab = route.tab;
+  const sets = SETS[tab];
+  const isAcct = tab === 'partner';
+
+  const note = isAcct
+    ? '<div class="pr-note">' + ICO.info + '<div><b>A partner’s access is the union of their account-level set and their project-level sets.</b> An account-level set reaches only the partner’s own company, so internal team members are never visible from here. Owner powers come from a project-level set on the Partner project tab.</div></div>'
+    : '<div class="pr-note">' + ICO.info + '<div><b>A project-level set adds permissions only on the projects where it is assigned.</b> Access to Resource Management, the People and Project views, Capacity Planning and resource request approval comes only from the account-level set. There is no project scope here, because the project is already fixed.</div></div>';
+
+  return '' +
+  '<div class="pr-head">' +
+    '<div class="pr-head-row"><div>' +
+      '<div class="pr-title">' + ICO.shield + '<span>Permissions</span></div>' +
+      '<div class="pr-desc">Permission sets decide what a person can see and do. A set is not tied to a role, so any set can be given to any user.</div>' +
+    '</div><div class="pr-head-actions">' +
+      '<button class="rl-btn v-outline sz-md" onclick="resetData()"><span class="rl-btn-label">Reset prototype</span></button>' +
+    '</div></div>' +
+    tabsHtml() +
+  '</div>' +
+  '<div class="pr-body"><div class="pr-body-inner">' +
+    note +
+    '<div class="pr-list">' +
+      '<div class="pr-listhead">' + (isAcct ? 'Account-level partner permission sets' : 'Project-level partner permission sets') + '</div>' +
+      sets.map(s =>
+        '<button class="pr-set" onclick="openSet(\'' + s.id + '\')">' +
+          '<span class="pr-set-name">' + esc(s.name) + '</span>' +
+          (s.def ? '<span class="sc-badge sc-badge--secondary">Default</span>' : '<span class="sc-badge sc-badge--outline">Custom</span>') +
+          '<span class="pr-set-meta">' +
+            '<span>' + s.users + ' user' + (s.users === 1 ? '' : 's') + '</span>' +
+            '<span class="pr-set-chev">' + ICO.chev + '</span>' +
+          '</span>' +
+        '</button>'
+      ).join('') +
+    '</div>' +
+    '<div class="pr-foot-note">When a partner company is created, the admin picks which of these sets the company may use. Sets are not bundled into roles, so a partner admin can hold any of them.</div>' +
+  '</div></div>';
+}
+
+/* ── Screen 3: a permission set, Resource management section ── */
+function viewDetail(){
+  const tab = route.tab;
+  const set = setById(tab, route.set);
+  const perms = permsFor(tab);
+  const isAcct = tab === 'partner';
+  const ro = set.def;
+
+  const banner = isAcct
+    ? ''
+    : '<div class="pr-note v-open">' + ICO.warn + '<div><b>One decision is still open on this set.</b> ' + esc(OPEN_NOTE.replace('Open decision. ','')) + '</div></div>';
+
+  const roBanner = ro
+    ? '<div class="pr-note">' + ICO.info + '<div>This is a default set, so it is read-only. Duplicate it to change any permission or scope.</div></div>'
+    : '';
+
+  return '' +
+  '<div class="pr-head">' +
+    '<div class="pr-crumbs">' +
+      '<a onclick="backToList()">Permissions</a><span>/</span>' +
+      '<a onclick="backToList()">' + (isAcct ? 'Partner' : 'Partner project') + '</a><span>/</span>' +
+      '<span>' + esc(set.name) + '</span>' +
+    '</div>' +
+    '<div class="pr-head-row"><div>' +
+      '<div class="pr-title"><span>' + esc(set.name) + '</span>' +
+        (set.def ? '<span class="sc-badge sc-badge--secondary">Default</span>' : '<span class="sc-badge sc-badge--outline">Custom</span>') +
+      '</div>' +
+      '<div class="pr-desc">' + (isAcct
+        ? 'An account-level set. It grants access across the partner’s own company and never reaches internal team members.'
+        : 'A project-level set. It applies only on the projects where it is assigned, and it is the only way a partner reaches internal team members.') +
+      '</div>' +
+    '</div><div class="pr-head-actions">' +
+      '<label class="pr-switchrow"><button class="sc-switch' + (state.gong ? ' sc-switch--on' : '') + '" onclick="toggleGong()"><span class="sc-switch-thumb"></span></button>Gong refs</label>' +
+      '<button class="rl-btn v-outline sz-md" onclick="openPreview()"><span class="rl-btn-label">Preview what a partner sees</span></button>' +
+      (ro ? '<button class="rl-btn v-primary sz-md" onclick="toast(\'Duplicating a default set is handled by the partner RBAC prototype.\')"><span class="rl-btn-label">Duplicate to customize</span></button>' : '') +
+    '</div></div>' +
+    tabsHtml() +
+  '</div>' +
+
+  '<div class="pr-body"><div class="pr-body-inner">' +
+    banner + roBanner +
+    '<div class="pr-card">' +
+      '<div class="pr-card-head">' +
+        '<span class="pr-card-title">Resource management</span>' +
+        '<span class="pr-card-count">' + perms.filter(p => p.state !== 'na').length + ' of ' + perms.length + ' available to partners</span>' +
+      '</div>' +
+      perms.map(p => permRow(p, set, ro)).join('') +
+    '</div>' +
+    '<div class="pr-foot-note">' + (isAcct
+      ? 'Other modules in this set (Projects, Tasks, Time, Financials, Settings) are unchanged by this reference and are not drawn here.'
+      : 'Resource management is the only module a project-level partner set carries.') +
+    '</div>' +
+  '</div></div>';
+}
+
+function permRow(p, set, ro){
+  const na = p.state === 'na';
+  const on = isOn(set.id, p.n);
+  const scopes = p.scopes || [];
+  const single = scopes.length === 1;
+
+  const check = na
+    ? '<span class="sc-check" style="opacity:.5"></span>'
+    : '<button class="sc-check' + (on ? ' sc-check--on' : '') + '"' +
+      (ro ? ' style="cursor:default"' : '') +
+      ' onclick="' + (ro ? 'toast(\'Default sets are read-only. Duplicate to customize.\')' : 'togglePerm(\'' + set.id + '\',' + p.n + ')') + '">' +
+      (on ? ICO.tick : '') + '</button>';
+
+  const gong = state.gong ? '<span class="pr-gong">' + esc(p.gong) + '</span>' : '';
+
+  /* Screen behaviour from the reference: one scope renders as a pill
+     beside the permission name; more than one renders a row per scope,
+     each carrying its dimension label. */
+  const inline = single ? pill(set, p, scopes[0], ro, on) : '';
+  const stacked = (!single && scopes.length)
+    ? '<div class="pr-scopes">' + scopes.map(k =>
+        '<div class="pr-scope"><span class="pr-scope-dim">' + esc(SCOPES[k].dim) + '</span>' + pill(set, p, k, ro, on) + '</div>'
+      ).join('') + '</div>'
+    : '';
+
+  return '<div class="pr-perm' + (na ? ' is-na' : '') + '">' +
+    '<div class="pr-perm-top">' +
+      '<span class="pr-perm-n">' + p.n + '</span>' +
+      '<span class="pr-perm-check">' + check + '</span>' +
+      '<span class="pr-perm-main">' +
+        '<span class="pr-perm-name">' + esc(p.name) +
+          (na ? '<span class="pr-tag-na">Not available for partners</span>' : '') +
+          inline +
+        '</span>' +
+        (p.desc ? '<div class="pr-perm-desc">' + esc(p.desc) + '</div>' : '') +
+        stacked +
+      '</span>' +
+      gong +
+    '</div>' +
+  '</div>';
+}
+
+function pill(set, p, key, ro, on){
+  const v = scopeOf(set.id, p.n, key);
+  const o = optOf(key, v);
+  const only = SCOPES[key].options.length === 1;
+  const locked = ro || only || !on;
+  const cls = 'pr-pill' + (locked ? ' is-static' : '') + (on ? '' : ' is-off');
+  const click = ro
+    ? 'toast(\'Default sets are read-only. Duplicate to customize.\')'
+    : (!on ? 'toast(\'Turn the permission on to give it a scope.\')'
+          : (only ? 'openScope(\'' + set.id + '\',' + p.n + ',\'' + key + '\')'
+                  : 'openScope(\'' + set.id + '\',' + p.n + ',\'' + key + '\')'));
+  return '<button class="' + cls + '" onclick="' + click + '">' + esc(o.name) +
+         (locked ? '' : '<span>' + ICO.caret + '</span>') + '</button>';
+}
+
+function toggleGong(){ state.gong = !state.gong; save(); render(); }
+
+function togglePerm(setId, n){
+  state.enabled[setId][n] = !state.enabled[setId][n];
+  save(); render();
+}
+
+/* ── The Permissions dialog that opens from a scope pill ────── */
+function openScope(setId, n, key){
+  dlg = {setId:setId, n:n, key:key, value:scopeOf(setId, n, key)};
+  paintDialog();
+}
+function pickScope(v){ dlg.value = v; paintDialog(); }
+function closeDialog(){ dlg = null; document.getElementById('dialog-host').innerHTML = ''; }
+function saveScope(){
+  state.scopes[dlg.setId][dlg.n + '|' + dlg.key] = dlg.value;
+  save(); closeDialog(); render();
+  toast('Scope updated.');
+}
+
+function paintDialog(){
+  const s = SCOPES[dlg.key];
+  const perm = permsFor(route.tab).find(p => p.n === dlg.n);
+  document.getElementById('dialog-host').innerHTML =
+  '<div class="sc-dialog-overlay" onclick="if(event.target===this)closeDialog()">' +
+    '<div class="sc-dialog" style="max-width:480px;gap:14px">' +
+      '<div class="sc-dialog-header">' +
+        '<div class="sc-dialog-title">Permissions</div>' +
+        '<div class="sc-dialog-desc">' + esc(s.dim) + ' on <b>' + esc(perm.name) + '</b>. Options run from the largest scope to the smallest.</div>' +
+      '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:4px;max-height:48vh;overflow-y:auto;margin:0 -4px;padding:0 4px">' +
+        s.options.map(o =>
+          '<button class="pr-opt' + (o.v === dlg.value ? ' on' : '') + '" onclick="pickScope(\'' + o.v + '\')">' +
+            '<span class="pr-opt-radio"><span class="sc-radio' + (o.v === dlg.value ? ' sc-radio--on' : '') + '" style="display:block"></span></span>' +
+            '<span><span class="pr-opt-name">' + esc(o.name) + '</span>' +
+              '<div class="pr-opt-desc">' + esc(o.desc) + '</div>' +
+              (o.open ? '<div class="pr-opt-flag">' + ICO.warn + '<span>' + esc(OPEN_NOTE) + '</span></div>' : '') +
+            '</span>' +
+          '</button>'
+        ).join('') +
+      '</div>' +
+      (s.note ? '<div class="pr-dialog-note">' + esc(s.note) + '</div>' : '') +
+      '<div class="sc-dialog-footer">' +
+        '<button class="rl-btn v-outline sz-md" onclick="closeDialog()"><span class="rl-btn-label">Cancel</span></button>' +
+        '<button class="rl-btn v-primary sz-md" onclick="saveScope()"><span class="rl-btn-label">Save</span></button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PREVIEW DRAWER — the visibility rules, made concrete.
+
+   The reference states three of them: a utilization summary always
+   shows real numbers, allocation rows follow the scope and the rest
+   collapse into one unnamed "Other projects" row, and Capacity
+   Planning never shows a person at all. This panel reads the live
+   scope off the set so a reviewer can see each choice land.
+   ══════════════════════════════════════════════════════════════ */
+/* The cast. A person's utilization summary is always real; only their
+   allocation rows are scoped. "kind" is how the viewer is related to
+   them, which is what the team-member scope filters on. */
+const PROJECTS = {
+  'Acme CRM rollout':    {partnerCo:true,  viewerOn:true},
+  'Acme data migration': {partnerCo:true,  viewerOn:false},
+  'Globex onboarding':   {partnerCo:false, viewerOn:false}
+};
+
+const PEOPLE = [
+  {name:'Priya Raman',  init:'PR', kind:'self',     org:'Northwind Consulting', role:'Implementation consultant', cap:40,
+   rows:[{p:'Acme CRM rollout',h:16},{p:'Acme data migration',h:12},{p:'Globex onboarding',h:10}]},
+  {name:'Mei Lin',      init:'ML', kind:'company',  org:'Northwind Consulting', role:'Solution architect', cap:40,
+   rows:[{p:'Acme CRM rollout',h:10},{p:'Globex onboarding',h:22}]},
+  {name:'Daniel Okoye', init:'DO', kind:'internal', org:'Rocketlane', role:'Implementation consultant', cap:40,
+   rows:[{p:'Acme CRM rollout',h:12},{p:'Acme data migration',h:20}]}
+];
+
+/* The live scope off "Can view allocations" on the set being viewed. */
+function allocScopes(){
+  const acct = route.tab === 'partner';
+  const n = acct ? 3 : 1;
+  const memKey = acct ? 'a.members' : 'p.members';
+  return {
+    acct: acct,
+    on:   isOn(route.set, n),
+    mem:  scopeOf(route.set, n, memKey),
+    memKey: memKey,
+    proj: acct ? scopeOf(route.set, n, 'a.projects') : null
+  };
+}
+
+/* Which people the viewer can see at all. */
+function visibleKinds(v){
+  if (v === 'me')      return ['self'];
+  if (v === 'company') return ['self','company'];
+  if (v === 'team')    return ['self','company','internal'];
+  return ['self'];
+}
+
+/* Which of a person's own allocation rows are named. Everything else
+   collapses into one "Other projects" row carrying hours only. */
+function namesProject(sc, proj){
+  if (!sc.acct) return proj === 'Acme CRM rollout';   /* the project the set is assigned to */
+  if (sc.proj === 'participant') return PROJECTS[proj].viewerOn;
+  return PROJECTS[proj].partnerCo;
+}
+
+function openPreview(){
+  const set = setById(route.tab, route.set);
+  const sc = allocScopes();
+  const memName = optOf(sc.memKey, sc.mem).name;
+  const kinds = sc.on ? visibleKinds(sc.mem) : [];
+  const people = PEOPLE.filter(p => kinds.includes(p.kind));
+
+  const personCard = p => {
+    const total = p.rows.reduce((t,r) => t + r.h, 0);
+    const named = p.rows.filter(r => namesProject(sc, r.p));
+    const restH = p.rows.filter(r => !namesProject(sc, r.p)).reduce((t,r) => t + r.h, 0);
+    return '<div class="pr-pv-card" style="margin-bottom:10px">' +
+      '<div class="pr-pv-person">' +
+        '<span class="pr-pv-av">' + p.init + '</span>' +
+        '<span><div class="pr-pv-name">' + esc(p.name) +
+          (p.kind === 'internal' ? ' <span class="sc-badge sc-badge--outline" style="font-size:10px;vertical-align:1px">Internal</span>' : '') +
+        '</div><div class="pr-pv-role">' + esc(p.org) + ', ' + esc(p.role) + '</div></span>' +
+        '<span class="pr-pv-util"><div class="pr-pv-util-n">' + total + 'h / ' + p.cap + 'h</div>' +
+        '<div class="pr-pv-util-l">' + Math.round(total / p.cap * 100) + '% utilized</div></span>' +
+      '</div>' +
+      named.map(r => '<div class="pr-pv-row"><span class="pr-pv-proj">' + esc(r.p) + '</span>' +
+                     '<span class="pr-pv-h2">' + r.h + 'h</span></div>').join('') +
+      (restH ? '<div class="pr-pv-row is-other"><span>Other projects</span><span class="pr-pv-h2">' + restH + 'h</span></div>' : '') +
+    '</div>';
+  };
+
+  const caps = [
+    {role:'Implementation consultant', cap:160, dem:148},
+    {role:'Solution architect',        cap:80,  dem:92},
+    {role:'QA analyst',                cap:120, dem:60}
+  ];
+
+  const scopeLine = sc.on
+    ? 'Can view allocations is on, scoped to <b>' + esc(memName) + '</b>' +
+      (sc.acct ? ' for team members and <b>' + esc(optOf('a.projects', sc.proj).name) + '</b> for projects.'
+               : ' on the projects where this set is assigned.')
+    : 'Can view allocations is <b>off</b>, so no allocation rows are visible.';
+
+  document.getElementById('drawer-host').innerHTML =
+  '<div class="pr-dr">' +
+    '<div class="pr-dr-scrim" onclick="closePreview()"></div>' +
+    '<div class="pr-dr-panel">' +
+      '<div class="pr-dr-head">' +
+        '<div><div class="pr-dr-title">What a partner on this set sees</div>' +
+        '<div class="pr-dr-sub">' + esc(set.name) + '. ' + scopeLine + '</div></div>' +
+        '<button class="pr-dr-close" onclick="closePreview()">' + ICO.x + '</button>' +
+      '</div>' +
+      '<div class="pr-dr-body">' +
+
+        '<div class="pr-pv-sec">' +
+          '<div class="pr-pv-h">People view</div>' +
+          (people.length
+            ? people.map(personCard).join('')
+            : '<div class="pr-pv-card"><div class="pr-pv-row is-other"><span>No people visible at this scope</span></div></div>') +
+          '<div class="pr-pv-note">Every summary above shows real numbers drawn from all of that person’s projects. Only the rows beneath it follow the scope, and anything out of scope collapses into a single Other projects row that carries hours and no project names.' +
+          (sc.acct ? ' An account-level set never reaches an internal team member, which is why only partner colleagues appear here.'
+                   : ' Daniel Okoye is internal, and a project-level set scoped to Project team is the only thing that makes him visible.') +
+          '</div>' +
+        '</div>' +
+
+        '<div class="pr-pv-sec">' +
+          '<div class="pr-pv-h">Capacity planning</div>' +
+          '<div class="pr-pv-card">' +
+            caps.map(c => {
+              const pct = Math.min(100, Math.round(c.dem / c.cap * 100));
+              const over = c.dem > c.cap;
+              return '<div class="pr-cap-row">' +
+                '<div class="pr-cap-top"><span>' + esc(c.role) + '</span>' +
+                '<span class="pr-cap-n">' + c.dem + 'h demand / ' + c.cap + 'h capacity</span></div>' +
+                '<div class="pr-bar"><div class="pr-bar-f' + (over ? ' is-over' : '') + '" style="width:' + pct + '%"></div></div>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+          '<div class="pr-pv-note">On or off, with no scope. Totals by role for the partner company only. It never names a team member or shows an allocation, so a user scoped to Only me can still have it.</div>' +
+        '</div>' +
+
+        '<div class="pr-pv-sec">' +
+          '<div class="pr-pv-h">Resource requests</div>' +
+          '<div class="pr-pv-card"><table class="pr-pv-t">' +
+            '<thead><tr><th>Request for</th><th>Who fills it</th><th>Who can approve it</th></tr></thead>' +
+            '<tbody>' +
+              '<tr><td>A named partner team member</td><td>That partner team member</td><td>A partner approver with permission, or an internal approver</td></tr>' +
+              '<tr><td>A named internal team member</td><td>That internal team member</td><td>Internal approvers only</td></tr>' +
+              '<tr><td>A role</td><td>An internal team member with that role and skills</td><td>Internal approvers only</td></tr>' +
+            '</tbody>' +
+          '</table></div>' +
+          '<div class="pr-pv-note">Partner admins fulfil requests and use Find Team Member for their own company only. Raising a request for an internal team member or a role needs a project-level set scoped to Project team.</div>' +
+        '</div>' +
+
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+function closePreview(){ document.getElementById('drawer-host').innerHTML = ''; }
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (dlg) { closeDialog(); return; }
+  closePreview();
+});
+
+render();
+</script>
+</body>
+</html>
