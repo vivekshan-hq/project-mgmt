@@ -139,6 +139,41 @@ a{ color:inherit; text-decoration:none; }
 .pr-body{ flex:1; overflow-y:auto; padding:22px 28px 60px; }
 .pr-body-inner{ max-width:900px; }
 
+/* ══ Permission set detail: object nav beside the sections ══ */
+.pr-detail{ flex:1; display:flex; min-height:0; }
+.pr-objnav{
+  width:250px; flex-shrink:0; border-right:1px solid var(--pr-border);
+  padding:14px 10px 24px; overflow-y:auto;
+}
+.pr-objnav-h{
+  padding:4px 10px 8px; font-size:11px; font-weight:600; letter-spacing:.06em;
+  text-transform:uppercase; color:var(--muted-foreground);
+}
+.pr-obj-i{
+  display:flex; align-items:center; gap:7px; width:100%; text-align:left;
+  padding:7px 10px; border-radius:7px; font-size:13.5px; color:var(--foreground);
+  white-space:nowrap;
+}
+.pr-obj-i:hover{ background:var(--pr-hover); }
+.pr-obj-i.on{ background:var(--pr-nav-active); color:var(--pr-blue); font-weight:500; }
+.pr-obj-badge{
+  margin-left:auto; font-size:10px; font-weight:600; padding:1px 6px; border-radius:4px;
+  background:color-mix(in oklab, var(--pr-blue) 12%, var(--background)); color:var(--pr-blue);
+}
+.pr-objmain{ flex:1; min-width:0; overflow-y:auto; padding:22px 28px 70px; position:relative; }
+.pr-objmain-inner{ max-width:860px; }
+
+.pr-block{ margin-bottom:26px; scroll-margin-top:12px; }
+.pr-block-hd{
+  display:flex; align-items:center; gap:9px; padding-bottom:10px; margin-bottom:4px;
+  border-bottom:1px solid var(--pr-border);
+}
+.pr-block-title{ font-size:15px; font-weight:600; }
+.pr-block-note{ margin-left:auto; font-size:12px; color:var(--muted-foreground); }
+.pr-cb{ display:flex; align-items:flex-start; gap:10px; padding:8px 0; font-size:14px; }
+.pr-cb-child{ padding-left:26px; }
+.pr-cb-label{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; line-height:1.4; }
+
 /* ══ Switch with a label ══ */
 .pr-switchrow{ display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--muted-foreground); }
 
@@ -484,21 +519,73 @@ const SEED = {
   ppc:{mem:'company', memReq:'company', field:'company', admin:false}
 };
 
+/* The objects a partner permission set is built from. Names and rows
+   are lifted from partner-rbac.html, which was matched to the real
+   screen. This reference changes only the Resource management object;
+   the rest are here because a set is navigated by object and hiding
+   them would misrepresent the page. */
+const OBJECTS = [
+  {id:'projects', name:'Projects', rows:[
+    {k:'o1', t:'Can invite their team members from their company'},
+    {k:'o2', t:'Can view projects', pill:'Company Restricted'},
+    {k:'o3', t:'Can view project overview'},
+    {k:'o4', t:'Can view project health'}
+  ]},
+  {id:'phase', name:'Phase', rows:[
+    {k:'o5', t:'Can view phases'},
+    {k:'o6', t:'Can edit phase'},
+    {k:'o7', t:'Can edit phase name', d:1},
+    {k:'o8', t:'Can edit phase dates', d:1},
+    {k:'o9', t:'Can manage phase visibility'},
+    {k:'o10', t:'Can delete phases'}
+  ]},
+  {id:'tasks', name:'Tasks', rows:[
+    {k:'o11', t:'Can view tasks'},
+    {k:'o12', t:'Can create tasks'},
+    {k:'o13', t:'Can edit tasks'},
+    {k:'o14', t:'Can edit assignee', d:1},
+    {k:'o15', t:'Can change status of the task', d:1},
+    {k:'o16', t:'Can change start and due date', d:1},
+    {k:'o17', t:'Can edit task name', d:1},
+    {k:'o18', t:'Can add comments', d:1},
+    {k:'o19', t:'Can view private task details'},
+    {k:'o20', t:'Can delete tasks'}
+  ]},
+  {id:'spaces', name:'Spaces', rows:[
+    {k:'o21', t:'Can view spaces'}, {k:'o22', t:'Can create spaces'},
+    {k:'o23', t:'Can edit spaces'}, {k:'o24', t:'Can delete spaces'}
+  ]},
+  {id:'chat', name:'Chat', rows:[
+    {k:'o25', t:'Can view messages'}, {k:'o26', t:'Can send messages'}
+  ]},
+  {id:'files', name:'Files and Folders', rows:[
+    {k:'o27', t:'Can view files'}, {k:'o28', t:'Can upload files'},
+    {k:'o29', t:'Can delete files'}
+  ]},
+  {id:'forms', name:'Form responses', rows:[
+    {k:'o30', t:'Can view form responses'}, {k:'o31', t:'Can submit form responses'}
+  ]}
+];
+
 /* ══════════════════════════════════════════════════════════════
    STATE
    ══════════════════════════════════════════════════════════════ */
-const STORE_KEY = 'rl-partner-rm-perms-v1';
+const STORE_KEY = 'rl-partner-rm-perms-v2';
 let state = load();
 let route = {tab:'partner', set:null};
 let dlg = null;
 
 function blank(){
-  const s = {scopes:{}, enabled:{}, gong:false};
+  const s = {scopes:{}, enabled:{}, objs:{}, gong:false};
   Object.keys(SETS).forEach(tab => SETS[tab].forEach(set => {
     const seed = SEED[set.id];
     const perms = tab === 'partner' ? ACCOUNT_PERMS : PROJECT_PERMS;
     s.scopes[set.id] = {};
     s.enabled[set.id] = {};
+    s.objs[set.id] = {};
+    OBJECTS.forEach(o => o.rows.forEach(r => {
+      s.objs[set.id][r.k] = seed.admin || /^Can (view|submit|send|add)/.test(r.t);
+    }));
     perms.forEach(p => {
       /* A permission that is not available for partners is off and stays off. */
       s.enabled[set.id][p.n] = p.state === 'na' ? false : enabledSeed(tab, p.n, seed);
@@ -573,13 +660,26 @@ function isOn(setId, n){ return !!(state.enabled[setId] && state.enabled[setId][
 /* ══════════════════════════════════════════════════════════════
    RENDER
    ══════════════════════════════════════════════════════════════ */
+let landOn = null;      /* object block to jump to on the next render */
+let keepScroll = 0;     /* scroll position to restore on an in-place render */
+
 function render(){
+  const prev = document.getElementById('objmain');
+  if (prev) keepScroll = prev.scrollTop;
   document.getElementById('main').innerHTML = route.set ? viewDetail() : viewList();
+  if (!route.set) return;
+  let top = keepScroll;
+  if (landOn) {
+    const el = document.getElementById(landOn);
+    top = el ? Math.max(0, el.offsetTop - 10) : 0;
+    landOn = null;
+  }
+  wireSpy(top);
 }
 
 function goTab(t){ route = {tab:t, set:null}; render(); }
-function openSet(id){ route.set = id; render(); window.scrollTo(0,0); }
-function backToList(){ route.set = null; render(); }
+function openSet(id){ route.set = id; landOn = 'sec-rm'; keepScroll = 0; render(); }
+function backToList(){ route.set = null; keepScroll = 0; render(); }
 
 function tabsHtml(){
   const t = [
@@ -635,7 +735,13 @@ function viewList(){
   '</div></div>';
 }
 
-/* ── Screen 3: a permission set, Resource management section ── */
+/* ── Screen 3: a permission set.
+
+   A set is navigated by object. The left list is every object the set
+   carries; the main column holds one block per object. Resource
+   management is the object this reference rewrites, so opening a set
+   lands on it, the same way partner-rbac.html does.
+   ───────────────────────────────────────────────────────────────── */
 function viewDetail(){
   const tab = route.tab;
   const set = setById(tab, route.set);
@@ -643,13 +749,47 @@ function viewDetail(){
   const isAcct = tab === 'partner';
   const ro = set.def;
 
-  const banner = isAcct
-    ? ''
-    : '<div class="pr-note v-open">' + ICO.warn + '<div><b>One decision is still open on this set.</b> ' + esc(OPEN_NOTE.replace('Open decision. ','')) + '</div></div>';
+  const banner = isAcct ? '' :
+    '<div class="pr-note v-open">' + ICO.warn + '<div><b>One decision is still open on this set.</b> ' +
+    esc(OPEN_NOTE.replace('Open decision. ','')) + '</div></div>';
 
   const roBanner = ro
     ? '<div class="pr-note">' + ICO.info + '<div>This is a default set, so it is read-only. Duplicate it to change any permission or scope.</div></div>'
     : '';
+
+  const nav =
+    '<div class="pr-objnav">' +
+      '<div class="pr-objnav-h">Objects</div>' +
+      OBJECTS.map(o =>
+        '<button class="pr-obj-i" data-sec="sec-' + o.id + '" onclick="gotoObj(\'sec-' + o.id + '\')">' +
+          esc(o.name) + '</button>'
+      ).join('') +
+      '<button class="pr-obj-i on" data-sec="sec-rm" onclick="gotoObj(\'sec-rm\')">Resource management' +
+        '<span class="pr-obj-badge">Updated</span></button>' +
+    '</div>';
+
+  const rmBlock =
+    '<div class="pr-block" id="sec-rm">' +
+      '<div class="pr-block-hd">' +
+        '<span class="pr-block-title">Resource management</span>' +
+        '<span class="pr-block-note">' + perms.filter(p => p.state !== 'na').length +
+          ' of ' + perms.length + ' available to partners</span>' +
+      '</div>' +
+      '<div class="pr-card" style="margin-top:12px">' +
+        perms.map(p => permRow(p, set, ro)).join('') +
+      '</div>' +
+      '<div class="pr-foot-note">' + (isAcct
+        ? 'An account-level set reaches only the partner’s own company. Internal team members become visible through a project-level set on the Partner project tab.'
+        : 'A project-level set has no project scope, because the project is already fixed. It is the only way a partner reaches an internal team member.') +
+      '</div>' +
+    '</div>';
+
+  const main =
+    '<div class="pr-objmain" id="objmain"><div class="pr-objmain-inner">' +
+      banner + roBanner +
+      OBJECTS.map(o => objBlock(o, set, ro)).join('') +
+      rmBlock +
+    '</div></div>';
 
   return '' +
   '<div class="pr-head">' +
@@ -660,34 +800,76 @@ function viewDetail(){
     '</div>' +
     '<div class="pr-head-row"><div>' +
       '<div class="pr-title"><span>' + esc(set.name) + '</span>' +
-        (set.def ? '<span class="sc-badge sc-badge--secondary">Default</span>' : '<span class="sc-badge sc-badge--outline">Custom</span>') +
+        (set.def ? '<span class="sc-badge sc-badge--secondary">Default</span>'
+                 : '<span class="sc-badge sc-badge--outline">Custom</span>') +
       '</div>' +
       '<div class="pr-desc">' + (isAcct
         ? 'An account-level set. It grants access across the partner’s own company and never reaches internal team members.'
         : 'A project-level set. It applies only on the projects where it is assigned, and it is the only way a partner reaches internal team members.') +
       '</div>' +
     '</div><div class="pr-head-actions">' +
-      '<label class="pr-switchrow"><button class="sc-switch' + (state.gong ? ' sc-switch--on' : '') + '" onclick="toggleGong()"><span class="sc-switch-thumb"></span></button>Gong refs</label>' +
+      '<label class="pr-switchrow"><button class="sc-switch' + (state.gong ? ' sc-switch--on' : '') +
+        '" onclick="toggleGong()"><span class="sc-switch-thumb"></span></button>Gong refs</label>' +
       '<button class="rl-btn v-outline sz-md" onclick="openPreview()"><span class="rl-btn-label">Preview what a partner sees</span></button>' +
       (ro ? '<button class="rl-btn v-primary sz-md" onclick="toast(\'Duplicating a default set is handled by the partner RBAC prototype.\')"><span class="rl-btn-label">Duplicate to customize</span></button>' : '') +
     '</div></div>' +
     tabsHtml() +
   '</div>' +
+  '<div class="pr-detail">' + nav + main + '</div>';
+}
 
-  '<div class="pr-body"><div class="pr-body-inner">' +
-    banner + roBanner +
-    '<div class="pr-card">' +
-      '<div class="pr-card-head">' +
-        '<span class="pr-card-title">Resource management</span>' +
-        '<span class="pr-card-count">' + perms.filter(p => p.state !== 'na').length + ' of ' + perms.length + ' available to partners</span>' +
-      '</div>' +
-      perms.map(p => permRow(p, set, ro)).join('') +
+/* A non-RM object. Unchanged by this reference, so it carries plain
+   rows and no scope dialog, but it is shown because a set is read by
+   object and an object list with one entry would be a lie. */
+function objBlock(o, set, ro){
+  return '<div class="pr-block" id="sec-' + o.id + '">' +
+    '<div class="pr-block-hd"><span class="pr-block-title">' + esc(o.name) + '</span>' +
+      '<span class="pr-block-note">Unchanged by this reference</span></div>' +
+    '<div class="pr-card" style="margin-top:12px">' +
+      o.rows.map(r => {
+        const on = !!(state.objs[set.id] && state.objs[set.id][r.k]);
+        const click = ro
+          ? 'toast(\'Default sets are read-only. Duplicate to customize.\')'
+          : 'toggleObj(\'' + set.id + '\',\'' + r.k + '\')';
+        return '<div class="pr-perm"><div class="pr-perm-top' + (r.d ? ' pr-cb-child' : '') + '">' +
+          '<span class="pr-perm-check"><button class="sc-check' + (on ? ' sc-check--on' : '') + '"' +
+            (ro ? ' style="cursor:default"' : '') + ' onclick="' + click + '">' + (on ? ICO.tick : '') + '</button></span>' +
+          '<span class="pr-perm-main"><span class="pr-perm-name">' + esc(r.t) +
+            (r.pill ? '<button class="pr-pill is-static" onclick="toast(\'Project scope on this row comes from the partner RBAC work, not this reference.\')">' + esc(r.pill) + '</button>' : '') +
+          '</span></span>' +
+        '</div></div>';
+      }).join('') +
     '</div>' +
-    '<div class="pr-foot-note">' + (isAcct
-      ? 'Other modules in this set (Projects, Tasks, Time, Financials, Settings) are unchanged by this reference and are not drawn here.'
-      : 'Resource management is the only module a project-level partner set carries.') +
-    '</div>' +
-  '</div></div>';
+  '</div>';
+}
+
+function toggleObj(setId, k){
+  state.objs[setId][k] = !state.objs[setId][k];
+  save(); render();
+}
+
+/* Object nav: jump to a block, and keep the list in step with scroll. */
+function gotoObj(id){
+  const main = document.getElementById('objmain');
+  const el = document.getElementById(id);
+  if (main && el) main.scrollTo({top: el.offsetTop - 10, behavior:'smooth'});
+}
+
+function wireSpy(top){
+  const main = document.getElementById('objmain');
+  if (!main) return;
+  const blocks = [...main.querySelectorAll('.pr-block')];
+  const items = [...document.querySelectorAll('.pr-obj-i')];
+  const mark = () => {
+    let cur = blocks[0];
+    blocks.forEach(b => { if (b.offsetTop - main.scrollTop <= 80) cur = b; });
+    /* the last block can never reach the top of a short scroll area */
+    if (main.scrollTop + main.clientHeight >= main.scrollHeight - 4) cur = blocks[blocks.length - 1];
+    items.forEach(i => i.classList.toggle('on', i.dataset.sec === cur.id));
+  };
+  main.addEventListener('scroll', mark);
+  if (typeof top === 'number') main.scrollTop = top;
+  mark();
 }
 
 function permRow(p, set, ro){
