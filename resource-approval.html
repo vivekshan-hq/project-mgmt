@@ -48,6 +48,34 @@ td.over-tgt::after {
 }
 body.tu-off td.over-tgt::after { display:none; }
 
+/* The weekly verdict, under the forecast it belongs to. */
+.fu-flag{
+  display:inline-flex;align-items:center;gap:5px;margin-top:4px;
+  font-size:10.5px;font-weight:600;line-height:1;white-space:nowrap;
+  color:#92400E;background:#FEF3C7;border:1px solid #FDE68A;
+  padding:3px 7px 3px 5px;border-radius:4px;cursor:default;
+}
+.fu-flag::before{content:'';width:0;height:0;border-top:8px solid #F59E0B;border-left:8px solid transparent;flex-shrink:0;}
+body.tu-off .fu-flag{display:none !important;}
+
+/* ── Timeline view ── */
+.tl-wrap{overflow:auto;}
+.tl-table{width:100%;}
+.tl-table th{white-space:nowrap;}
+.tl-name{width:260px;min-width:220px;}
+.tl-cell{
+  position:relative;text-align:center;font-variant-numeric:tabular-nums;
+  border-left:1px solid var(--border);min-width:92px;
+}
+.tl-cell .v{font-size:13px;}
+.tl-cell .t{font-size:10.5px;color:var(--muted-foreground);margin-top:1px;}
+.tl-cell.over-wk::after{
+  content:'';position:absolute;top:0;right:0;
+  width:0;height:0;border-top:10px solid #F59E0B;border-left:10px solid transparent;
+}
+body.tu-off .tl-cell.over-wk::after{display:none;}
+.tl-none{color:var(--muted-foreground);}
+
 :root {
   --blue:     #0f62fe;
   --blue-bg:  #edf5ff;
@@ -445,10 +473,10 @@ body{padding-top:36px;box-sizing:border-box;}
         <span class="matches-count" id="matches-count">Showing 0 relevant matches</span>
         <!-- View toggle: centered in the panel, no sort button (matches product) -->
         <div class="view-tog">
-          <button class="vt on" title="List view">
+          <button class="vt on" id="vt-list" title="List view" onclick="setMatchView('list')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
           </button>
-          <button class="vt" title="Timeline view">
+          <button class="vt" id="vt-time" title="Timeline view" onclick="setMatchView('timeline')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4.5" width="8.5" height="6" rx="1.5"/><rect x="10" y="13.5" width="11" height="6" rx="1.5"/></svg>
           </button>
         </div>
@@ -462,7 +490,15 @@ body{padding-top:36px;box-sizing:border-box;}
       </div>
 
       <div class="mtw">
-        <div class="sc-table-wrap">
+        <!-- Timeline: one row per match, one cell per week of the request,
+             carrying the same amber mark the People grid uses. -->
+        <div class="tl-wrap" id="tl-view" style="display:none">
+          <table class="sc-table tl-table">
+            <thead class="sc-thead"><tr id="tl-head"></tr></thead>
+            <tbody id="tl-body"></tbody>
+          </table>
+        </div>
+        <div class="sc-table-wrap" id="list-view">
           <table class="sc-table mt-sticky" id="matches-table">
             <thead class="sc-thead">
               <tr>
@@ -544,27 +580,136 @@ body{padding-top:36px;box-sizing:border-box;}
 <script>
 /* Forecast and target per person, spread so the colour bands can be judged.
    `target` null means none set at either level, so no band applies. */
+/* The request runs 2 Nov – 7 Dec: five weeks. Forecast is held per week
+   because the target is a weekly number — a whole-period figure can sit
+   comfortably under target while one week inside it runs over, and that
+   week is the one an approver needs before saying yes.
+
+   `targets` is per week too, so a target that changes mid-request (F-6)
+   is evaluated against whichever value was in force that week. */
+const REQ_WEEKS = ['2 Nov','9 Nov','16 Nov','23 Nov','30 Nov'];
+
 const UTIL = [
-  { fu:177.78, fbu:177.78, over:28, target:85 },   // far past target
-  { fu:92.40,  fbu:88.10,  over:0,  target:85 },   // at target
-  { fu:15.36,  fbu:15.36,  over:0,  target:80 },   // well under
-  { fu:61.20,  fbu:54.00,  over:0,  target:80 },   // under
-  { fu:78.50,  fbu:70.20,  over:0,  target:80 },
-  { fu:104.00, fbu:96.00,  over:6,  target:90 },
-  { fu:48.00,  fbu:40.00,  over:0,  target:75 },
-  { fu:70.00,  fbu:66.00,  over:0,  target:null }, // no target set
-  { fu:88.00,  fbu:80.00,  over:0,  target:90 },
-  { fu:33.00,  fbu:28.00,  over:0,  target:70 },
-  { fu:120.00, fbu:110.00, over:12, target:80 },
-  { fu:95.00,  fbu:90.00,  over:0,  target:95 },
-  { fu:55.00,  fbu:50.00,  over:0,  target:75 },
-  { fu:81.00,  fbu:74.00,  over:0,  target:85 },
-  { fu:26.00,  fbu:20.00,  over:0,  target:80 },
-  { fu:99.00,  fbu:92.00,  over:4,  target:90 },
-  { fu:64.00,  fbu:58.00,  over:0,  target:80 },
-  { fu:140.00, fbu:130.00, over:20, target:85 },
-  { fu:72.00,  fbu:68.00,  over:0,  target:75 },
+  // F-5 — one week over inside an eight-week-shaped request; the period
+  // forecast is 68%, so only the weekly test catches it.
+  { fu:68,     fbu:62,     over:6,  target:75,
+    weekly:[62, 58, 94, 64, 62] },
+
+  { fu:92.40,  fbu:88.10,  over:0,  target:85,
+    weekly:[88, 90, 96, 94, 94] },
+
+  { fu:15.36,  fbu:15.36,  over:0,  target:80,
+    weekly:[12, 16, 18, 15, 16] },
+
+  // F-6 — target moves from 70% to 85% part-way through the request.
+  { fu:76,     fbu:70,     over:0,  target:78,
+    weekly:[74, 76, 78, 76, 76], targets:[70, 70, 85, 85, 85] },
+
+  { fu:78.50,  fbu:70.20,  over:0,  target:80,
+    weekly:[76, 80, 79, 78, 79] },
+
+  { fu:104.00, fbu:96.00,  over:6,  target:90,
+    weekly:[98, 102, 110, 104, 106] },
+
+  // F-10 — a one-week request. Reads "Over target", not "1 of 1 weeks".
+  { fu:118,    fbu:110,    over:8,  target:80, oneWeek:true,
+    weekly:[118] },
+
+  { fu:70.00,  fbu:66.00,  over:0,  target:null,
+    weekly:[68, 70, 72, 70, 70] },
+
+  { fu:88.00,  fbu:80.00,  over:0,  target:90,
+    weekly:[86, 88, 90, 88, 88] },
+
+  { fu:33.00,  fbu:28.00,  over:0,  target:70,
+    weekly:[30, 34, 36, 32, 33] },
+
+  { fu:120.00, fbu:110.00, over:12, target:80,
+    weekly:[112, 118, 126, 122, 122] },
+
+  { fu:95.00,  fbu:90.00,  over:0,  target:95,
+    weekly:[92, 94, 96, 95, 98] },
+
+  { fu:55.00,  fbu:50.00,  over:0,  target:75,
+    weekly:[52, 56, 58, 54, 55] },
+
+  { fu:81.00,  fbu:74.00,  over:0,  target:85,
+    weekly:[78, 82, 84, 80, 81] },
+
+  { fu:26.00,  fbu:20.00,  over:0,  target:80,
+    weekly:[24, 26, 28, 26, 26] },
+
+  { fu:99.00,  fbu:92.00,  over:4,  target:90,
+    weekly:[96, 98, 102, 99, 100] },
+
+  { fu:64.00,  fbu:58.00,  over:0,  target:80,
+    weekly:[62, 64, 66, 64, 64] },
+
+  { fu:140.00, fbu:130.00, over:20, target:85,
+    weekly:[134, 138, 146, 140, 142] },
+
+  { fu:72.00,  fbu:68.00,  over:0,  target:75,
+    weekly:[70, 72, 74, 72, 72] },
 ];
+
+/* Week-by-week verdict for one match. */
+function weekFacts(u){
+  const weeks = u.weekly || [];
+  return weeks.map((fc, i) => {
+    const tgt = (u.targets && u.targets[i] != null) ? u.targets[i] : u.target;
+    return { i, label: REQ_WEEKS[i] || `Week ${i+1}`, fc, tgt,
+             over: tgt != null && fc > tgt };
+  });
+}
+
+let matchView = 'list';
+
+function setMatchView(v){
+  matchView = v;
+  document.getElementById('vt-list').classList.toggle('on', v === 'list');
+  document.getElementById('vt-time').classList.toggle('on', v === 'timeline');
+  document.getElementById('list-view').style.display = v === 'list' ? '' : 'none';
+  document.getElementById('tl-view').style.display   = v === 'timeline' ? '' : 'none';
+  renderMatches();
+}
+
+/* One row per match, one cell per week of the request. Each week is judged
+   against the target in force that week, so a mid-request change lands on
+   the weeks it actually applies to. */
+function renderTimeline(matches){
+  const weeks = REQ_WEEKS;
+  document.getElementById('tl-head').innerHTML =
+    '<th class="sc-th tl-name">Team member</th>' +
+    weeks.map(w=>`<th class="sc-th tl-cell">${w}</th>`).join('');
+
+  document.getElementById('tl-body').innerHTML = matches.map(({ m, i }) => {
+    const u = UTIL[i % UTIL.length];
+    const facts = weekFacts(u);
+    const cells = weeks.map((w, k) => {
+      const f = facts[k];
+      if(!f) return '<td class="sc-td tl-cell tl-none">&mdash;</td>';
+      const mark = window.TU.enabled && f.over ? ' over-wk' : '';
+      const tip  = f.tgt == null ? 'No target set'
+                 : `${f.label}: forecasted ${f.fc}%, target ${f.tgt}%`;
+      return `<td class="sc-td tl-cell${mark}" title="${tip}">
+                <div class="v">${f.fc}%</div>
+                <div class="t">${f.tgt == null ? '—' : 'tgt ' + f.tgt + '%'}</div>
+              </td>`;
+    }).join('');
+    return `<tr class="sc-tr" onclick="selectMember(${i})">
+      <td class="sc-td"><div class="tm-av-wrap">
+        <span class="sc-avatar" style="background:${m.color};font-size:9px;font-weight:700;width:26px;height:26px">${m.initials}</span>
+        ${m.name}
+      </div></td>${cells}</tr>`;
+  }).join('');
+}
+
+function overSummary(u){
+  const f = weekFacts(u), over = f.filter(w => w.over);
+  if(!over.length) return null;
+  // A one-week request has no "of M" worth stating.
+  return f.length === 1 ? 'Over target' : `Over target in ${over.length} of ${f.length} weeks`;
+}
 
 const fmtPct = v => (Math.round(v * 100) / 100).toString() + '%';
 
@@ -573,12 +718,19 @@ function tgtCell(u){
   return `<span style="font-variant-numeric:tabular-nums">${u.target}%</span>`;
 }
 
-/* The same mark the People grid puts on a cell that ran past target — no
-   colour of its own, so the column still reads the way the product has it. */
-function fuAttrs(u){
-  if(!window.TU.overTarget(u.fu, u.target)) return '';
-  const att = window.TU.attainment(u.fu, u.target);
-  return ` over title="${fmtPct(u.fu)} forecast against a ${u.target}% target = ${att}% of target"`;
+/* The same mark the People grid uses, driven by the same weekly test: a
+   match is flagged when any week of the request runs over, even where the
+   whole-period forecast sits under target. */
+function fuCell(u){
+  if(!window.TU.enabled) return `<td class="sc-td" style="color:var(--muted-foreground)">${fmtPct(u.fu)}</td>`;
+  const summary = overSummary(u);
+  const tip = weekFacts(u).filter(w=>w.over)
+    .map(w=>`${w.label}: forecasted ${w.fc}%, target ${w.tgt}%`)
+    .join(' · ');
+  return `<td class="sc-td${summary ? ' over-tgt' : ''}"${summary ? ` title="${tip}"` : ''}>
+            <div>${fmtPct(u.fu)}</div>
+            ${summary ? `<div class="fu-flag" data-u="${UTIL.indexOf(u)}">${summary}</div>` : ''}
+          </td>`;
 }
 
 const MEMBERS = [
@@ -756,13 +908,15 @@ function renderMatches() {
       </div></td>
       <td class="sc-td" style="color:var(--muted-foreground)">Project Director</td>
       <td class="sc-td tu-col">${tgtCell(u)}</td>
-      <td class="sc-td${window.TU.overTarget(u.fu, u.target) ? ' over-tgt' : ''}"${fuAttrs(u).replace(' over','')}>${fmtPct(u.fu)}</td>
+      ${fuCell(u)}
       <td class="sc-td" style="color:var(--muted-foreground)">${fmtPct(u.fbu)}</td>
       <td class="sc-td" style="color:${u.over ? 'oklch(0.55 0.21 25)' : 'oklch(0.52 0.16 155)'}">${u.over}h</td>
       ${extraTd}
       <td class="sc-td col-end"></td>
     </tr>`;
   }).join('');
+
+  renderTimeline(matches);
 
   const count = matches.length;
   document.getElementById('matches-count').textContent = `Showing ${count} relevant match${count === 1 ? '' : 'es'}`;
