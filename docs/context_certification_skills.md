@@ -76,8 +76,9 @@ permissions, which are not yet decided. See section 10.
 
 - Renewal workflow. No reminders, no renewal tasks, no approval chain for a lapsed
   credential. The data to drive them now exists.
-- Verification. Proof is an attached file. Nothing checks it against the issuing body,
-  and nothing reads the certificate number from it.
+- Verification. Proof is a file or a link. Nothing checks either against the issuing
+  body, nothing reads the certificate number from a file, and no link is ever fetched
+  to confirm it resolves.
 - Changes to skills. Skills already exist and keep their behaviour. Certifications sit
   beside them in the same picker, not inside them.
 - Reporting beyond the library count and the indicator on the team member row.
@@ -89,7 +90,7 @@ permissions, which are not yet decided. See section 10.
   fields, and must not change how skills behave in it.
 - The matching engine behind the approver's match list.
 - File storage for proof documents, with the same access rules as other team member
-  attachments.
+  attachments. Link proof stores only the address.
 - Team member records, including deactivation.
 
 ## 5. Terms
@@ -102,7 +103,7 @@ permissions, which are not yet decided. See section 10.
 | Flat certificate | A certificate with no levels. Held or not held |
 | Laddered certificate | A certificate with two or more levels, ordered lowest to highest |
 | Assignment | One team member holding one certificate, with level, dates and proof |
-| Proof | A file attached to an assignment as evidence |
+| Proof | Evidence attached to an assignment: an uploaded file, or a link to a verify page or badge |
 | Requirement | A certification condition on a resource request |
 | Minimum level | The lowest rung that satisfies a requirement. Means that level or above |
 | Validity date | The date through which a certificate must stay unexpired to satisfy a requirement |
@@ -130,14 +131,18 @@ permissions, which are not yet decided. See section 10.
 8. A team member holds a given certificate at most once. The picker offers only
    certificates they do not already hold.
 9. An assignment records the certificate, a level, an issue date, an expiry date and
-   zero or more proof files.
+   zero or more proof items.
 10. Level is required if and only if the certificate defines levels. For a flat
     certificate the field does not appear.
 11. The issue date and the expiry date are both optional.
 12. A blank expiry date means the certificate never expires.
 13. An expiry date earlier than the issue date is rejected at entry and not saved.
-14. Proof is zero or more files. An assignment with no proof is valid, and is labelled
-    as having none.
+14. A proof item is either an uploaded file or a link. Both answer the same question and
+    are held in one list. An assignment with no proof is valid, and is labelled as
+    having none.
+14a. A link is stored as entered, after normalising a bare domain to https. A value
+     with no dotted hostname is rejected. The same link is not added twice. No link is
+     fetched or validated.
 
 **Assignment status**
 
@@ -225,6 +230,8 @@ mentioned.
 | Level order changed | Requirement: Practitioner or above. Admin reorders the ladder to put Practitioner last. | Who matches changes. No warning is shown. |
 | Expiry before issue | Assignment with issue 1 Jun 2026 and expiry 1 Jan 2026. | Rejected at entry. Nothing is saved. |
 | Duplicate assignment | Member already holds PMP. Admin opens the add form. | PMP is not offered in the certificate list. |
+| Link as proof | Admin pastes `credly.com/badges/abc` into the link field. | Stored as `https://credly.com/badges/abc` and listed beside any files. |
+| Link not a web address | Admin pastes `not a url`. | Rejected inline. Nothing is added. |
 | Every certificate held | Member holds all certificates in the library. | The list says so rather than showing an empty dropdown. |
 | Filter tightened after selection | Approver selects a candidate, then raises the minimum level above that candidate's. | The selection is cleared and approval is disarmed. |
 | Flat certificate, level requested | Requirement built against a flat certificate. | Not reachable. The level control is offered only for laddered certificates. |
@@ -261,8 +268,9 @@ right column. Use the new terms.
 5. Who may edit the library, and who may assign a certificate to someone else? Can a
    team member add their own certificate and proof, and does that need approval?
 6. Does the drawer record who added or changed an assignment, and when?
-7. What are the limits on proof files: size, type, and count per assignment? Who may
-   download them?
+7. What are the limits on proof: file size, file type, and count per assignment? Who
+   may download a file? Should link proof be restricted to an allowlist of issuer
+   domains, and should a stored link be re-checked over time?
 8. What happens to assignments when a team member is deactivated and later reactivated?
 9. Does a certificate lapsing between request and approval notify the requestor, or is
    silent exclusion from the match list enough?

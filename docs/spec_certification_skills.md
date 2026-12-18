@@ -56,7 +56,7 @@ is made, and the approver's match list acts on it.
 ### In scope
 
 - A certification library in Settings, with optional levels per certificate
-- Assigning a certificate to a team member with level, dates, and proof documents
+- Assigning a certificate to a team member with level, dates, and proof — a file or a link
 - Stating a certification requirement on a resource request
 - Filtering the approver's match list on that requirement
 
@@ -64,8 +64,8 @@ is made, and the approver's match list acts on it.
 
 - **Renewal workflow.** No reminders, no renewal tasks, no approval chain for a
   lapsed credential. Flagged in [§11](#11--open-questions).
-- **Verification.** Proof is an attached file. Nothing validates it against the
-  issuing body.
+- **Verification.** Proof is a file or a link. Nothing validates either against the
+  issuing body, and no link is fetched to confirm it resolves.
 - **Skills rework.** Skills already exist and keep their behaviour. Certifications
   sit *beside* them, not inside them — see [§10](#10--decisions-made-and-why).
 - **Reporting.** No "who holds what" dashboard beyond the library's count and the
@@ -104,7 +104,7 @@ live.
 | `level` | enum | Required if and only if the certificate defines levels |
 | `issuedOn` | date | Optional |
 | `expiresOn` | date | Optional. **Blank means never expires** |
-| `proof[]` | files | PDF or image. Zero or more |
+| `proof[]` | files and links | Zero or more. Each item is a file (PDF or image) or a link to a verify page or badge |
 
 ### Requirement — on a resource request
 
@@ -181,7 +181,7 @@ chip and proof link), **Issued**, **Expires**, **Status**, and a remove control.
 | Level | **Appears only when the chosen certificate has levels**, populated from that certificate's ladder. Re-resolves when the choice changes |
 | Issue date | Optional |
 | Expiry date | Optional. Blank means never expires |
-| Proof | Click or drag and drop. Multiple files, each shown with size and removable before saving |
+| Proof | A file by click or drag and drop, or a link pasted into the field beside it. Both land in one list, each removable before saving |
 
 ### Validation
 
@@ -358,8 +358,9 @@ These need a decision before build. None are blocked by design work.
 2. **What happens when a certificate is disabled** while requests require it and
    people hold it? Options: existing assignments and requirements keep working and
    only new ones are blocked; or the requirement becomes unsatisfiable.
-3. **Should the approver see proof documents?** Proof is captured but never surfaced
-   at the point of decision, which is arguably where it matters most.
+3. **Should the approver see proof?** It is captured but never surfaced at the point of
+   decision, which is arguably where it matters most. A link is cheap to show there; a
+   file needs download permissions.
 4. **Reordering levels silently re-evaluates live requirements.** Should the library
    warn, or block reordering when requirements reference the ladder?
 5. **Who may edit the library?** Presumably an admin permission, but it is not
@@ -382,7 +383,7 @@ system and sharing one consistent data story end to end.
 |---|---|
 | Library: create, edit, delete, enable/disable, levels | ✅ Built |
 | Assignment: level, issue and expiry dates, validation | ✅ Built |
-| Proof upload, listing, removal | ✅ Built |
+| Proof: file upload and link, listing, removal | ✅ Built |
 | Request: level condition, optional validity, modes | ✅ Built |
 | Approval: rank + expiry matching, complete matches only | ✅ Built |
 | Shared library data across the four screens | ⚠️ Mocked |
@@ -404,7 +405,8 @@ system and sharing one consistent data story end to end.
 > the assignment screen's dropdown. Demo each screen's own flow rather than crossing
 > between them live.
 >
-> Uploaded proof files live in browser memory only — they survive tab switches but
+> Uploaded proof files live in browser memory only — link proof is just a string and
+> behaves normally. Files survive tab switches but
 > not a page reload, and nothing is uploaded anywhere.
 
 ---
