@@ -52,6 +52,7 @@
   --ok-bg:#DCFCE7; --ok-line:#16A34A;
   --wip-line:#93C5FD; --wip-fill:#3B82F6;
   --col-left:340px; --col-alloc:92px; --col-week:132px;
+  --col-day:46px; --col-month:200px;
   --p-radius:8px; --p-radius-sm:5px;
 }
 @media (prefers-color-scheme: dark) {
@@ -131,6 +132,8 @@ body{font-family:var(--font-sans);font-size:13px;color:var(--text-1);background:
 .th-alloc{width:var(--col-alloc);text-align:center;padding:6px 8px;border-right:1px solid var(--p-border);vertical-align:bottom;}
 .th-month{text-align:center;padding:6px 12px;border-bottom:1px solid var(--p-border);top:0;background:var(--bg)!important;}
 .th-week{min-width:var(--col-week);text-align:center;padding:6px 8px;top:29px;}
+body[data-zoom="day"] .th-week{min-width:var(--col-day);padding:6px 2px;font-size:11px;}
+body[data-zoom="month"] .th-week{min-width:var(--col-month);}
 .th-week.today-hdr{background:#FFF7ED!important;color:#EA580C!important;border-bottom-color:#EA580C!important;}
 .today-pill{display:inline-flex;align-items:center;justify-content:center;background:#EA580C;color:white;padding:1px 8px;border-radius:10px;font-size:10px;font-weight:700;}
 
@@ -282,6 +285,20 @@ body.tu-off .over-tgt .util-block::after{display:none;}
 body.tu-off .lg-flag{display:none;}
 body.tu-off .lg-item.lg-tgt{display:none;}
 
+/* Summary indicator: counted in weeks, so a single bad week inside an
+   otherwise comfortable range still announces itself. */
+.tgt-flag{
+  display:inline-flex;align-items:center;gap:5px;margin-top:4px;
+  font-size:10.5px;font-weight:600;line-height:1;
+  color:#92400E;background:#FEF3C7;border:1px solid #FDE68A;
+  padding:3px 7px 3px 5px;border-radius:4px;cursor:default;white-space:nowrap;
+}
+.tgt-flag-ico{width:0;height:0;border-top:8px solid #F59E0B;border-left:8px solid transparent;flex-shrink:0;}
+body.tu-off .tgt-flag{display:none !important;}
+
+.th-wknd{color:var(--text-4);}
+.tip-sub{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#9CA3AF;margin-bottom:5px;}
+
 /* The resolved target, shown on the member row so the resolution
    (member override → role → default) is legible while the toggle is on. */
 .tgt-chip{display:inline-flex;align-items:center;gap:4px;margin-top:3px;font-size:10.5px;font-weight:600;line-height:1;}
@@ -409,7 +426,7 @@ body{padding-top:36px;box-sizing:border-box;}
 
   <div class="sub-toolbar-right">
     <button class="icon-btn"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></button>
-    <select class="week-select"><option>Week</option><option>Month</option></select>
+    <select class="week-select" id="zoom-select" onchange="setZoom(this.value)"><option value="day">Day</option><option value="week" selected>Week</option><option value="month">Month</option></select>
     <div class="tb-divider"></div>
     <button class="icon-btn"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
     <button class="today-btn">Today</button>
@@ -535,6 +552,44 @@ const WEEKS = [
 const MONTHS = ["Aug '26","Sep '26"];
 const MONTH_COLS = [3,5];
 const N = WEEKS.length;
+
+/* ══ Zoom ══
+   Columns are described as day ranges so one set of renderers serves all
+   three zooms. Weeks stay the unit the target is judged in whatever the
+   zoom — a month is marked because one of its weeks went over, never
+   because its own average did. */
+let zoom = 'week';   // 'day' | 'week' | 'month'
+
+const dayDate = d => { const x = new Date(WEEKS[0].start + 'T00:00:00'); x.setDate(x.getDate()+d); return x; };
+const weekOf  = i => { const x = new Date(WEEKS[i].start + 'T00:00:00');
+                       return x.getDate() + ' ' + MON3[x.getMonth()]; };
+
+function columns(){
+  if(zoom === 'week')
+    return WEEKS.map((w,i)=>({ label:w.label, d0:i*7, d1:i*7+7, weeks:[i], today:w.today }));
+
+  if(zoom === 'month'){
+    const out = []; let w = 0;
+    MONTH_COLS.forEach((n,mi)=>{
+      const weeks = []; for(let k=0;k<n;k++) weeks.push(w+k);
+      out.push({ label:MONTHS[mi], d0:w*7, d1:(w+n)*7, weeks,
+                 today:weeks.some(i=>WEEKS[i].today) });
+      w += n;
+    });
+    return out;
+  }
+
+  const out = [];
+  for(let d=0; d<DAYS; d++){
+    const x = dayDate(d);
+    out.push({ label:String(x.getDate()), d0:d, d1:d+1, weeks:[Math.floor(d/7)],
+               today:false, dayOf:x, weekend:!isWorkday(d) });
+  }
+  return out;
+}
+
+/* Marks never appear at day zoom — a day is not the unit the target is set in. */
+const marksVisible = () => zoom !== 'day';
 const DAYS = N * 7;
 const isWorkday = d => d % 7 < 5;   // day 0 of each week is Monday
 
@@ -587,6 +642,23 @@ function resolveTarget(m){
 
 const SRC_LABEL = { member:'Member', role:'Role', default:'Default' };
 
+/* ══ Weekly evaluation ══
+   Target is a weekly number, so the test is weekly whatever the zoom. A
+   month average can sit comfortably under target while one week inside it
+   ran well over — that week is the thing worth seeing, so it survives the
+   aggregation rather than being averaged away. */
+function weekStat(m, i, tgt){
+  const mins   = m.projects.reduce((t,p)=>t+projWeekMins(p,i),0);
+  const capM   = m.capHrs * 60;
+  const tgtM   = Math.round(capM * tgt.pct / 100);
+  const pct    = Math.round(mins / capM * 100);
+  return { i, mins, capM, tgtM, pct, overMins: mins - tgtM, over: pct > tgt.pct };
+}
+
+function weekStats(m, tgt){
+  return WEEKS.map((w,i)=>weekStat(m, i, tgt));
+}
+
 /* ══ Cell tooltip ══
    The product's panel, with the target block appended. Capacity, allocations
    and Remaining keep their existing wording and order; Target utilisation,
@@ -614,44 +686,92 @@ function fmtSigned(mins){
   return sign + h + 'h ' + String(mm).padStart(2,'0') + 'm';
 }
 
-function buildTip(member, weekIdx){
-  const m   = MEMBERS.find(x => x.id === member);
+function buildTip(member, colIdx){
+  const m = MEMBERS.find(x => x.id === member);
   if(!m) return null;
-  const tgt = resolveTarget(m);
+  const tgt   = resolveTarget(m);
+  const cols  = columns();
+  const c     = cols[colIdx];
+  if(!c) return null;
+  const stats = weekStats(m, tgt);
 
-  const capMins  = m.capHrs * 60;
-  const hardMins = m.projects.reduce((sum,p)=>sum+projWeekMins(p,weekIdx),0);
-  const softMins = 0;
-  const allocMins = hardMins + softMins;
-  const tgtMins  = Math.round(capMins * tgt.pct / 100);
+  /* A month cell keeps its own totals and then names the weeks inside it
+     that went over, because the month total is exactly what hides them. */
+  if(zoom === 'month'){
+    const mins  = c.weeks.reduce((t,w)=>t + stats[w].mins, 0);
+    const capM  = m.capHrs * 60 * c.weeks.length;
+    const tgtM  = c.weeks.reduce((t,w)=>t + stats[w].tgtM, 0);
+    const overW = c.weeks.map(w=>stats[w]).filter(w=>w.over);
 
-  const remaining      = capMins - allocMins;
-  const remainingToTgt = tgtMins - allocMins;
+    let body = '';
+    body += tipRow('Total capacity:', fmtSigned(capM));
+    body += tipRow('Allocations:',    fmtSigned(mins));
+    body += tipRow('Target hours:',   fmtSigned(tgtM));
+    body += '<div class="tip-gap"></div><div class="tip-sep">---</div>';
+    body += tipRow('Remaining to target:', fmtSigned(tgtM - mins), {neg: tgtM - mins < 0});
 
-  let body = '';
-  body += tipRow('Total capacity:', fmtSigned(capMins));
-  body += tipRow('Allocations:',    fmtSigned(allocMins));
-  body += tipRow('Hard:',           fmtSigned(hardMins), {sub:true});
-  body += tipRow('Soft:',           fmtSigned(softMins), {sub:true});
-
-  body += '<div class="tip-gap"></div>';
-  body += tipRow('Target utilisation:', tgt.pct + '%<span class="tip-src">' + SRC_LABEL[tgt.src].toUpperCase() + '</span>');
-  body += tipRow('Target hours:',       fmtSigned(tgtMins));
-
-  // In a search window the ask is the thing being tested, so it joins the block.
-  if(focus && weekIdx >= focus.w0 && weekIdx <= focus.w1){
-    body += tipRow('Needed:', fmtSigned(focus.hoursPerDay * 5 * 60));
+    if(overW.length){
+      body += '<div class="tip-gap"></div>';
+      body += `<div class="tip-sub">Weeks over target</div>`;
+      overW.forEach(w => {
+        body += tipRow(`Week of ${weekOf(w.i)}`,
+                       `${fmtSigned(w.mins)} · target ${fmtSigned(w.tgtM)} · ${fmtSigned(w.overMins)} over`,
+                       {neg:true});
+      });
+    }
+    return { name: m.name, body };
   }
 
-  body += '<div class="tip-gap"></div><div class="tip-sep">---</div>';
-  body += tipRow('Remaining:',           fmtSigned(remaining),      {neg: remaining < 0});
-  body += tipRow('Remaining to target:', fmtSigned(remainingToTgt), {neg: remainingToTgt < 0});
+  if(zoom === 'day'){
+    const mins = m.projects.reduce((t,p)=>t+projDayMins(p, c.d0), 0);
+    const capM = isWorkday(c.d0) ? m.capHrs * 60 / 5 : 0;
+    let body = '';
+    body += tipRow('Capacity:',    capM ? fmtSigned(capM) : 'Non-working day');
+    body += tipRow('Allocations:', fmtSigned(mins));
+    return { name: m.name, body };
+  }
 
+  const w = stats[c.weeks[0]];
+  let body = '';
+  body += tipRow('Total capacity:', fmtSigned(w.capM));
+  body += tipRow('Allocations:',    fmtSigned(w.mins));
+  body += tipRow('Hard:',           fmtSigned(w.mins), {sub:true});
+  body += tipRow('Soft:',           fmtSigned(0),      {sub:true});
+  body += '<div class="tip-gap"></div>';
+  body += tipRow('Target utilisation:', tgt.pct + '%<span class="tip-src">' + SRC_LABEL[tgt.src].toUpperCase() + '</span>');
+  body += tipRow('Target hours:',       fmtSigned(w.tgtM));
+  if(focus && c.weeks[0] >= focus.w0 && c.weeks[0] <= focus.w1){
+    body += tipRow('Needed:', fmtSigned(focus.hoursPerDay * 5 * 60));
+  }
+  body += '<div class="tip-gap"></div><div class="tip-sep">---</div>';
+  body += tipRow('Remaining:',           fmtSigned(w.capM - w.mins), {neg: w.capM - w.mins < 0});
+  body += tipRow('Remaining to target:', fmtSigned(w.tgtM - w.mins), {neg: w.tgtM - w.mins < 0});
+  return { name: m.name, body };
+}
+
+/* The summary indicator's own panel: every week that went over, then the
+   range it was counted across. */
+function buildFlagTip(member){
+  const m = MEMBERS.find(x => x.id === member);
+  if(!m) return null;
+  const tgt   = resolveTarget(m);
+  const stats = weekStats(m, tgt);
+  const over  = stats.filter(w => w.over);
+
+  let body = '';
+  over.forEach(w => {
+    body += tipRow(`Week of ${weekOf(w.i)}`, `planned ${w.pct}%, target ${tgt.pct}%`, {neg:true});
+  });
+  body += '<div class="tip-gap"></div><div class="tip-sep">---</div>';
+  body += tipRow('Across', `${weekOf(0)} – ${weekOf(WEEKS.length-1)}`);
+  body += tipRow('Over target in', `${over.length} of ${stats.length} weeks`);
   return { name: m.name, body };
 }
 
 function showTip(td){
-  const built = buildTip(td.dataset.m, +td.dataset.w);
+  const built = td.classList.contains('tgt-flag')
+    ? buildFlagTip(td.dataset.m)
+    : buildTip(td.dataset.m, +td.dataset.c);
   if(!built) return;
   const tip = tipEl();
   document.getElementById('tip-name').textContent = built.name;
@@ -672,12 +792,12 @@ function showTip(td){
 function hideTip(){ tipEl().classList.remove('on'); }
 
 document.addEventListener('mouseover', e => {
-  const td = e.target.closest ? e.target.closest('.td-util[data-m]') : null;
-  if(td) showTip(td);
+  const t = e.target.closest ? e.target.closest('.td-util[data-m], .tgt-flag[data-m]') : null;
+  if(t) showTip(t);
 });
 document.addEventListener('mouseout', e => {
-  const td = e.target.closest ? e.target.closest('.td-util[data-m]') : null;
-  if(td) hideTip();
+  const t = e.target.closest ? e.target.closest('.td-util[data-m], .tgt-flag[data-m]') : null;
+  if(t) hideTip();
 });
 document.addEventListener('scroll', hideTip, true);
 
@@ -722,6 +842,13 @@ function runFind(){
   document.getElementById('focus-chip-vs').style.display = focus.vsTarget ? '' : 'none';
   document.getElementById('focus-chip').style.display = '';
 
+  renderHeader(); renderBody(); renderLegend();
+  requestAnimationFrame(fixWeekTop);
+}
+
+function setZoom(z){
+  zoom = z;
+  document.body.dataset.zoom = z;
   renderHeader(); renderBody(); renderLegend();
   requestAnimationFrame(fixWeekTop);
 }
@@ -835,6 +962,27 @@ const MEMBERS = [
     ],
   },
   {
+    /* P-5 — one heavy week inside an otherwise quiet eight. The range
+       averages well under target, so only a weekly test finds it. */
+    id:'nadia', name:'Nadia Rahman', role:'Implementation Consultant · EMEA',
+    initials:'NR', gradient:'linear-gradient(135deg,#0D9488,#5EEAD4)', capHrs:40,
+    projects:[
+      {name:'Helios — Platform Rollout',  tier:0, dur:[0,55], alloc:[0,55], hpd:5},
+      {name:'Helios — Go-live week',      tier:0, dur:[7,13], alloc:[7,13], hpd:2},
+    ],
+  },
+  {
+    /* C-2 — August runs 10h over its target in total, but the overage is
+       not spread: one week is 8h over on its own. */
+    id:'tom', name:'Tom Beckett', role:'Solution Architect · AMER',
+    initials:'TB', gradient:'linear-gradient(135deg,#7C3AED,#A78BFA)', capHrs:40,
+    projects:[
+      {name:'Northwind — Core Build',     tier:0, dur:[0,20], alloc:[0,20], hpd:6},
+      {name:'Northwind — Cutover',        tier:0, dur:[7,8],  alloc:[7,8],  hpd:4},
+      {name:'Northwind — Hypercare',      tier:0, dur:[14,14],alloc:[14,14],hpd:2},
+    ],
+  },
+  {
     id:'priya', name:'Priya Raghavan', role:'Solution Architect · INDIA',
     initials:'PR', gradient:'linear-gradient(135deg,#DB2777,#F9A8D4)', capHrs:40,
     projects:[
@@ -848,6 +996,14 @@ const MEMBERS = [
    A leaf (budget, or a project with no budget lines) computes its own
    hours. A project with budget lines is always the sum of them, so a
    parent row can never disagree with the rows nested under it. */
+function leafDayMins(n, d){
+  if(!n.alloc) return 0;
+  return (isWorkday(d) && d >= n.alloc[0] && d <= n.alloc[1]) ? n.hpd * 60 : 0;
+}
+function projDayMins(p, d){
+  return p.budgets ? p.budgets.reduce((t,b)=>t+leafDayMins(b,d),0) : leafDayMins(p,d);
+}
+
 function leafWeekMins(n, w){
   if(!n.alloc) return 0;
   let days = 0;
@@ -888,7 +1044,8 @@ function utilCls(pct){
   return 'util-zero';
 }
 
-const rightBorder = i => i<N-1 ? '1px solid var(--p-border)' : 'none';
+let COLN = N;   // kept in step with the rendered column count
+const rightBorder = i => i<COLN-1 ? '1px solid var(--p-border)' : 'none';
 
 /* ── Bar rendering ──
    Days are classified, then run-length encoded into flex segments so a
@@ -904,22 +1061,22 @@ function rle(kinds){
   return out;
 }
 
-function durationTrack(w, dur){
+function durationTrack(d0, d1, dur){
   const kinds = [];
-  for(let d=w*7; d<w*7+7; d++){
+  for(let d=d0; d<d1; d++){
     kinds.push(dur && d>=dur[0] && d<=dur[1] ? 'on' : 'off');
   }
   return rle(kinds).map(s=>`<div class="dur-seg ${s.k}" style="flex:${s.n}"></div>`).join('');
 }
 
-function allocTrack(w, covered, label, roll){
+function allocTrack(d0, d1, covered, label, roll){
   const kinds = [];
-  for(let d=w*7; d<w*7+7; d++){
+  for(let d=d0; d<d1; d++){
     kinds.push(!covered[d] ? 'off' : (isWorkday(d) ? 'work' : 'wknd'));
   }
   const segs = rle(kinds);
 
-  // Put the week's hours on the widest working block; skip it if too narrow.
+  // Put the column's hours on the widest working block; skip it if too narrow.
   let labelIdx = -1, widest = 0;
   segs.forEach((s,i)=>{ if(s.k==='work' && s.n>widest){ widest=s.n; labelIdx=i; } });
   if(widest < 2) labelIdx = -1;
@@ -933,17 +1090,17 @@ function allocTrack(w, covered, label, roll){
 }
 
 function barCells({dur, covered, weekLabel, roll}){
-  return WEEKS.map((w,i)=>`
+  return columns().map((c,i)=>`
     <td class="td-week-cell" style="border-right:${rightBorder(i)}">
       <div class="cell-stack">
-        <div class="dur-track">${durationTrack(i, dur)}</div>
-        <div class="alloc-track">${allocTrack(i, covered, weekLabel(i), roll)}</div>
+        <div class="dur-track">${durationTrack(c.d0, c.d1, dur)}</div>
+        <div class="alloc-track">${allocTrack(c.d0, c.d1, covered, weekLabel(c), roll)}</div>
       </div>
     </td>`).join('');
 }
 
 function emptyWeeks(){
-  return WEEKS.map((w,i)=>`<td class="td-week-cell" style="border-right:${rightBorder(i)}"></td>`).join('');
+  return columns().map((c,i)=>`<td class="td-week-cell" style="border-right:${rightBorder(i)}"></td>`).join('');
 }
 
 /* Union of allocated days across a set of nodes. */
@@ -1013,26 +1170,50 @@ const IND = [14, 34, 62];
 
 /* ── Render: header ── */
 function renderHeader(){
-  const monthRow = MONTHS.map((m,i)=>
-    `<th class="th-month" colspan="${MONTH_COLS[i]}" style="border-right:${i<MONTHS.length-1?'1px solid var(--p-border)':'none'}">${m}</th>`
-  ).join('');
-  const weekRow = WEEKS.map((w,i)=>{
-    const out   = focus && (i < focus.w0 || i > focus.w1);
-    const cls   = (w.today ? 'th-week today-hdr' : 'th-week') + (out ? ' wk-out' : '');
-    const inner = w.today ? `<span class="today-pill">${w.label}</span>` : w.label;
+  const cols = columns();
+  COLN = cols.length;
+
+  // At week zoom the months sit above their weeks; at month zoom the months
+  // are the columns, so the upper row would repeat them.
+  let topRow = '';
+  if(zoom === 'week'){
+    topRow = MONTHS.map((m,i)=>
+      `<th class="th-month" colspan="${MONTH_COLS[i]}" style="border-right:${i<MONTHS.length-1?'1px solid var(--p-border)':'none'}">${m}</th>`
+    ).join('');
+  } else if(zoom === 'day'){
+    const spans = [];
+    cols.forEach((c,i)=>{
+      const key = MON3[c.dayOf.getMonth()] + " '" + String(c.dayOf.getFullYear()).slice(2);
+      const last = spans[spans.length-1];
+      if(last && last.key === key) last.n++; else spans.push({key, n:1});
+    });
+    topRow = spans.map((sp,i)=>
+      `<th class="th-month" colspan="${sp.n}" style="border-right:${i<spans.length-1?'1px solid var(--p-border)':'none'}">${sp.key}</th>`
+    ).join('');
+  } else {
+    topRow = `<th class="th-month" colspan="${cols.length}">${MONTHS[0].split(" '")[1] ? "20" + MONTHS[0].split(" '")[1] : ''}</th>`;
+  }
+
+  const colRow = cols.map((c,i)=>{
+    const out   = focus && !c.weeks.some(w => w >= focus.w0 && w <= focus.w1);
+    const cls   = (c.today ? 'th-week today-hdr' : 'th-week') + (out ? ' wk-out' : '') + (c.weekend ? ' th-wknd' : '');
+    const inner = c.today ? `<span class="today-pill">${c.label}</span>` : c.label;
     return `<th class="${cls}" style="border-right:${rightBorder(i)}">${inner}</th>`;
   }).join('');
 
-  // One banner cell spanning the searched weeks, flanked by empty cells.
+  // Focus banner spans whichever columns the searched weeks fall in.
   let bannerRow = '';
   if(focus){
-    const span = focus.w1 - focus.w0 + 1;
-    bannerRow = '<tr>' +
-      '<td></td><td></td>' +                      // under Team members + Allocated
-      (focus.w0 > 0 ? `<td colspan="${focus.w0}"></td>` : '') +
-      `<td colspan="${span}" class="focus-banner">Showing availability from ${dayMon(focus.from)} to ${dayMonYr(focus.to)}</td>` +
-      (focus.w1 < N-1 ? `<td colspan="${N-1-focus.w1}"></td>` : '') +
-      '</tr>';
+    const idx = cols.map((c,i)=>({c,i})).filter(({c}) => c.weeks.some(w => w >= focus.w0 && w <= focus.w1)).map(({i})=>i);
+    if(idx.length){
+      const first = idx[0], last = idx[idx.length-1];
+      bannerRow = '<tr>' +
+        '<td></td><td></td>' +
+        (first > 0 ? `<td colspan="${first}"></td>` : '') +
+        `<td colspan="${last-first+1}" class="focus-banner">Showing availability from ${dayMon(focus.from)} to ${dayMonYr(focus.to)}</td>` +
+        (last < cols.length-1 ? `<td colspan="${cols.length-1-last}"></td>` : '') +
+        '</tr>';
+    }
   }
 
   document.getElementById('rm-thead').innerHTML = `
@@ -1041,9 +1222,9 @@ function renderHeader(){
         <span style="font-size:12px;font-weight:700;color:var(--text-2)">Team members</span>
       </th>
       <th class="th-alloc" rowspan="2" style="top:0;">Allocated</th>
-      ${monthRow}
+      ${topRow}
     </tr>
-    <tr>${weekRow}</tr>
+    <tr>${colRow}</tr>
     ${bannerRow}`;
 }
 
@@ -1061,7 +1242,9 @@ function budgetRow(b, anc, indent){
     cells: barCells({
       dur: b.dur,
       covered: coverOf([b]),
-      weekLabel: i => { const wm = leafWeekMins(b,i); return wm>0 ? fmtMins(wm) : ''; },
+      weekLabel: c => { if(zoom === 'day') return '';
+                        const wm = c.weeks.reduce((t,i)=>t+leafWeekMins(b,i),0);
+                        return wm>0 ? fmtMins(wm) : ''; },
     }),
   });
 }
@@ -1080,7 +1263,9 @@ function projectSubtree(p, key, anc, depth, {flatBudgets=false} = {}){
     cells: barCells({
       dur: p.dur,
       covered: projCover(p),
-      weekLabel: i => { const wm = projWeekMins(p,i); return wm>0 ? fmtMins(wm) : ''; },
+      weekLabel: c => { if(zoom === 'day') return '';
+                        const wm = c.weeks.reduce((t,i)=>t+projWeekMins(p,i),0);
+                        return wm>0 ? fmtMins(wm) : ''; },
       // A project with budget lines is a roll-up of them, so its chips sit back.
       roll: expandable,
     }),
@@ -1126,37 +1311,53 @@ function renderBody(){
     // person's true load is never understated.
     const tgt = resolveTarget(m);
 
-    const utilCells = WEEKS.map((w,i)=>{
-      const mins = m.projects.reduce((s,p)=>s+projWeekMins(p,i),0);
-      const pct  = Math.round(mins/capMins*100);
+    const stats = weekStats(m, tgt);
+    const cols  = columns();
 
-      // The number never changes meaning here: it is always planned
-      // utilisation against capacity, exactly as the grid reads today.
-      const show = pct;
-      const overTgt = pct > tgt.pct;
+    const utilCells = cols.map((c,i)=>{
+      const mins = zoom === 'day'
+        ? m.projects.reduce((t,p)=>t+projDayMins(p, c.d0), 0)
+        : c.weeks.reduce((t,w)=>t + m.projects.reduce((s,p)=>s+projWeekMins(p,w),0), 0);
+      const capM = zoom === 'day'
+        ? (isWorkday(c.d0) ? m.capHrs * 60 / 5 : 0)
+        : m.capHrs * 60 * c.weeks.length;
+      const pct  = capM ? Math.round(mins / capM * 100) : 0;
 
-      // Inside a search window the cell answers a different question, so it
-      // carries the room left rather than the load already on.
+      // A column is marked when a week inside it went over — never because
+      // its own average did. A month can average under and still contain a
+      // week worth seeing.
+      const colWeeks = c.weeks.map(w => stats[w]);
+      const overHere = marksVisible() && colWeeks.some(w => w.over);
+
       if(focus){
-        const out = i < focus.w0 || i > focus.w1;
+        const out = !c.weeks.some(w => w >= focus.w0 && w <= focus.w1);
         if(out){
           return `<td class="td-util wk-out" style="border-right:${rightBorder(i)}">
-                    <div class="util-block"><span class="util-pct">${show}%</span><span class="util-hrs">(${fmtMins(mins)})</span></div>
+                    <div class="util-block"><span class="util-pct">${pct}%</span><span class="util-hrs">(${fmtMins(mins)})</span></div>
                   </td>`;
         }
-        const av = availability(m, i, tgt);
-        return `<td class="td-util ${av.state}" style="border-right:${rightBorder(i)}" data-m="${m.id}" data-w="${i}">
+        const av = availability(m, c.weeks[0], tgt);
+        return `<td class="td-util ${av.state}" style="border-right:${rightBorder(i)}" data-m="${m.id}" data-c="${i}">
                   <div class="util-block">
-                    <span class="util-pct">${show}%</span>
+                    <span class="util-pct">${pct}%</span>
                     <span class="util-hrs">${av.freeHrs > 0 ? fmtHrs(av.freeHrs)+' free' : 'full'}</span>
                   </div>
                 </td>`;
       }
 
-      return `<td class="td-util ${utilCls(show)}${overTgt ? ' over-tgt' : ''}" style="border-right:${rightBorder(i)}" data-m="${m.id}" data-w="${i}">
-                <div class="util-block"><span class="util-pct">${show}%</span><span class="util-hrs">(${fmtMins(mins)})</span></div>
+      return `<td class="td-util ${utilCls(pct)}${overHere ? ' over-tgt' : ''}" style="border-right:${rightBorder(i)}" data-m="${m.id}" data-c="${i}">
+                <div class="util-block"><span class="util-pct">${pct}%</span><span class="util-hrs">(${fmtMins(mins)})</span></div>
               </td>`;
     }).join('');
+
+    // Summary: counted in weeks whatever the zoom, because that is the unit
+    // the target is set in.
+    const overWeeks = stats.filter(w => w.over);
+    const summary = overWeeks.length
+      ? `<div class="tgt-flag" data-m="${m.id}">
+           <span class="tgt-flag-ico"></span>Over target in ${overWeeks.length} of ${stats.length} weeks
+         </div>`
+      : '';
 
     const memberMins = m.projects.reduce((s,p)=>s+projTotalMins(p),0);
 
@@ -1173,6 +1374,7 @@ function renderBody(){
                 <span class="tgt-chip-val">Target ${tgt.pct}%</span>
                 <span class="tgt-chip-src src-${tgt.src}">${SRC_LABEL[tgt.src]}</span>
               </div>
+              ${summary}
             </div>
           </div>
         </td>
