@@ -216,7 +216,6 @@ a{ color:inherit; text-decoration:none; }
   background:var(--pr-band); border-bottom:1px solid var(--pr-border);
 }
 .pr-sec-title{ font-size:15px; font-weight:600; }
-.pr-sec-note{ margin-left:auto; font-size:12px; color:var(--muted-foreground); }
 .pr-sec-body{ padding:16px 20px 20px; }
 
 /* A sub-group inside a section: a plain bold title, no band. */
@@ -732,14 +731,6 @@ function setById(tab, id){ return SETS[tab].find(s => s.id === id); }
 function scopeOf(setId, k, key){ return state.scopes[setId] && state.scopes[setId][k + '|' + key]; }
 function optOf(key, v){ return SCOPES[key].options.find(o => o.v === v) || SCOPES[key].options[0]; }
 function isOn(setId, k){ return !!(state.enabled[setId] && state.enabled[setId][k]); }
-/* Count only the rows of the section being labelled, not the whole set. */
-function sectionCount(tree, groups){
-  const rows = [];
-  walk(tree, n => rows.push(n));
-  (groups || []).forEach(g => walk(g.rows, n => rows.push(n)));
-  const avail = rows.filter(r => !r.na).length;
-  return rows.length ? avail + ' of ' + rows.length + ' available to partners' : '';
-}
 
 /* ══════════════════════════════════════════════════════════════
    RENDER
@@ -838,12 +829,9 @@ function viewDetail(){
   const afTree   = isAcct ? AF_ACCOUNT : AF_PROJECT;
   const afGroups = isAcct ? AF_ACCOUNT_GROUPS : AF_PROJECT_GROUPS;
 
-  const rmSec = section('sec-rm', 'Resource management',
-    sectionCount(rmTree, rmGroups), set, ro, rmTree, rmGroups);
-  const afSec = section('sec-af', 'Allocation fields',
-    sectionCount(afTree, afGroups), set, ro, afTree, afGroups);
-  const finSec = isAcct ? '' : section('sec-fin', 'Financials',
-    sectionCount([], FIN_PROJECT_GROUPS), set, ro, [], FIN_PROJECT_GROUPS);
+  const rmSec  = section('sec-rm', 'Resource management', set, ro, rmTree, rmGroups);
+  const afSec  = section('sec-af', 'Allocation fields', set, ro, afTree, afGroups);
+  const finSec = isAcct ? '' : section('sec-fin', 'Financials', set, ro, [], FIN_PROJECT_GROUPS);
 
   const rmFoot = '<div class="pr-foot-note">' + (isAcct
     ? 'An account-level set reaches only the partner’s own company. Internal team members become visible through a project-level set on the Partner: Project tab.'
@@ -880,10 +868,9 @@ function viewDetail(){
 }
 
 /* An object section: grey band, then the tree, then any sub-groups. */
-function section(id, title, note, set, ro, tree, groups){
+function section(id, title, set, ro, tree, groups){
   return '<div class="pr-sec" id="' + id + '">' +
-    '<div class="pr-sec-band"><span class="pr-sec-title">' + esc(title) + '</span>' +
-      (note ? '<span class="pr-sec-note">' + esc(note) + '</span>' : '') + '</div>' +
+    '<div class="pr-sec-band"><span class="pr-sec-title">' + esc(title) + '</span></div>' +
     '<div class="pr-sec-body">' +
       (tree || []).map(n => treeRow(n, set, ro)).join('') +
       (groups || []).map(g =>
@@ -961,8 +948,7 @@ function objSection(o, set, ro){
     '</div>';
   };
   return '<div class="pr-sec" id="sec-' + o.id + '">' +
-    '<div class="pr-sec-band"><span class="pr-sec-title">' + esc(o.name) + '</span>' +
-      '<span class="pr-sec-note">Unchanged by this reference</span></div>' +
+    '<div class="pr-sec-band"><span class="pr-sec-title">' + esc(o.name) + '</span></div>' +
     '<div class="pr-sec-body">' + o.rows.map(r => row(r, 0)).join('') + '</div>' +
   '</div>';
 }
