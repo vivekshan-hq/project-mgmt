@@ -69,8 +69,7 @@ a{ color:inherit; text-decoration:none; }
 /* The kit paints active tabs and selected controls with --primary (black).
    The shipping product paints them blue. Re-point the accent here, once,
    rather than forking the components. */
-.rl-tab.active{ color:var(--pr-blue); }
-.rl-tab.active::after{ background:var(--pr-blue); }
+.sc-tabs-trigger--active{ color:var(--pr-blue); font-weight:600; }
 .sc-check--on{ background:var(--pr-blue); border-color:var(--pr-blue); }
 .sc-switch--on{ background:var(--pr-blue); }
 .sc-radio--on{ border-color:var(--pr-blue); }
@@ -132,7 +131,12 @@ a{ color:inherit; text-decoration:none; }
 .pr-main{ flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden; background:var(--background); }
 
 /* ══ Page header ══ */
-.pr-head{ padding:22px 28px 0; border-bottom:1px solid var(--pr-border); flex-shrink:0; }
+.pr-head{ border-bottom:1px solid var(--pr-border); flex-shrink:0; }
+.pr-head-top{ padding:22px 28px 18px; }
+.pr-head-tabs{
+  padding:10px 28px; border-top:1px solid var(--pr-border);
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+}
 .pr-crumbs{ display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--muted-foreground); margin-bottom:10px; }
 .pr-crumbs a{ cursor:pointer; color:var(--pr-blue); }
 .pr-crumbs a:hover{ text-decoration:underline; }
@@ -149,19 +153,20 @@ a{ color:inherit; text-decoration:none; }
 
 /* ══ Permission-set list ══ */
 .pr-listhead{
-  padding:9px 16px; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
-  color:var(--muted-foreground); border-bottom:1px solid var(--pr-border-soft); background:var(--pr-band);
+  padding:13px 28px; font-size:14px; font-weight:500;
+  color:var(--muted-foreground); border-bottom:1px solid var(--pr-border-soft);
 }
-.pr-list{ border:1px solid var(--pr-border); border-radius:10px; overflow:hidden; }
 .pr-set{
   display:flex; align-items:center; gap:10px; width:100%; text-align:left;
-  padding:13px 16px; border-bottom:1px solid var(--pr-border-soft); font-size:14px;
+  padding:14px 28px; border-bottom:1px solid var(--pr-border-soft); font-size:15px;
 }
-.pr-set:last-child{ border-bottom:0; }
 .pr-set:hover{ background:var(--pr-hover); }
-.pr-set-name{ font-weight:500; }
-.pr-set-meta{ margin-left:auto; display:flex; align-items:center; gap:10px; color:var(--muted-foreground); font-size:12.5px; }
-.pr-set-chev{ width:15px; height:15px; color:var(--muted-foreground); }
+/* Default and Custom read as blue chips on the real page, not grey badges. */
+.pr-bdg{
+  font-size:12.5px; font-weight:500; padding:3px 9px; border-radius:6px;
+  background:var(--pr-pill-bg); color:var(--pr-blue);
+}
+.pr-bdg.v-grey{ background:var(--muted); color:var(--muted-foreground); }
 
 /* ══ Callout ══ */
 .pr-note{
@@ -597,17 +602,17 @@ const OBJECTS = [
    Default sets are read-only in the product. */
 const SETS = {
   partner: [
-    {id:'pa', name:'Permissive Admin',        def:true,  users:4},
-    {id:'pc', name:'Permissive Collaborator', def:true,  users:11},
-    {id:'ma', name:'Moderate Admin',          def:true,  users:3},
-    {id:'mc', name:'Moderate Collaborator',   def:true,  users:17},
-    {id:'ra', name:'Restricted Admin',        def:true,  users:2},
-    {id:'rc', name:'Restricted Collaborator', def:true,  users:9},
-    {id:'cx', name:'Partner resourcing lead', def:false, users:5}
+    {id:'pa', name:'Permissive Partner Admin',   def:true},
+    {id:'pc', name:'Permissive Partner Member',  def:true},
+    {id:'ma', name:'Moderate Partner Admin',     def:true},
+    {id:'mc', name:'Moderate Partner Member',    def:true},
+    {id:'ra', name:'Restrictive Partner Admin',  def:true},
+    {id:'rc', name:'Restrictive Partner Member', def:true},
+    {id:'cx', name:'Partner resourcing lead',    def:false}
   ],
   'partner-project': [
-    {id:'ppo', name:'Partner Project Owner',       def:true,  users:6},
-    {id:'ppc', name:'Partner project contributor', def:false, users:14}
+    {id:'ppo', name:'Partner Project Owner',       def:true},
+    {id:'ppc', name:'Partner project contributor', def:false}
   ]
 };
 
@@ -707,6 +712,7 @@ const ICO = {
   pencil:'<svg class="pr-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/></svg>',
   info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>',
   warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>'
 };
 
@@ -747,15 +753,21 @@ function goTab(t){ route = {tab:t, set:null}; render(); }
 function openSet(id){ route.set = id; landOn = 'sec-rm'; keepScroll = 0; render(); }
 function backToList(){ route.set = null; keepScroll = 0; render(); }
 
-function tabsHtml(){
-  const t = [['account','Account'],['project','Project'],['customer','Customer'],
-             ['partner','Partner'],['partner-project','Partner project']];
-  return '<div class="rl-tabs" style="margin-top:14px">' + t.map(([id,label]) => {
+const TABS = [
+  ['account','Account'], ['project','Project'], ['customer','Customer'],
+  ['partner','Partner: Account'], ['partner-project','Partner: Project']
+];
+function tabLabel(id){ const t = TABS.find(x => x[0] === id); return t ? t[1] : id; }
+
+/* A segmented control, which is what the Permissions page uses. */
+function tabsHtml(actions){
+  return '<div class="pr-head-tabs"><div class="sc-tabs-list">' + TABS.map(([id,label]) => {
     const live = id === 'partner' || id === 'partner-project';
     const click = live ? 'goTab(\'' + id + '\')'
                        : 'toast(\'' + label + ' permissions are unchanged by this reference.\')';
-    return '<button class="rl-tab' + (id === route.tab ? ' active' : '') + '" onclick="' + click + '">' + label + '</button>';
-  }).join('') + '</div>';
+    return '<button class="sc-tabs-trigger' + (id === route.tab ? ' sc-tabs-trigger--active' : '') +
+           '" onclick="' + click + '">' + esc(label) + '</button>';
+  }).join('') + '</div>' + (actions || '') + '</div>';
 }
 
 /* ── The permission set list, per tab ───────────────────────── */
@@ -763,33 +775,34 @@ function viewList(){
   const tab = route.tab, sets = SETS[tab], isAcct = tab === 'partner';
 
   const note = isAcct
-    ? '<div class="pr-note">' + ICO.info + '<div><b>A partner’s access is the union of their account-level set and their project-level sets.</b> An account-level set reaches only the partner’s own company, so internal team members are never visible from here. Owner powers come from a project-level set on the Partner project tab.</div></div>'
+    ? '<div class="pr-note">' + ICO.info + '<div><b>A partner’s access is the union of their account-level set and their project-level sets.</b> An account-level set reaches only the partner’s own company, so internal team members are never visible from here. Owner powers come from a project-level set on the Partner: Project tab.</div></div>'
     : '<div class="pr-note">' + ICO.info + '<div><b>A project-level set adds permissions only on the projects where it is assigned.</b> Access to Resource Management, the People and Project views, Capacity Planning and resource request approval comes only from the account-level set. There is no project scope here, because the project is already fixed.</div></div>';
 
   return '' +
   '<div class="pr-head">' +
-    '<div class="pr-head-row"><div>' +
+    '<div class="pr-head-top">' +
       '<div class="pr-title">' + ICO.shield + '<span>Permissions</span></div>' +
       '<div class="pr-desc">Create customized account and project level permissions that grant team members precise access levels to various modules in Rocketlane.</div>' +
-    '</div><div class="pr-head-actions">' +
-      '<button class="rl-btn v-outline sz-md" onclick="resetData()"><span class="rl-btn-label">Reset prototype</span></button>' +
-    '</div></div>' +
-    tabsHtml() +
+    '</div>' +
+    tabsHtml(
+      '<div style="display:flex;align-items:center;gap:8px">' +
+        '<button class="rl-btn v-ghost sz-md" onclick="resetData()"><span class="rl-btn-label">Reset prototype</span></button>' +
+        '<button class="rl-btn v-primary sz-md" onclick="toast(\'Creating a partner permission set is handled by the partner RBAC prototype.\')">' +
+          '<span class="rl-btn-label">New permission</span>' + ICO.plus + '</button>' +
+      '</div>') +
   '</div>' +
-  '<div class="pr-body"><div class="pr-body-inner">' + note +
+  '<div class="pr-body" style="padding:0">' +
+    '<div style="padding:18px 28px 0;max-width:980px">' + note + '</div>' +
     '<div class="pr-list">' +
-      '<div class="pr-listhead">' + (isAcct ? 'Account-level partner permission sets' : 'Project-level partner permission sets') + '</div>' +
+      '<div class="pr-listhead">Permissions</div>' +
       sets.map(s =>
         '<button class="pr-set" onclick="openSet(\'' + s.id + '\')">' +
-          '<span class="pr-set-name">' + esc(s.name) + '</span>' +
-          (s.def ? '<span class="sc-badge sc-badge--secondary">Default</span>'
-                 : '<span class="sc-badge sc-badge--outline">Custom</span>') +
-          '<span class="pr-set-meta"><span>' + s.users + ' user' + (s.users === 1 ? '' : 's') + '</span>' +
-          '<span class="pr-set-chev">' + ICO.chev + '</span></span>' +
+          '<span>' + esc(s.name) + '</span>' +
+          '<span class="pr-bdg' + (s.def ? '' : ' v-grey') + '">' + (s.def ? 'Default' : 'Custom') + '</span>' +
         '</button>').join('') +
     '</div>' +
-    '<div class="pr-foot-note" style="margin-top:18px">When a partner company is created, the admin picks which of these sets the company may use. Sets are not bundled into roles, so a partner admin can hold any of them.</div>' +
-  '</div></div>';
+    '<div class="pr-foot-note" style="margin:18px 28px;max-width:860px">When a partner company is created, the admin picks which of these sets the company may use. Sets are not bundled into roles, so a partner admin can hold any of them.</div>' +
+  '</div>';
 }
 
 /* ── A permission set, navigated by object ──────────────────── */
@@ -821,7 +834,7 @@ function viewDetail(){
     sectionCount(afTree, afGroups), set, ro, afTree, afGroups);
 
   const rmFoot = '<div class="pr-foot-note">' + (isAcct
-    ? 'An account-level set reaches only the partner’s own company. Internal team members become visible through a project-level set on the Partner project tab.'
+    ? 'An account-level set reaches only the partner’s own company. Internal team members become visible through a project-level set on the Partner: Project tab.'
     : 'A project-level set has no project scope, because the project is already fixed. It is the only way a partner reaches an internal team member.') + '</div>';
 
   const main =
@@ -833,8 +846,9 @@ function viewDetail(){
 
   return '' +
   '<div class="pr-head">' +
+    '<div class="pr-head-top">' +
     '<div class="pr-crumbs"><a onclick="backToList()">Permissions</a><span>/</span>' +
-      '<span>' + (isAcct ? 'Partner' : 'Partner project') + ' level</span></div>' +
+      '<span>' + esc(tabLabel(tab)) + '</span></div>' +
     '<div class="pr-head-row"><div>' +
       '<div class="pr-title"><span>' + esc(set.name) + '</span>' + ICO.pencil +
         (set.def ? '<span class="sc-badge sc-badge--secondary">Default</span>'
@@ -847,8 +861,8 @@ function viewDetail(){
         '" onclick="toggleGong()"><span class="sc-switch-thumb"></span></button>Gong refs</label>' +
       '<button class="rl-btn v-outline sz-md" onclick="openPreview()"><span class="rl-btn-label">Preview what a partner sees</span></button>' +
       (ro ? '<button class="rl-btn v-primary sz-md" onclick="toast(\'Duplicating a default set is handled by the partner RBAC prototype.\')"><span class="rl-btn-label">Duplicate to customize</span></button>' : '') +
-    '</div></div>' +
-    tabsHtml() +
+    '</div></div></div>' +
+    tabsHtml('') +
   '</div>' +
   '<div class="pr-detail"><div class="pr-objnav"><div class="pr-objnav-h">Objects</div>' + navItems + '</div>' + main + '</div>';
 }
