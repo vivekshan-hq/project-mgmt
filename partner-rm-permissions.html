@@ -443,6 +443,11 @@ const SCOPES = {
     {v:'own',     name:'Only their allocations', desc:'Only allocations added against the partner team member in a project.'}
   ]},
 
+  'p.members.ts': { dim:'For team members', options:[
+    {v:'team',    name:'Project team',       desc:'All team members on this project, internal and partner.'},
+    {v:'company', name:'Company Restricted', desc:'Only partner team members from their company, on this project.'}
+  ], note:'Approval reaches only this project. A partner never approves timesheets on a project where this set is not assigned.' },
+
   /* Shared by both levels. */
   'skills': { dim:'For skills', options:[
     {v:'all', name:'All skills', desc:'Any skill in the account can be named on a request.'}
@@ -591,6 +596,38 @@ const TT_GROUPS = [
   ]}
 ];
 
+/* ── Time tracking, project level. Same objects as the account level,
+      but the project is fixed, so every scope that names a project is
+      gone. What this reference ADDS is approval: a partner can approve
+      timesheets on a project where this set is assigned, for all team
+      members on it or for their own partner people only. ── */
+const TT_PROJECT_TREE = [ {k:'pt1', t:'Can view timesheets'} ];
+
+const TT_PROJECT_GROUPS = [
+  {title:'Timesheets', rows:[
+    {k:'pt2', t:'Can report time and submit timesheets', kids:[
+      {k:'pt3', t:'Can edit billable defaults while reporting time'},
+      {k:'pt4', t:'Can edit category defaults while reporting time'}
+    ]}
+  ]},
+  {title:'For projects', rows:[
+    {k:'pt5', t:'Can approve timesheets', desc:'Can change approval status of timesheets',
+     scopes:['p.members.ts'],
+     kids:[ {k:'pt6', t:'Can add or change time entries while approving'} ]}
+  ]},
+  {title:'For non-project activities', rows:[
+    {k:'pt7', t:'Can approve timesheets', desc:'Can change approval status of timesheets',
+     scopes:['p.members.ts'],
+     kids:[ {k:'pt8', t:'Can add or change time entries while approving'} ]}
+  ]},
+  {title:'Custom time entry field values', rows:[
+    {k:'pt9',  t:'Can view custom time entry field values',
+     desc:'Allows viewing of custom time entry field values for the time entries the user can access'},
+    {k:'pt10', t:'Can edit custom time entry field values',
+     desc:'Allows editing of custom time entry field values for the time entries the user can access'}
+  ]}
+];
+
 /* Reports is account level only. */
 const RP_TREE = [
   {k:'rp1', t:'Can view reports', kids:[
@@ -690,12 +727,12 @@ const SEED = {
 
 /* Collaborator sets get the viewing half of a module, not the
    managing half. Sample configuration. */
-const COLLAB_OFF = ['rm4','rm9','af6','pm2','pm6','tt5','tt7','tt10'];
+const COLLAB_OFF = ['rm4','rm9','af6','pm2','pm6','tt5','tt7','tt10','pt5','pt7','pt10'];
 
 /* ══════════════════════════════════════════════════════════════
    STATE
    ══════════════════════════════════════════════════════════════ */
-const STORE_KEY = 'rl-partner-rm-perms-v5';
+const STORE_KEY = 'rl-partner-rm-perms-v6';
 let state = load();
 let route = {tab:'partner', set:null};
 let dlg = null;
@@ -707,12 +744,12 @@ function walk(nodes, fn){
 }
 function allRows(tab){
   const out = [];
-  const tt = [TT_TREE, TT_GROUPS.flatMap(g => g.rows)];
   const trees = tab === 'partner'
     ? [RM_ACCOUNT, RM_ACCOUNT_GROUPS.flatMap(g => g.rows), AF_ACCOUNT, AF_ACCOUNT_GROUPS.flatMap(g => g.rows),
-       ...tt, RP_TREE]
+       TT_TREE, TT_GROUPS.flatMap(g => g.rows), RP_TREE]
     : [RM_PROJECT, RM_PROJECT_GROUPS.flatMap(g => g.rows), AF_PROJECT, AF_PROJECT_GROUPS.flatMap(g => g.rows),
-       FIN_PROJECT_GROUPS.flatMap(g => g.rows), ...tt];
+       FIN_PROJECT_GROUPS.flatMap(g => g.rows),
+       TT_PROJECT_TREE, TT_PROJECT_GROUPS.flatMap(g => g.rows)];
   trees.forEach(t => walk(t, n => out.push(n)));
   return out;
 }
@@ -744,6 +781,7 @@ function seedScope(key, seed){
   if (key === 'a.field') return seed.field;
   if (key === 'p.members') return seed.mem;
   if (key === 'p.members.req') return seed.memReq;
+  if (key === 'p.members.ts') return seed.memReq;
   if (key === 'p.field') return seed.field;
   return SCOPES[key].options[0].v;
 }
@@ -873,7 +911,8 @@ function viewDetail(){
   const navItems = OBJECTS.map(o =>
       '<button class="pr-obj-i" data-sec="sec-' + o.id + '" onclick="gotoObj(\'sec-' + o.id + '\')">' + esc(o.name) + '</button>'
     ).join('') +
-    '<button class="pr-obj-i" data-sec="sec-tt" onclick="gotoObj(\'sec-tt\')">Time tracking</button>' +
+    '<button class="pr-obj-i" data-sec="sec-tt" onclick="gotoObj(\'sec-tt\')">Time tracking' +
+      (isAcct ? '' : '<span class="pr-obj-badge">Updated</span>') + '</button>' +
     (isAcct ? '<button class="pr-obj-i" data-sec="sec-rp" onclick="gotoObj(\'sec-rp\')">Reports</button>' : '') +
     '<button class="pr-obj-i on" data-sec="sec-rm" onclick="gotoObj(\'sec-rm\')">Resource management<span class="pr-obj-badge">New</span></button>' +
     '<button class="pr-obj-i" data-sec="sec-af" onclick="gotoObj(\'sec-af\')">Allocation fields<span class="pr-obj-badge">New</span></button>' +
@@ -884,7 +923,9 @@ function viewDetail(){
   const afTree   = isAcct ? AF_ACCOUNT : AF_PROJECT;
   const afGroups = isAcct ? AF_ACCOUNT_GROUPS : AF_PROJECT_GROUPS;
 
-  const ttSec  = section('sec-tt', 'Time tracking', set, ro, TT_TREE, TT_GROUPS);
+  const ttSec  = isAcct
+    ? section('sec-tt', 'Time tracking', set, ro, TT_TREE, TT_GROUPS)
+    : section('sec-tt', 'Time tracking', set, ro, TT_PROJECT_TREE, TT_PROJECT_GROUPS);
   const rpSec  = isAcct ? section('sec-rp', 'Reports', set, ro, RP_TREE, []) : '';
   const rmSec  = section('sec-rm', 'Resource management', set, ro, rmTree, rmGroups);
   const afSec  = section('sec-af', 'Allocation fields', set, ro, afTree, afGroups);
