@@ -267,6 +267,9 @@ a{ color:inherit; text-decoration:none; }
   border-color:color-mix(in oklab, var(--pr-blue) 28%, var(--background));
 }
 .pr-opt-radio{ margin-top:2px; flex-shrink:0; }
+.pr-opt.is-ro{ cursor:default; }
+.pr-opt.is-ro:hover{ background:transparent; }
+.pr-opt.is-ro.on:hover{ background:color-mix(in oklab, var(--pr-blue) 6%, var(--background)); }
 .pr-opt-name{ font-size:13.5px; font-weight:500; }
 .pr-opt-desc{ margin-top:3px; font-size:12.5px; color:var(--muted-foreground); line-height:1.5; }
 .pr-opt-flag{ margin-top:6px; font-size:11.5px; line-height:1.5; color:var(--tag-fg-orange); display:flex; gap:6px; }
@@ -893,16 +896,14 @@ function treeRow(n, set, ro){
 }
 
 /* The reference: a pill carries the scope NAME only. Its description
-   lives in the Permissions dialog the pill opens. */
+   lives in the Permissions dialog the pill opens. Every pill opens,
+   including on a read-only default set, because seeing which scopes
+   exist for a permission is the whole point of the pill. */
 function pill(set, n, key, ro, on){
   const o = optOf(key, scopeOf(set.id, n.k, key));
-  const only = SCOPES[key].options.length === 1;
-  const locked = ro || only || !on;
-  const click = ro ? 'toast(\'Default sets are read-only. Duplicate to customize.\')'
-    : (!on ? 'toast(\'Turn the permission on to give it a scope.\')'
-           : 'openScope(\'' + set.id + '\',\'' + n.k + '\',\'' + key + '\')');
-  return '<button class="pr-pill' + (locked ? ' is-static' : '') + (on ? '' : ' is-off') +
-         '" onclick="' + click + '">' + esc(o.name) + (locked ? '' : '<span>' + ICO.caret + '</span>') + '</button>';
+  return '<button class="pr-pill' + (on ? '' : ' is-off') + '" onclick="openScope(\'' +
+         set.id + '\',\'' + n.k + '\',\'' + key + '\')">' + esc(o.name) +
+         '<span>' + ICO.caret + '</span></button>';
 }
 
 /* A non-RM object. Unchanged by this reference, so plain rows and no
@@ -955,7 +956,15 @@ function wireSpy(top){
 
 /* ── The Permissions dialog that opens from a scope pill ────── */
 function openScope(setId, k, key){
-  dlg = {setId:setId, k:k, key:key, value:scopeOf(setId, k, key)};
+  const set = setById(route.tab, setId);
+  const on = isOn(setId, k);
+  const many = SCOPES[key].options.length > 1;
+  let why = null;
+  if (set.def)   why = 'This is a default set, so its scopes are read-only. Duplicate it to change them.';
+  else if (!on)  why = 'This permission is off, so its scope does not apply yet. Turn it on to choose one.';
+  else if (!many) why = 'This permission has a single scope at this level.';
+  dlg = {setId:setId, k:k, key:key, value:scopeOf(setId, k, key),
+         editable: !set.def && on && many, why:why, canDup:set.def};
   paintDialog();
 }
 function pickScope(v){ dlg.value = v; paintDialog(); }
@@ -967,25 +976,37 @@ function saveScope(){
 function paintDialog(){
   const s = SCOPES[dlg.key];
   const row = allRows(route.tab).find(r => r.k === dlg.k);
+  const ed = dlg.editable;
+
+  const opts = s.options.map(o => {
+    const on = o.v === dlg.value;
+    return '<' + (ed ? 'button' : 'div') + ' class="pr-opt' + (on ? ' on' : '') + (ed ? '' : ' is-ro') + '"' +
+      (ed ? ' onclick="pickScope(\'' + o.v + '\')"' : '') + '>' +
+      '<span class="pr-opt-radio"><span class="sc-radio' + (on ? ' sc-radio--on' : '') + '" style="display:block"></span></span>' +
+      '<span><span class="pr-opt-name">' + esc(o.name) + '</span>' +
+        '<div class="pr-opt-desc">' + esc(o.desc) + '</div>' +
+        (o.open ? '<div class="pr-opt-flag">' + ICO.warn + '<span>' + esc(OPEN_NOTE) + '</span></div>' : '') +
+      '</span></' + (ed ? 'button' : 'div') + '>';
+  }).join('');
+
+  const footer = ed
+    ? '<button class="rl-btn v-outline sz-md" onclick="closeDialog()"><span class="rl-btn-label">Cancel</span></button>' +
+      '<button class="rl-btn v-primary sz-md" onclick="saveScope()"><span class="rl-btn-label">Save</span></button>'
+    : (dlg.canDup ? '<button class="rl-btn v-outline sz-md" onclick="closeDialog();toast(\'Duplicating a default set is handled by the partner RBAC prototype.\')"><span class="rl-btn-label">Duplicate to customize</span></button>' : '') +
+      '<button class="rl-btn v-primary sz-md" onclick="closeDialog()"><span class="rl-btn-label">Close</span></button>';
+
   document.getElementById('dialog-host').innerHTML =
   '<div class="sc-dialog-overlay" onclick="if(event.target===this)closeDialog()">' +
     '<div class="sc-dialog" style="max-width:480px;gap:14px">' +
       '<div class="sc-dialog-header"><div class="sc-dialog-title">Permissions</div>' +
-        '<div class="sc-dialog-desc">' + esc(s.dim) + ' on <b>' + esc(row.t) + '</b>. Options run from the largest scope to the smallest.</div></div>' +
-      '<div style="display:flex;flex-direction:column;gap:4px;max-height:48vh;overflow-y:auto;margin:0 -4px;padding:0 4px">' +
-        s.options.map(o =>
-          '<button class="pr-opt' + (o.v === dlg.value ? ' on' : '') + '" onclick="pickScope(\'' + o.v + '\')">' +
-            '<span class="pr-opt-radio"><span class="sc-radio' + (o.v === dlg.value ? ' sc-radio--on' : '') + '" style="display:block"></span></span>' +
-            '<span><span class="pr-opt-name">' + esc(o.name) + '</span>' +
-              '<div class="pr-opt-desc">' + esc(o.desc) + '</div>' +
-              (o.open ? '<div class="pr-opt-flag">' + ICO.warn + '<span>' + esc(OPEN_NOTE) + '</span></div>' : '') +
-            '</span></button>').join('') +
+        '<div class="sc-dialog-desc">' + esc(s.dim) + ' on <b>' + esc(row.t) + '</b>. ' +
+        (s.options.length > 1 ? 'Options run from the largest scope to the smallest.' : '') + '</div></div>' +
+      (dlg.why ? '<div class="pr-dialog-note">' + esc(dlg.why) + '</div>' : '') +
+      '<div style="display:flex;flex-direction:column;gap:4px;max-height:46vh;overflow-y:auto;margin:0 -4px;padding:0 4px">' +
+        opts +
       '</div>' +
       (s.note ? '<div class="pr-dialog-note">' + esc(s.note) + '</div>' : '') +
-      '<div class="sc-dialog-footer">' +
-        '<button class="rl-btn v-outline sz-md" onclick="closeDialog()"><span class="rl-btn-label">Cancel</span></button>' +
-        '<button class="rl-btn v-primary sz-md" onclick="saveScope()"><span class="rl-btn-label">Save</span></button>' +
-      '</div>' +
+      '<div class="sc-dialog-footer">' + footer + '</div>' +
     '</div></div>';
 }
 
