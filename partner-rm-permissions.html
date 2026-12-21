@@ -250,7 +250,6 @@ a{ color:inherit; text-decoration:none; }
   border-radius:6px; font-size:13px; font-weight:500; white-space:nowrap;
   background:var(--pr-pill-bg); color:var(--pr-blue);
 }
-.pr-pill svg{ width:11px; height:11px; opacity:.75; }
 .pr-pill:not(.is-static):hover{ background:color-mix(in oklab, var(--pr-blue) 17%, var(--background)); }
 .pr-pill.is-static{ cursor:default; }
 .pr-pill.is-off{ background:var(--muted); color:var(--muted-foreground); }
@@ -922,14 +921,14 @@ function treeRow(n, set, ro){
 }
 
 /* The reference: a pill carries the scope NAME only. Its description
-   lives in the Permissions dialog the pill opens. Every pill opens,
-   including on a read-only default set, because seeing which scopes
-   exist for a permission is the whole point of the pill. */
+   lives in the Permissions dialog the pill opens. No chevron: the pill
+   states the chosen scope, it is not a select. Every pill still opens
+   the dialog, including on a read-only default set, because seeing
+   which scopes exist is the whole point of the pill. */
 function pill(set, n, key, ro, on){
   const o = optOf(key, scopeOf(set.id, n.k, key));
   return '<button class="pr-pill' + (on ? '' : ' is-off') + '" onclick="openScope(\'' +
-         set.id + '\',\'' + n.k + '\',\'' + key + '\')">' + esc(o.name) +
-         '<span>' + ICO.caret + '</span></button>';
+         set.id + '\',\'' + n.k + '\',\'' + key + '\')">' + esc(o.name) + '</button>';
 }
 
 /* A non-RM object. Unchanged by this reference, so plain rows and no
