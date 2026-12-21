@@ -791,6 +791,8 @@ function load(){
   return blank();
 }
 function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
+/* No button for this: the page carries no prototype chrome. Call
+   resetData() from the console to get back to the seeded defaults. */
 function resetData(){ state = blank(); save(); render(); toast('Reset to the reference defaults.'); }
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -863,11 +865,7 @@ function tabsHtml(actions){
 
 /* ── The permission set list, per tab ───────────────────────── */
 function viewList(){
-  const tab = route.tab, sets = SETS[tab], isAcct = tab === 'partner';
-
-  const note = isAcct
-    ? '<div class="pr-note">' + ICO.info + '<div><b>A partner’s access is the union of their account-level set and their project-level sets.</b> An account-level set reaches only the partner’s own company, so internal team members are never visible from here. Owner powers come from a project-level set on the Partner: Project tab.</div></div>'
-    : '<div class="pr-note">' + ICO.info + '<div><b>A project-level set adds permissions only on the projects where it is assigned.</b> Access to Resource Management, the People and Project views, Capacity Planning and resource request approval comes only from the account-level set. There is no project scope here, because the project is already fixed.</div></div>';
+  const sets = SETS[route.tab];
 
   return '' +
   '<div class="pr-head">' +
@@ -876,14 +874,10 @@ function viewList(){
       '<div class="pr-desc">Create customized account and project level permissions that grant team members precise access levels to various modules in Rocketlane.</div>' +
     '</div>' +
     tabsHtml(
-      '<div style="display:flex;align-items:center;gap:8px">' +
-        '<button class="rl-btn v-ghost sz-md" onclick="resetData()"><span class="rl-btn-label">Reset prototype</span></button>' +
-        '<button class="rl-btn v-primary sz-md" onclick="toast(\'Creating a partner permission set is handled by the partner RBAC prototype.\')">' +
-          '<span class="rl-btn-label">New permission</span>' + ICO.plus + '</button>' +
-      '</div>') +
+      '<button class="rl-btn v-primary sz-md" onclick="toast(\'Creating a partner permission set is handled by the partner RBAC prototype.\')">' +
+        '<span class="rl-btn-label">New permission</span>' + ICO.plus + '</button>') +
   '</div>' +
   '<div class="pr-body" style="padding:0">' +
-    '<div style="padding:18px 28px 0;max-width:980px">' + note + '</div>' +
     '<div class="pr-list">' +
       '<div class="pr-listhead">Permissions</div>' +
       sets.map(s =>
@@ -892,7 +886,6 @@ function viewList(){
           '<span class="pr-bdg' + (s.def ? '' : ' v-grey') + '">' + (s.def ? 'Default' : 'Custom') + '</span>' +
         '</button>').join('') +
     '</div>' +
-    '<div class="pr-foot-note" style="margin:18px 28px;max-width:860px">When a partner company is created, the admin picks which of these sets the company may use. Sets are not bundled into roles, so a partner admin can hold any of them.</div>' +
   '</div>';
 }
 
