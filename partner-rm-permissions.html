@@ -204,7 +204,7 @@ a{ color:inherit; text-decoration:none; }
   background:color-mix(in oklab, var(--pr-blue) 14%, var(--background)); color:var(--pr-blue);
 }
 .pr-objmain{ flex:1; min-width:0; overflow-y:auto; padding:22px 28px 70px; position:relative; }
-.pr-objmain-inner{ max-width:900px; }
+.pr-objmain-inner{ max-width:980px; }
 
 /* ══ Object section: grey band, then the tree ══ */
 .pr-sec{
@@ -250,7 +250,10 @@ a{ color:inherit; text-decoration:none; }
   background:var(--pr-pill-bg); color:var(--pr-blue);
 }
 .pr-pill:not(.is-static):hover{ background:color-mix(in oklab, var(--pr-blue) 17%, var(--background)); }
-.pr-pill.is-static{ cursor:default; }
+.pr-pill.is-static{
+  cursor:default; white-space:normal; height:auto; min-height:24px;
+  padding:3px 9px; line-height:1.45;
+}
 .pr-pill.is-off{ background:var(--muted); color:var(--muted-foreground); }
 
 /* Radio sub-options, as under "Can associate field sections to groups". */
@@ -551,6 +554,54 @@ const FIN_PROJECT_GROUPS = [
   ]}
 ];
 
+/* ── Time tracking and Reports. Both already exist on a partner set
+      today, so this reference does not touch them; they are
+      transcribed from the Permissive Partner Admin capture. Their
+      scopes are shown as the product shows them, "Name · description"
+      in one static pill, which is deliberately NOT the name-only pill
+      the reference introduces for Resource management. ── */
+const TT_TREE = [ {k:'tt1', t:'Can view timesheets'} ];
+
+const TT_GROUPS = [
+  {title:'Timesheets', rows:[
+    {k:'tt2', t:'Can report time and submit timesheets',
+     staticPill:'Restricted · For projects they are a part of', kids:[
+      {k:'tt3', t:'Can edit billable defaults while reporting time'},
+      {k:'tt4', t:'Can edit category defaults while reporting time'}
+    ]}
+  ]},
+  {title:'For projects', rows:[
+    {k:'tt5', t:'Can approve timesheets', desc:'Can change approval status of timesheets',
+     staticScopes:[
+       {dim:'For Projects',     text:'Company Restricted · For projects their company is a part of'},
+       {dim:'For team members', text:'Time approver · For team members for whom they are designated as time approver'}
+     ],
+     kids:[ {k:'tt6', t:'Can add or change time entries while approving'} ]}
+  ]},
+  {title:'For non-project activities', rows:[
+    {k:'tt7', t:'Can approve timesheets', desc:'Can change approval status of timesheets',
+     staticPill:'Time approver · For team members for whom they are designated as time approver',
+     kids:[ {k:'tt8', t:'Can add or change time entries while approving'} ]}
+  ]},
+  {title:'Custom time entry field values', rows:[
+    {k:'tt9',  t:'Can view custom time entry field values',
+     desc:'Allows viewing of custom time entry field values for the time entries the user can access'},
+    {k:'tt10', t:'Can edit custom time entry field values',
+     desc:'Allows editing of custom time entry field values for the time entries the user can access'}
+  ]}
+];
+
+/* Reports is account level only. */
+const RP_TREE = [
+  {k:'rp1', t:'Can view reports', kids:[
+    {k:'rp2', t:'Can view project time analytics'},
+    {k:'rp3', t:'Can view category time analytics'},
+    {k:'rp4', t:'Can view utilisation report'},
+    {k:'rp5', t:'Can view timesheet submission report'},
+    {k:'rp6', t:'Can view people time analytics'}
+  ]}
+];
+
 /* ══════════════════════════════════════════════════════════════
    OBJECTS — a set is navigated by object. Names and rows for the
    non-RM objects come from partner-rbac.html, which was matched to
@@ -639,12 +690,12 @@ const SEED = {
 
 /* Collaborator sets get the viewing half of a module, not the
    managing half. Sample configuration. */
-const COLLAB_OFF = ['rm4','rm9','af6','pm2','pm6'];
+const COLLAB_OFF = ['rm4','rm9','af6','pm2','pm6','tt5','tt7','tt10'];
 
 /* ══════════════════════════════════════════════════════════════
    STATE
    ══════════════════════════════════════════════════════════════ */
-const STORE_KEY = 'rl-partner-rm-perms-v4';
+const STORE_KEY = 'rl-partner-rm-perms-v5';
 let state = load();
 let route = {tab:'partner', set:null};
 let dlg = null;
@@ -656,10 +707,12 @@ function walk(nodes, fn){
 }
 function allRows(tab){
   const out = [];
+  const tt = [TT_TREE, TT_GROUPS.flatMap(g => g.rows)];
   const trees = tab === 'partner'
-    ? [RM_ACCOUNT, RM_ACCOUNT_GROUPS.flatMap(g => g.rows), AF_ACCOUNT, AF_ACCOUNT_GROUPS.flatMap(g => g.rows)]
+    ? [RM_ACCOUNT, RM_ACCOUNT_GROUPS.flatMap(g => g.rows), AF_ACCOUNT, AF_ACCOUNT_GROUPS.flatMap(g => g.rows),
+       ...tt, RP_TREE]
     : [RM_PROJECT, RM_PROJECT_GROUPS.flatMap(g => g.rows), AF_PROJECT, AF_PROJECT_GROUPS.flatMap(g => g.rows),
-       FIN_PROJECT_GROUPS.flatMap(g => g.rows)];
+       FIN_PROJECT_GROUPS.flatMap(g => g.rows), ...tt];
   trees.forEach(t => walk(t, n => out.push(n)));
   return out;
 }
@@ -820,8 +873,10 @@ function viewDetail(){
   const navItems = OBJECTS.map(o =>
       '<button class="pr-obj-i" data-sec="sec-' + o.id + '" onclick="gotoObj(\'sec-' + o.id + '\')">' + esc(o.name) + '</button>'
     ).join('') +
-    '<button class="pr-obj-i on" data-sec="sec-rm" onclick="gotoObj(\'sec-rm\')">Resource management<span class="pr-obj-badge">Updated</span></button>' +
-    '<button class="pr-obj-i" data-sec="sec-af" onclick="gotoObj(\'sec-af\')">Allocation fields<span class="pr-obj-badge">Updated</span></button>' +
+    '<button class="pr-obj-i" data-sec="sec-tt" onclick="gotoObj(\'sec-tt\')">Time tracking</button>' +
+    (isAcct ? '<button class="pr-obj-i" data-sec="sec-rp" onclick="gotoObj(\'sec-rp\')">Reports</button>' : '') +
+    '<button class="pr-obj-i on" data-sec="sec-rm" onclick="gotoObj(\'sec-rm\')">Resource management<span class="pr-obj-badge">New</span></button>' +
+    '<button class="pr-obj-i" data-sec="sec-af" onclick="gotoObj(\'sec-af\')">Allocation fields<span class="pr-obj-badge">New</span></button>' +
     (isAcct ? '' : '<button class="pr-obj-i" data-sec="sec-fin" onclick="gotoObj(\'sec-fin\')">Financials<span class="pr-obj-badge">New</span></button>');
 
   const rmTree   = isAcct ? RM_ACCOUNT : RM_PROJECT;
@@ -829,6 +884,8 @@ function viewDetail(){
   const afTree   = isAcct ? AF_ACCOUNT : AF_PROJECT;
   const afGroups = isAcct ? AF_ACCOUNT_GROUPS : AF_PROJECT_GROUPS;
 
+  const ttSec  = section('sec-tt', 'Time tracking', set, ro, TT_TREE, TT_GROUPS);
+  const rpSec  = isAcct ? section('sec-rp', 'Reports', set, ro, RP_TREE, []) : '';
   const rmSec  = section('sec-rm', 'Resource management', set, ro, rmTree, rmGroups);
   const afSec  = section('sec-af', 'Allocation fields', set, ro, afTree, afGroups);
   const finSec = isAcct ? '' : section('sec-fin', 'Financials', set, ro, [], FIN_PROJECT_GROUPS);
@@ -841,7 +898,7 @@ function viewDetail(){
     '<div class="pr-objmain" id="objmain"><div class="pr-objmain-inner">' +
       banner + roBanner +
       OBJECTS.map(o => objSection(o, set, ro)).join('') +
-      rmSec + rmFoot + afSec + finSec +
+      ttSec + rpSec + rmSec + rmFoot + afSec + finSec +
     '</div></div>';
 
   return '' +
@@ -892,6 +949,16 @@ function treeRow(n, set, ro){
       ' onclick="' + (ro ? 'toast(\'Default sets are read-only. Duplicate to customize.\')'
                          : 'togglePerm(\'' + set.id + '\',\'' + n.k + '\')') + '">' + (on ? ICO.tick : '') + '</button>';
 
+  /* Pills on objects this reference does not touch: display only, and
+     they carry the product's "Name · description" text. */
+  const staticInline = n.staticPill
+    ? '<span class="pr-pill is-static">' + esc(n.staticPill) + '</span>' : '';
+  const staticRows = n.staticScopes
+    ? '<div class="pr-scopes">' + n.staticScopes.map(sc =>
+        '<div class="pr-scope"><span class="pr-scope-dim">' + esc(sc.dim) + '</span>' +
+        '<span class="pr-pill is-static">' + esc(sc.text) + '</span></div>').join('') + '</div>'
+    : '';
+
   const scopeRows = scopes.length
     ? '<div class="pr-scopes">' + scopes.map(key =>
         '<div class="pr-scope"><span class="pr-scope-dim">' + esc(SCOPES[key].dim) + '</span>' +
@@ -910,9 +977,10 @@ function treeRow(n, set, ro){
       '<span class="pr-row-check">' + check + '</span>' +
       '<span class="pr-row-main">' +
         '<span class="pr-row-name">' + esc(n.t) +
-          (n.na ? '<span class="pr-tag-na">Not available for partners</span>' : '') + '</span>' +
+          (n.na ? '<span class="pr-tag-na">Not available for partners</span>' : '') +
+          staticInline + '</span>' +
         (n.desc ? '<div class="pr-row-desc">' + esc(n.desc) + '</div>' : '') +
-        scopeRows + radios +
+        staticRows + scopeRows + radios +
       '</span>' +
       (state.gong && n.gong ? '<span class="pr-gong">' + esc(n.gong) + '</span>' : '') +
     '</div>' +
