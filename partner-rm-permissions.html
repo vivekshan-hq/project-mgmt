@@ -543,6 +543,16 @@ const AF_PROJECT_GROUPS = [
   ]}
 ];
 
+/* ── Financials, project level only. There is no account-level
+      equivalent: a partner cannot view budgets across their company,
+      only on a project where this set is assigned. ── */
+const FIN_PROJECT_GROUPS = [
+  {title:'Projects', rows:[
+    {k:'pm7', t:'Can view Budgets', gong:'Not in brief',
+     desc:'Can view the budget set for this project.'}
+  ]}
+];
+
 /* ══════════════════════════════════════════════════════════════
    OBJECTS — a set is navigated by object. Names and rows for the
    non-RM objects come from partner-rbac.html, which was matched to
@@ -636,7 +646,7 @@ const COLLAB_OFF = ['rm4','rm9','af6','pm2','pm6'];
 /* ══════════════════════════════════════════════════════════════
    STATE
    ══════════════════════════════════════════════════════════════ */
-const STORE_KEY = 'rl-partner-rm-perms-v3';
+const STORE_KEY = 'rl-partner-rm-perms-v4';
 let state = load();
 let route = {tab:'partner', set:null};
 let dlg = null;
@@ -650,7 +660,8 @@ function allRows(tab){
   const out = [];
   const trees = tab === 'partner'
     ? [RM_ACCOUNT, RM_ACCOUNT_GROUPS.flatMap(g => g.rows), AF_ACCOUNT, AF_ACCOUNT_GROUPS.flatMap(g => g.rows)]
-    : [RM_PROJECT, RM_PROJECT_GROUPS.flatMap(g => g.rows), AF_PROJECT, AF_PROJECT_GROUPS.flatMap(g => g.rows)];
+    : [RM_PROJECT, RM_PROJECT_GROUPS.flatMap(g => g.rows), AF_PROJECT, AF_PROJECT_GROUPS.flatMap(g => g.rows),
+       FIN_PROJECT_GROUPS.flatMap(g => g.rows)];
   trees.forEach(t => walk(t, n => out.push(n)));
   return out;
 }
@@ -820,7 +831,8 @@ function viewDetail(){
       '<button class="pr-obj-i" data-sec="sec-' + o.id + '" onclick="gotoObj(\'sec-' + o.id + '\')">' + esc(o.name) + '</button>'
     ).join('') +
     '<button class="pr-obj-i on" data-sec="sec-rm" onclick="gotoObj(\'sec-rm\')">Resource management<span class="pr-obj-badge">Updated</span></button>' +
-    '<button class="pr-obj-i" data-sec="sec-af" onclick="gotoObj(\'sec-af\')">Allocation fields<span class="pr-obj-badge">Updated</span></button>';
+    '<button class="pr-obj-i" data-sec="sec-af" onclick="gotoObj(\'sec-af\')">Allocation fields<span class="pr-obj-badge">Updated</span></button>' +
+    (isAcct ? '' : '<button class="pr-obj-i" data-sec="sec-fin" onclick="gotoObj(\'sec-fin\')">Financials<span class="pr-obj-badge">New</span></button>');
 
   const rmTree   = isAcct ? RM_ACCOUNT : RM_PROJECT;
   const rmGroups = isAcct ? RM_ACCOUNT_GROUPS : RM_PROJECT_GROUPS;
@@ -831,6 +843,8 @@ function viewDetail(){
     sectionCount(rmTree, rmGroups), set, ro, rmTree, rmGroups);
   const afSec = section('sec-af', 'Allocation fields',
     sectionCount(afTree, afGroups), set, ro, afTree, afGroups);
+  const finSec = isAcct ? '' : section('sec-fin', 'Financials',
+    sectionCount([], FIN_PROJECT_GROUPS), set, ro, [], FIN_PROJECT_GROUPS);
 
   const rmFoot = '<div class="pr-foot-note">' + (isAcct
     ? 'An account-level set reaches only the partner’s own company. Internal team members become visible through a project-level set on the Partner: Project tab.'
@@ -840,7 +854,7 @@ function viewDetail(){
     '<div class="pr-objmain" id="objmain"><div class="pr-objmain-inner">' +
       banner + roBanner +
       OBJECTS.map(o => objSection(o, set, ro)).join('') +
-      rmSec + rmFoot + afSec +
+      rmSec + rmFoot + afSec + finSec +
     '</div></div>';
 
   return '' +
